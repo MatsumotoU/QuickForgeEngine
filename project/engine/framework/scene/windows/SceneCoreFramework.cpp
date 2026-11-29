@@ -7,6 +7,13 @@
 #include <algorithm>
 #include <cmath>
 
+void QFE::FRAMEWORK::ForEachSceneEntities(SCENE::SceneManager& scene, const std::function<void(EntityManager&)>& callback) {
+	if (!callback) return;
+	for (const auto sceneId : scene.GetSceneIds()) {
+		if (auto* entities = scene.GetSceneEntityManager(sceneId)) callback(*entities);
+	}
+}
+
 bool QFE::FRAMEWORK::IsGameActionEnabled(SCENE::SceneManager& scene, const std::string& action) {
 	bool permitted = true;
 	for (const auto sceneId : scene.GetSceneIds()) {
@@ -17,6 +24,18 @@ bool QFE::FRAMEWORK::IsGameActionEnabled(SCENE::SceneManager& scene, const std::
 		});
 	}
 	return permitted;
+}
+
+bool QFE::FRAMEWORK::HasBlockedGameInput(SCENE::SceneManager& scene) {
+	bool blocked = false;
+	for (const auto sceneId : scene.GetSceneIds()) {
+		auto* entities = scene.GetSceneEntityManager(sceneId);
+		if (!entities) continue;
+		entities->Each<QFE::COMPONENTS::InputControlComponent>([&](uint32_t, QFE::COMPONENTS::InputControlComponent& control) {
+			if (control.BlocksAnyAction()) blocked = true;
+		});
+	}
+	return blocked;
 }
 void QFE::FRAMEWORK::UpdateRoomCameras(EntityManager& entities, float deltaTime) {
 	if (deltaTime <= 0.0f) return;

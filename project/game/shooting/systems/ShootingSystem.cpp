@@ -144,6 +144,29 @@ namespace {
 			status->health = static_cast<uint32_t>((std::min)(increased, static_cast<uint64_t>(UINT32_MAX)));
 		}
 	}
+
+	bool IsEncounterPlayerInputLocked(QFE::EntityManager& entities, uint32_t id) {
+		const auto* info = entities.GetComponentPtr<QFE::SCENE::ObjectInfoComponent>(id);
+		if (!info) return false;
+		bool locked = false;
+		entities.Each<QFE::STG::EncounterRoomComponent>([&](uint32_t, QFE::STG::EncounterRoomComponent& room) {
+			if (room.enabled && room.entryInputLocked && room.player.uuid == info->uuid) locked = true;
+		});
+		return locked;
+	}
+
+	bool IsEncounterEnemyWaiting(QFE::EntityManager& entities, uint32_t id) {
+		const auto* info = entities.GetComponentPtr<QFE::SCENE::ObjectInfoComponent>(id);
+		bool waiting = false;
+		entities.Each<QFE::STG::EncounterRoomComponent>([&](uint32_t, QFE::STG::EncounterRoomComponent& room) {
+			if (!room.enabled || !room.movePlayerOnEntry || room.combatStarted || room.cleared) return;
+			if (std::find(room.enemyIds.begin(), room.enemyIds.end(), id) != room.enemyIds.end()) waiting = true;
+			if (info && std::any_of(room.enemies.begin(), room.enemies.end(), [&](const auto& enemy) {
+				return !enemy.entity.uuid.empty() && enemy.entity.uuid == info->uuid;
+			})) waiting = true;
+		});
+		return waiting;
+	}
 }
 
 void QFE::GAMESYSTEM::RemoveDefeatedEnemies(QFE::EntityManager& entityManager) {
@@ -159,6 +182,30 @@ void QFE::GAMESYSTEM::RemoveDefeatedEnemies(QFE::EntityManager& entityManager) {
 	for (const uint32_t id : defeated) entityManager.RemoveEntity(id);
 }
 
+bool QFE::GAMESYSTEM::HasGameSpecificInputLock(QFE::EntityManager& entityManager) {
+	bool locked = false;
+	entityManager.Each<QFE::STG::EncounterRoomComponent>([&](uint32_t, QFE::STG::EncounterRoomComponent& room) {
+		if (room.enabled && room.entryInputLocked) locked = true;
+	});
+	entityManager.Each<QFE::STG::ShootingPlayerComponent>([&](uint32_t, QFE::STG::ShootingPlayerComponent& player) {
+		if (!player.inputEnabled) locked = true;
+	});
+	return locked;
+}
+
+void QFE::GAMESYSTEM::UpdateCinematicInputLocks(QFE::SCENE::SceneManager& sceneManager) {
+	// 入力禁止の原因と黒帯の設定が別シーンにあっても、同じ状態を表示する。
+	bool locked = false;
+	QFE::FRAMEWORK::ForEachSceneEntities(sceneManager, [&](QFE::EntityManager& entities) {
+		locked |= HasGameSpecificInputLock(entities);
+	});
+	QFE::FRAMEWORK::ForEachSceneEntities(sceneManager, [&](QFE::EntityManager& entities) {
+		entities.Each<QFE::SCENE::CinematicBarsComponent>([&](uint32_t, QFE::SCENE::CinematicBarsComponent& bars) {
+			bars.gameInputLocked = locked;
+		});
+	});
+}
+
 bool QFE::GAMESYSTEM::EncounterRoomSystem(
 	QFE::FRAMEWORK::WindowsQuickForgeEngineSystems& systems,
 	QFE::FRAMEWORK::WindowsEngineResources& resources, float deltaTime) {
@@ -171,6 +218,11 @@ bool QFE::GAMESYSTEM::EncounterRoomSystem(
 	for (const uint32_t roomId : roomIds) {
 		auto* room = entities.GetComponentPtr<QFE::STG::EncounterRoomComponent>(roomId);
 		if (!room || !room->enabled) continue;
+		if (room->releaseEntryInputNextFrame) {
+			// 到着したフレームの残りの入力処理まで無効にし、次のフレームから操作を戻す。
+			room->entryInputLocked = false;
+			room->releaseEntryInputNextFrame = false;
+		}
 		const auto* roomTransform = entities.GetComponentPtr<QFE::SCENE::TransformComponent>(roomId);
 		uint32_t playerId = UINT32_MAX;
 		if (!roomTransform || !QFE::SCENE::TryGetEntityIdByUuid(entities, room->player.uuid, playerId) ||
@@ -213,6 +265,49 @@ bool QFE::GAMESYSTEM::EncounterRoomSystem(
 				std::abs(relative.z) > std::abs(room->halfExtents.z)) continue;
 			room->started = true;
 			room->doorCloseElapsed = 0.0f;
+			room->entryInputLocked = room->movePlayerOnEntry;
+			room->combatStarted = !room->movePlayerOnEntry;
+		}
+		if (!room) continue;
+		// 経過時間から毎回計算し、フレームレートに依存せず終点で止める。
+		room->doorCloseElapsed += (std::max)(deltaTime, 0.0f);
+		const float progress = room->doorCloseDuration > 0.0f
+			? std::clamp(room->doorCloseElapsed / room->doorCloseDuration, 0.0f, 1.0f) : 1.0f;
+		const float eased = QFE::MATH::EaseInOut(0.0f, 1.0f, progress);
+		for (size_t i = 0; i < room->doorIds.size(); ++i) {
+			if (auto* door = entities.GetComponentPtr<QFE::SCENE::TransformComponent>(room->doorIds[i]))
+				door->transform.translate = room->closedDoorPositions[i] + room->doors[i].openOffset * (1.0f - eased);
+		}
+		if (!room->combatStarted) {
+			auto* player = entities.GetComponentPtr<QFE::SCENE::TransformComponent>(playerId);
+			if (!player) continue;
+			// 既存の慣性や旧プレイヤー速度で自動移動後に流されないようにする。
+			if (auto* physics = entities.GetComponentPtr<QFE::COMPONENTS::PhysicsComponent>(playerId)) {
+				physics->velocity = QFE::MATH::Vector3::Zero();
+				physics->acceleration = QFE::MATH::Vector3::Zero();
+			}
+			if (auto* shootingPlayer = entities.GetComponentPtr<QFE::STG::ShootingPlayerComponent>(playerId))
+				shootingPlayer->velocity = QFE::MATH::Vector3::Zero();
+			const auto target = center + room->playerEntryTargetOffset;
+			const auto current = GetWorldPosition(entities, playerId);
+			const auto difference = target - current;
+			const float distance = difference.Length();
+			if (distance > 1.0e-4f) {
+				const float step = room->playerEntryMoveSpeed > 0.0f
+					? (std::min)(distance, room->playerEntryMoveSpeed * (std::max)(deltaTime, 0.0f)) : distance;
+				const auto nextWorld = current + difference * (step / distance);
+				const auto parentInverse = QFE::SCENE::GetParentWorldMatrix(entities, playerId).Inverse();
+				const auto nextLocal = QFE::MATH::Vector4::EulerTransform(
+					{ nextWorld.x, nextWorld.y, nextWorld.z, 1.0f }, parentInverse).xyz();
+				// 通常移動と同じ壁判定を使い、障害物を通り抜けて開始しない。
+				player->transform.translate += MoveInputCollider(entities, playerId, nextLocal - player->transform.translate);
+			}
+			if ((target - GetWorldPosition(entities, playerId)).LengthSq() > 1.0e-8f) continue;
+			room->combatStarted = true;
+			room->releaseEntryInputNextFrame = true;
+		}
+		if (!room->spawnAttempted) {
+			room->spawnAttempted = true;
 			const auto spawns = room->spawns;
 			for (const auto& spawn : spawns) {
 				const std::filesystem::path relativePath(std::u8string(
@@ -241,15 +336,6 @@ bool QFE::GAMESYSTEM::EncounterRoomSystem(
 			}
 		}
 		if (!room) continue;
-		// 経過時間から毎回計算し、フレームレートに依存せず終点で止める。
-		room->doorCloseElapsed += (std::max)(deltaTime, 0.0f);
-		const float progress = room->doorCloseDuration > 0.0f
-			? std::clamp(room->doorCloseElapsed / room->doorCloseDuration, 0.0f, 1.0f) : 1.0f;
-		const float eased = QFE::MATH::EaseInOut(0.0f, 1.0f, progress);
-		for (size_t i = 0; i < room->doorIds.size(); ++i) {
-			if (auto* door = entities.GetComponentPtr<QFE::SCENE::TransformComponent>(room->doorIds[i]))
-				door->transform.translate = room->closedDoorPositions[i] + room->doors[i].openOffset * (1.0f - eased);
-		}
 		if (room->spawnFailed) continue;
 		const bool hasEnemy = std::any_of(room->enemyIds.begin(), room->enemyIds.end(),
 			[&](uint32_t id) { return entities.IsActiveEntity(id); });
@@ -276,7 +362,8 @@ bool QFE::GAMESYSTEM::InputMovementSystem(
 
 	entityManager.Each<QFE::COMPONENTS::InputMovementComponent>(
 		[&](uint32_t entityId, QFE::COMPONENTS::InputMovementComponent& movement) {
-			if (!movement.enabled ||
+			if (!movement.enabled || IsEncounterPlayerInputLocked(entityManager, entityId) ||
+				IsEncounterEnemyWaiting(entityManager, entityId) ||
 				(entityManager.HasComponent<QFE::STG::ShootingPlayerComponent>(entityId) &&
 					!entityManager.GetComponent<QFE::STG::ShootingPlayerComponent>(entityId).inputEnabled)) {
 				return;
@@ -389,6 +476,8 @@ bool QFE::GAMESYSTEM::PhysicsComponentSystem(
 
 	entityManager.Each<QFE::COMPONENTS::PhysicsComponent>(
 		[&](uint32_t entityId, QFE::COMPONENTS::PhysicsComponent& physics) {
+			// 戦闘開始待ちの敵は速度を保持したまま更新を止める。
+			if (IsEncounterEnemyWaiting(entityManager, entityId)) return;
 			if (physics.mass <= 0.0f ||
 				!entityManager.HasComponent<QFE::SCENE::TransformComponent>(entityId)) {
 				physics.acceleration = QFE::MATH::Vector3::Zero();
@@ -417,6 +506,7 @@ bool QFE::GAMESYSTEM::AutoScrollSystem(
 	QFE::EntityManager& entityManager = QFE::FRAMEWORK::GetSceneEntities(*systems.sceneManager);
 	// AutoScrollComponentを持つエンティティに対して処理を行う
 	entityManager.Each<QFE::STG::AutoScrollComponent>([&](uint32_t entityId, QFE::STG::AutoScrollComponent& autoScrollComp) {
+		if (IsEncounterEnemyWaiting(entityManager, entityId)) return;
 		if (entityManager.HasComponent<QFE::SCENE::TransformComponent>(entityId)) {
 			QFE::MATH::EulerTransform& transform = entityManager.GetComponent<QFE::SCENE::TransformComponent>(entityId).transform;
 			if (autoScrollComp.distance > 0.0f) {
@@ -448,7 +538,7 @@ bool QFE::GAMESYSTEM::ShootingPlayerSystem(
 
 	// シューティングプレイヤーの実行
 	entityManager.Each<QFE::STG::ShootingPlayerComponent>([&](uint32_t entityId, QFE::STG::ShootingPlayerComponent& shootingPlayerComp) {
-		if (!shootingPlayerComp.inputEnabled) {
+		if (!shootingPlayerComp.inputEnabled || IsEncounterPlayerInputLocked(entityManager, entityId)) {
 			shootingPlayerComp.velocity = QFE::MATH::Vector3::Zero();
 			return;
 		}
@@ -516,6 +606,7 @@ bool QFE::GAMESYSTEM::EnemySpawnerSystem(
 	QFE::EntityManager& entityManager = QFE::FRAMEWORK::GetSceneEntities(*sceneManager);
 
 	entityManager.Each<QFE::STG::EntitySpawnerComponent>([&](uint32_t entityId, QFE::STG::EntitySpawnerComponent& enemySpawnerComp) {
+		if (IsEncounterEnemyWaiting(entityManager, entityId)) return;
 		
 		// スポーントリガーオブジェクトの位置を取得
 		entityManager.Each<QFE::STG::SpawnTriggerComponent>([&](uint32_t triggerEntityId, QFE::STG::SpawnTriggerComponent& spawnerTriggerComp) {
@@ -567,6 +658,7 @@ bool QFE::GAMESYSTEM::ShootingEnemySystem(
 		}
 		});
 	entityManager.Each<QFE::STG::EnemyAIComponent>([&](uint32_t entityId, QFE::STG::EnemyAIComponent& enemyAIComp) {
+		if (IsEncounterEnemyWaiting(entityManager, entityId)) return;
 		enemyAIComp.shotTimer -= deltaTime;
 		if (enemyAIComp.shotTimer <= 0.0f) {
 			enemyAIComp.shotTimer = enemyAIComp.shotInterval;
@@ -650,6 +742,8 @@ bool QFE::GAMESYSTEM::CollisionSystem(
 			const Shape& a = colliders[i];
 			const Shape& b = colliders[j];
 			if (a.entityId == b.entityId || (a.mask & b.mask) != 0 || !Intersects(a, b)) continue;
+			// 開始待ちの敵との接触イベントで、自動移動中に戦闘が始まらないようにする。
+			if (IsEncounterEnemyWaiting(entityManager, a.entityId) || IsEncounterEnemyWaiting(entityManager, b.entityId)) continue;
 			const bool ordered = a.entityId < b.entityId;
 			auto& masks = contacts[ordered ? std::make_pair(a.entityId, b.entityId) : std::make_pair(b.entityId, a.entityId)];
 			masks.first |= ordered ? a.mask : b.mask;
@@ -707,6 +801,7 @@ bool QFE::GAMESYSTEM::PlayerTrackingSystem(
 		}
 		});
 	entityManager.Each<QFE::STG::PlayerTrackingComponent>([&](uint32_t entityId, QFE::STG::PlayerTrackingComponent& autoTrackComp) {
+		if (IsEncounterEnemyWaiting(entityManager, entityId)) return;
 		if (entityManager.HasComponent<QFE::SCENE::TransformComponent>(entityId)) {
 			QFE::MATH::EulerTransform& transform = entityManager.GetComponent<QFE::SCENE::TransformComponent>(entityId).transform;
 			if (!playerPositions.empty()) {
@@ -795,6 +890,7 @@ bool QFE::GAMESYSTEM::BulletEmitterSystem(
 
 	entityManager.Each<QFE::STG::BulletEmitterComponent>(
 		[&](uint32_t entityId, QFE::STG::BulletEmitterComponent& bulletEmitterComp) {
+			if (IsEncounterEnemyWaiting(entityManager, entityId)) return;
 			std::vector<uint32_t> requestedPatterns;
 			requestedPatterns.swap(bulletEmitterComp.requestedPatternIndices);
 			if (bulletEmitterComp.emitRequest) {
@@ -903,8 +999,9 @@ bool QFE::GAMESYSTEM::BulletEmitterTriggerSystem(
 
 	entityManager.Each<QFE::STG::InputBulletEmitterTriggerComponent>(
 		[&](uint32_t entityId, QFE::STG::InputBulletEmitterTriggerComponent& triggerComp) {
-			if (entityManager.HasComponent<QFE::STG::ShootingPlayerComponent>(entityId) &&
-				!entityManager.GetComponent<QFE::STG::ShootingPlayerComponent>(entityId).inputEnabled) {
+			if (IsEncounterPlayerInputLocked(entityManager, entityId) || IsEncounterEnemyWaiting(entityManager, entityId) ||
+				(entityManager.HasComponent<QFE::STG::ShootingPlayerComponent>(entityId) &&
+					!entityManager.GetComponent<QFE::STG::ShootingPlayerComponent>(entityId).inputEnabled)) {
 				for (QFE::STG::InputBulletEmitterTriggerSetting& trigger : triggerComp.triggers) {
 					trigger.repeatTimer = 0.0f;
 				}
@@ -998,6 +1095,7 @@ bool QFE::GAMESYSTEM::BulletEmitterTriggerSystem(
 
 	entityManager.Each<QFE::STG::PeriodicBulletEmitterTriggerComponent>(
 		[&](uint32_t entityId, QFE::STG::PeriodicBulletEmitterTriggerComponent& triggerComp) {
+			if (IsEncounterEnemyWaiting(entityManager, entityId)) return;
 			if (!entityManager.HasComponent<QFE::STG::BulletEmitterComponent>(entityId)) {
 				for (QFE::STG::PeriodicBulletEmitterTriggerSetting& trigger : triggerComp.triggers) {
 					trigger.initialized = false;

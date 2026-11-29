@@ -1,5 +1,6 @@
 #pragma once
 #include "scene/SceneManager.h"
+#include <functional>
 
 namespace QFE::FRAMEWORK {
 	// NetworkFramework と同様、データ型を共有し、操作をフレームワークに集約する。
@@ -9,8 +10,12 @@ namespace QFE::FRAMEWORK {
 	uint32_t CreateSceneDirectionalLight(SCENE::SceneManager& scene);
 	// ECS の所有権はシーンに残る。参照はシーンマネージャーの寿命内で使用する。
 	EntityManager& GetSceneEntities(SCENE::SceneManager& scene);
+	/// @brief 読み込まれた各シーンのエンティティを順に処理する。
+	void ForEachSceneEntities(SCENE::SceneManager& scene, const std::function<void(EntityManager&)>& callback);
 	/// @brief 読み込まれた全シーンの入力制御を合わせ、アクションが許可されているか調べる。
 	bool IsGameActionEnabled(SCENE::SceneManager& scene, const std::string& action);
+	/// @brief 読み込まれたシーンに一つでも操作を禁止する設定があるか調べる。
+	bool HasBlockedGameInput(SCENE::SceneManager& scene);
 	// 未保存時は空文字列。参照はシーンの変更をまたいで保持しない。
 	const std::string& GetScenePath(const SCENE::SceneManager& scene);
 	void LoadScene(SCENE::SceneManager& scene, const std::string& path);

@@ -69,6 +69,14 @@ namespace {
 			FRAMEWORK::ColliderDebugDraw::Box(bounds, room.halfExtents, false,
 				[&](const auto& a, const auto& b) { line(a, b, roomColor); });
 			label(bounds.translate, "Encounter entry area", roomColor);
+			if (room.movePlayerOnEntry) {
+				// 部屋中心からのオフセットを可視化し、停止位置をシーン上で確認できるようにする。
+				const auto target = bounds.translate + room.playerEntryTargetOffset;
+				const ImU32 targetColor = IM_COL32(100, 255, 120, 255);
+				line(target + MATH::Vector3{ -0.4f, 0.0f, 0.0f }, target + MATH::Vector3{ 0.4f, 0.0f, 0.0f }, targetColor);
+				line(target + MATH::Vector3{ 0.0f, 0.0f, -0.4f }, target + MATH::Vector3{ 0.0f, 0.0f, 0.4f }, targetColor);
+				label(target, "Player entry target", targetColor);
+			}
 			int missingDoors = 0;
 			for (size_t index = 0; index < room.doors.size(); ++index) {
 				const auto& setting = room.doors[index];

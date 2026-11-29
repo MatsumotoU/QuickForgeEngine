@@ -16,6 +16,9 @@ namespace QFE::COMPONENTS {
 		[[nodiscard]] bool BlocksAction(const std::string& action) const {
 			return !inputEnabled && (affectAllActions || std::find(actions.begin(), actions.end(), action) != actions.end());
 		}
+		[[nodiscard]] bool BlocksAnyAction() const {
+			return !inputEnabled && (affectAllActions || !actions.empty());
+		}
 
 		QFE_REFLECT_BEGIN(InputControlComponent)
 			QFE_REFLECT_MEMBER(inputEnabled)

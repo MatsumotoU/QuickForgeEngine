@@ -21,6 +21,8 @@ QFE_GAME_EXPORT void QFE_UpdateGame(
 	// ゲーム固有の処理だけを更新し、シーン共通処理はフレームワーク側に任せる。
 	QFE::GAMESYSTEM::AutoScrollSystem(systems, resources, deltaTime);
 	QFE::GAMESYSTEM::EncounterRoomSystem(systems, resources, deltaTime);
+	// シーンをまたぐ操作禁止を、画面演出のコンポーネントへ伝える。
+	QFE::GAMESYSTEM::UpdateCinematicInputLocks(*systems.sceneManager);
 	QFE::GAMESYSTEM::InputMovementSystem(systems, resources, deltaTime);
 	QFE::GAMESYSTEM::PhysicsComponentSystem(systems, resources, deltaTime);
 	QFE::GAMESYSTEM::ShootingPlayerSystem(systems, resources, deltaTime);

@@ -59,11 +59,13 @@ int main() {
 
 	QFE::COMPONENTS::InputControlComponent control;
 	control.actions = {"Shot"};
-	assert(!control.BlocksAction("Shot"));
+	assert(!control.BlocksAction("Shot") && !control.BlocksAnyAction());
 	control.inputEnabled = false;
-	assert(control.BlocksAction("Shot") && control.BlocksAction("Move"));
+	assert(control.BlocksAction("Shot") && control.BlocksAction("Move") && control.BlocksAnyAction());
 	control.affectAllActions = false;
-	assert(control.BlocksAction("Shot") && !control.BlocksAction("Move"));
+	assert(control.BlocksAction("Shot") && !control.BlocksAction("Move") && control.BlocksAnyAction());
+	control.actions.clear();
+	assert(!control.BlocksAnyAction());
 
 	// 古いプロジェクトの初期割り当てと、保存した操作設定の読み込みを確認する。
 	const auto suffix = std::chrono::steady_clock::now().time_since_epoch().count();

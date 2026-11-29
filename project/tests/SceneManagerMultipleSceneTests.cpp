@@ -52,9 +52,11 @@ int main(int argc, char** argv) {
 	inputControl.affectAllActions = false;
 	inputControl.actions = { "Shot" };
 	if (QFE::FRAMEWORK::IsGameActionEnabled(scenes, "Shot") ||
-		!QFE::FRAMEWORK::IsGameActionEnabled(scenes, "Up")) return 40;
+		!QFE::FRAMEWORK::IsGameActionEnabled(scenes, "Up") ||
+		!QFE::FRAMEWORK::HasBlockedGameInput(scenes)) return 40;
 	inputControl.inputEnabled = true;
-	if (!QFE::FRAMEWORK::IsGameActionEnabled(scenes, "Shot")) return 41;
+	if (!QFE::FRAMEWORK::IsGameActionEnabled(scenes, "Shot") ||
+		QFE::FRAMEWORK::HasBlockedGameInput(scenes)) return 41;
 	menu->CreateEntity();
 	const auto mainCount = main->GetActiveEntityIds().size();
 	const auto mainRevision = scenes.GetSceneRevision(QFE::SCENE::MainSceneId);

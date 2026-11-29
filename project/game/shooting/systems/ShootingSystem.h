@@ -9,6 +9,10 @@ namespace QFE { class EntityManager; }
 namespace QFE::GAMESYSTEM {
 	/// @brief HP が 0 の敵を削除する。
 	void RemoveDefeatedEnemies(QFE::EntityManager& entityManager);
+	/// @brief 入室時や既存プレイヤー設定による操作禁止を調べる。
+	bool HasGameSpecificInputLock(QFE::EntityManager& entityManager);
+	/// @brief ゲーム固有の操作禁止を各シーンの黒帯コンポーネントへ反映する。
+	void UpdateCinematicInputLocks(QFE::SCENE::SceneManager& sceneManager);
 	/// @brief 部屋への入室と敵の消滅に応じて扉を開閉する。
 	bool EncounterRoomSystem(QFE::FRAMEWORK::WindowsQuickForgeEngineSystems& systems,
 		QFE::FRAMEWORK::WindowsEngineResources& resources, float deltaTime);

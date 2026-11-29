@@ -1,6 +1,7 @@
 #include "framework/application/WindowsEngineFramework.h"
 #include "framework/application/WindowsGameModule.h"
 #include "framework/application/RetiredModelResources.h"
+#include "framework/application/CinematicBars.h"
 #include "EngineDefines.h"
 
 #include "core/file/FileUtility.h"
@@ -17,6 +18,7 @@
 #include "scene/SceneManager.h"
 #include "components/EngineComponentRegistration.h"
 #include "components/ParticleEmitterComponent.h"
+#include "components/CinematicBarsComponent.h"
 #include "ecs/component/StaticComponentRegistry.h"
 #include "components/TransformHierarchy.h"
 #include "assetfactory/model/PrimitiveFactoryFuncs.h"
@@ -68,6 +70,38 @@ std::vector<std::wstring> QFE::FRAMEWORK::GetApplicationArguments() {
 }
 
 namespace {
+	// 既存のスプライト描画を使い、ゲーム画面に画面座標の単色矩形を重ねる。
+	void DrawScreenRectangle(QFE::FRAMEWORK::WindowsQuickForgeEngineSystems& systems,
+		QFE::FRAMEWORK::WindowsEngineResources& resources, QFE::GRAPHIC::PSOHandle pso,
+		float x, float y, float width, float height, const QFE::MATH::Vector4& color) {
+		if (!systems.graphicEngine || width <= 0.0f || height <= 0.0f ||
+			resources.windowWidth == 0 || resources.windowHeight == 0 ||
+			pso == QFE::GRAPHIC::PSOHandle::Invalid ||
+			resources.spriteVertexBufferHandle == QFE::GRAPHIC::DirectXResourceHandle::Invalid) return;
+		auto* graphics = dynamic_cast<QFE::GRAPHIC::D3D12GraphicEngine*>(systems.graphicEngine.get());
+		if (!graphics) return;
+		auto* allocator = graphics->GetDirectXResourceAllocator();
+		const auto transformHandle = allocator->AllocateConstantBuffer<ObjectTransformGpuData>("ScreenOverlayTransform");
+		const auto materialHandle = allocator->AllocateConstantBuffer<MaterialGpuData>("ScreenOverlayMaterial");
+		auto* material = graphics->GetConstantBufferData<MaterialGpuData>(materialHandle);
+		if (!material) return;
+		material->color = color;
+		material->uvTransform = QFE::MATH::Matrix4x4::MakeIdentity4x4();
+		material->metallic = 0.0f;
+		material->smoothness = 0.0f;
+		QFE::MATH::EulerTransform transform{};
+		transform.scale = { width, height, 1.0f };
+		transform.translate = { x + width * 0.5f, y + height * 0.5f, 0.0f };
+		const auto projection = QFE::MATH::Matrix4x4::MakeOrthographicMatrix(0.0f, 0.0f,
+			static_cast<float>(resources.windowWidth), static_cast<float>(resources.windowHeight), 0.0f, 1.0f);
+		QFE::GRAPHIC::UpdateObject3dWVPMatrix(systems.graphicEngine.get(), transformHandle,
+			QFE::MATH::Matrix4x4::MakeAffineMatrix(transform), projection);
+		QFE::GRAPHIC::DirectXResourceHandle texture;
+		QFE::GRAPHIC::GetWhite1x1TextureHandle(systems.graphicEngine.get(), texture);
+		QFE::GRAPHIC::DrawGraphicPSO(systems.graphicEngine.get(), pso, resources.viewportHandle,
+			resources.scissorRectHandle, resources.spriteVertexBufferHandle,
+			{ transformHandle, materialHandle, texture }, { resources.finalRenderTargetHandle });
+	}
 
 	// スプライトは各シーンの ECS から準備し、メニュー等を順番に重ねる。
 	void PrepareSceneSprites(
@@ -768,6 +802,16 @@ void QFE::FRAMEWORK::EnginePreDraw(WindowsQuickForgeEngineSystems& systems, Wind
 	QFE::SCENE::SceneManager& sceneManager = *systems.sceneManager;
 	QFE::EntityManager& entityManager = sceneManager.GetCurrentSceneEntityManager();
 	auto* accelerationStructure = d3d12GraphicEngine->GetRaytracingAccelerationStructure();
+	// 全操作禁止だけでなく、登録された操作の一部だけが禁止された場合も黒帯を表示する。
+	const bool inputBlocked = QFE::FRAMEWORK::HasBlockedGameInput(sceneManager);
+	const float deltaTime = systems.fpsCounter ? systems.fpsCounter->GetDeltaTime() : 0.0f;
+	for (const auto sceneId : sceneManager.GetSceneIds()) {
+		auto* sceneEntities = sceneManager.GetSceneEntityManager(sceneId);
+		if (!sceneEntities) continue;
+		sceneEntities->Each<QFE::SCENE::CinematicBarsComponent>([&](uint32_t, QFE::SCENE::CinematicBarsComponent& bars) {
+			QFE::FRAMEWORK::UpdateCinematicBars(bars, inputBlocked || bars.gameInputLocked, deltaTime);
+		});
+	}
 	resources.debugLines.clear();
 
 	if (resources.showSplinePaths && sceneManager.IsSceneVisible(QFE::SCENE::MainSceneId)) QFE::FRAMEWORK::DrawSplineMovementPaths(
@@ -1327,6 +1371,19 @@ void QFE::FRAMEWORK::EnginePostDraw(WindowsQuickForgeEngineSystems& systems, Win
 			resources.spriteVertexBufferHandle, resources.finalRenderTargetHandle);
 	}
 	sceneManager.SetCurrentScene(QFE::SCENE::MainSceneId);
+	// 黒帯はゲームの映像として、既存の DirectX スプライト描画で全シーンの上に重ねる。
+	for (const auto sceneId : sceneManager.GetSceneIds()) {
+		if (!sceneManager.IsSceneVisible(sceneId)) continue;
+		auto* sceneEntities = sceneManager.GetSceneEntityManager(sceneId);
+		if (!sceneEntities) continue;
+		sceneEntities->Each<QFE::SCENE::CinematicBarsComponent>([&](uint32_t, QFE::SCENE::CinematicBarsComponent& bars) {
+			const float height = static_cast<float>(resources.windowHeight) * QFE::FRAMEWORK::GetCinematicBarHeightRatio(bars);
+			const float width = static_cast<float>(resources.windowWidth);
+			DrawScreenRectangle(systems, resources, spritePsoHandle, 0.0f, 0.0f, width, height, { 0.0f, 0.0f, 0.0f, 1.0f });
+			DrawScreenRectangle(systems, resources, spritePsoHandle, 0.0f,
+				static_cast<float>(resources.windowHeight) - height, width, height, { 0.0f, 0.0f, 0.0f, 1.0f });
+		});
+	}
 	if (resources.finalRenderTargetHandle == QFE::GRAPHIC::RenderTargetHandle::SwapChain) {
 		// 実行画面では ImGui の foreground に重ね、エディターでは各ビューがそれぞれ描画する。
 		const auto displaySize = ImGui::GetIO().DisplaySize;
@@ -1342,10 +1399,10 @@ void QFE::FRAMEWORK::EnginePostDraw(WindowsQuickForgeEngineSystems& systems, Win
 	}
 	const float sceneFadeAlpha = hasVisibleSubScene ? 0.0f : systems.sceneChangeTransition.GetFadeAlpha();
 	if (sceneFadeAlpha > 0.0f) {
-		const ImVec2 displaySize = ImGui::GetIO().DisplaySize;
-		const ImU32 fadeColor = IM_COL32(0, 0, 0, static_cast<int>(sceneFadeAlpha * 255.0f));
-		ImGui::GetForegroundDrawList()->AddRectFilled(
-			ImVec2(0.0f, 0.0f), displaySize, fadeColor);
+		// フェードもゲーム画面の演出なので ImGui ではなくスプライトで描画する。
+		DrawScreenRectangle(systems, resources, spritePsoHandle, 0.0f, 0.0f,
+			static_cast<float>(resources.windowWidth), static_cast<float>(resources.windowHeight),
+			{ 0.0f, 0.0f, 0.0f, sceneFadeAlpha });
 	}
 
 	// Editorの最終映像はImGuiからSRVとして読むため、スプライト描画後に読み取り状態へ戻す。

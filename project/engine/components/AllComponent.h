@@ -14,6 +14,7 @@
 #include "ScriptComponent.h"
 #include "CameraComponent.h"
 #include "CameraRoomComponent.h"
+#include "CinematicBarsComponent.h"
 #include "RoomCameraComponent.h"
 #include "DirectionalLightComponent.h"
 #include "SphereColliderComponent.h"
