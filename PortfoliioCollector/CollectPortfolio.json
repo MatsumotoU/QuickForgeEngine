@@ -1,0 +1,33 @@
+{
+  "_説明": {
+    "追加方法": "works 配列の中にある作品の { ... } をコピーし、作品と作品の間をカンマで区切って各項目を書き換えてください。",
+    "slidesUrl": "全体のポートフォリオ PDF にする Google スライドの共有 URL です。ログインせずにダウンロードできるリンクを指定します。",
+    "zipName": "生成する ZIP のファイル名です。例 Portfolio.zip",
+    "作品ごとの項目": {
+      "name": "作品名です。ZIP 内のフォルダー名にも使います。",
+      "teamSize": "制作人数を整数で入力します。例 3。未設定なら null。",
+      "productionDays": "制作日数を整数で入力します。例 14。未設定なら null。",
+      "sourceUrl": "取得する時点の GitHub コミット URL です。形式 https://github.com/所有者/リポジトリ/commit/コミットID",
+      "excludeDirectories": "除外するディレクトリ名の配列です。例 [\"docs\", \"tests\"]。除外なしなら []。",
+      "excludeFiles": "除外するファイル名の配列です。例 [\"README.md\"]。除外なしなら []。",
+      "excludeExtensions": "除外する拡張子の配列です。例 [\".obj\", \".pdb\"]。除外なしなら []。",
+      "programSlidesUrl": "この作品のプログラム説明資料にする Google スライドの共有 URL です。未設定なら空文字にします。",
+      "videoUrl": "この作品の紹介動画ファイルの Google Drive 共有 URL です。ログインせずダウンロードできるファイルを指定します。未設定なら空文字にします。"
+    }
+  },
+  "slidesUrl": "https://docs.google.com/presentation/d/12xIe-hLUB4AR5p0jEJGAKYcc9RgJmABKX3_06qjQjZg/edit?usp=sharing",
+  "zipName": "Portfolio.zip",
+  "works": [
+    {
+      "name": "QuickForgeEngine",
+      "teamSize": null,
+      "productionDays": null,
+      "sourceUrl": "https://github.com/MatsumotoU/QuickForgeEngine/commit/c69ed4fc1def5bd35118880f9799fe021a4fe03b",
+      "excludeDirectories": [],
+      "excludeFiles": [],
+      "excludeExtensions": [],
+      "programSlidesUrl": "",
+      "videoUrl": ""
+    }
+  ]
+}
