@@ -134,7 +134,15 @@ void MyRayGen()
     float4 rawPosition = g_position[launchIndex];
     float3 worldNormal = normalize(g_normal[launchIndex].xyz);
     float3 albedo = g_albedo[launchIndex].rgb;
-    float albedpAlpha = g_albedo[launchIndex].a;
+    float albedoAlpha = g_albedo[launchIndex].a;
+
+    // 死亡画面では G-buffer の識別値を使い、対象以外を背景も含めて同じ色にする。
+    if (g_camera.padding >= 2.0f)
+    {
+        bool selected = rawPosition.w != 0.0f && g_material[launchIndex].b > 2.5f;
+        g_output[launchIndex] = float4(selected ? float3(1.0f, 0.0f, 0.0f) : float3(0.0f, 0.0f, 0.0f), 1.0f);
+        return;
+    }
 
     if (rawPosition.w == 0.0f)
     {
@@ -202,7 +210,7 @@ void MyRayGen()
             + reflectPayload.color * reflectionWeight;
     }
 
-    g_output[launchIndex] = float4(CompressHighlights(finalColor), albedpAlpha);
+    g_output[launchIndex] = float4(CompressHighlights(finalColor), albedoAlpha);
 }
 
 // 2. ミスシェーダー

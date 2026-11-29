@@ -1,6 +1,8 @@
 {
     "entities": [
         {
+            "EnemyAttackComponent": { "enabled": true, "shotInterval": 2.0, "bulletAsset": "entities/EnemyBullet.entity" },
+            "DamageMotionComponent": { "enabled": true, "duration": 0.35, "flashFrequency": 10.0, "recoilAngle": 0.25 },
             "StatusComponent": { "health": 3, "attackPower": 1 },
             "MaterialComponent": {
                 "albedoColor": { "x": 0.8, "y": 0.15, "z": 0.15, "w": 1.0 },

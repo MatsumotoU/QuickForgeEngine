@@ -129,7 +129,3 @@ void GameEditor::Draw(QFE::FRAMEWORK::WindowsEngineResources& resources) {
 	}
 	commandExecutor_.ExecuteCommand(&commandList_);
 }
-
-bool GameEditor::ConsumeGameModuleBuildAndReloadRequest() {
-	return windowManager_.ConsumeGameModuleBuildAndReloadRequest();
-}

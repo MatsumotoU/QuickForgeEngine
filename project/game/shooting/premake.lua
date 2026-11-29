@@ -16,7 +16,7 @@ project "ShootingGame"
     }
     architecture ("x64")
     cppdialect ("C++20")
-    staticruntime "off"
+    staticruntime "on"
     filter "configurations:Debug"
         runtime ("Debug")
     filter "configurations:Development"
@@ -94,7 +94,7 @@ project "ShootingGame"
         path.join(QFE_PROJECT_ROOT, "externals/assimp/upstream/include"),
         path.join(QFE_PROJECT_ROOT, "externals/imgui/imgui-node-editor-0.9.3"),
     }
-    kind "SharedLib"
+    kind "StaticLib"
     links {
         "AssetsFramework",
         "EngineAssetsFactory",

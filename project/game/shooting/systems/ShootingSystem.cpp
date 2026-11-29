@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -138,8 +139,21 @@ namespace {
 			if (value < 0 || static_cast<uint64_t>(value) > UINT32_MAX) return;
 			amount = static_cast<uint32_t>(value);
 		}
-		if (type == "DecreaseHealth") status->health = amount >= status->health ? 0 : status->health - amount;
-		else {
+		if (type == "DecreaseHealth") {
+			const auto* info = entities.GetComponentPtr<QFE::SCENE::ObjectInfoComponent>(target);
+			const bool isPlayer = info && std::find(info->tags.begin(), info->tags.end(), "Player") != info->tags.end();
+			if (isPlayer) {
+				// 接触トリガー経由のダメージも、原因と攻撃元を死亡画面へ渡す。
+				const uint32_t cause = target == command.selfEntityId ? command.otherEntityId : command.selfEntityId;
+				uint32_t attacker = cause;
+				if (const auto* bullet = entities.GetComponentPtr<QFE::STG::EnemyBulletComponent>(cause)) attacker = bullet->ownerId;
+				QFE::GAMESYSTEM::ApplyPlayerDamage(entities, target, amount, cause, attacker);
+			} else {
+				const uint32_t previousHealth = status->health;
+				status->health = amount >= status->health ? 0 : status->health - amount;
+				if (status->health < previousHealth) QFE::GAMESYSTEM::TriggerDamageMotion(entities, target);
+			}
+		} else {
 			const uint64_t increased = static_cast<uint64_t>(status->health) + amount;
 			status->health = static_cast<uint32_t>((std::min)(increased, static_cast<uint64_t>(UINT32_MAX)));
 		}
@@ -267,12 +281,17 @@ bool QFE::GAMESYSTEM::EncounterRoomSystem(
 			room->doorCloseElapsed = 0.0f;
 			room->entryInputLocked = room->movePlayerOnEntry;
 			room->combatStarted = !room->movePlayerOnEntry;
+			room->playerEntryStartPosition = GetWorldPosition(entities, playerId);
+			room->playerEntryTargetPosition = center + room->playerEntryTargetOffset;
+			room->playerEntryElapsed = 0.0f;
 		}
 		if (!room) continue;
-		// 経過時間から毎回計算し、フレームレートに依存せず終点で止める。
+		// 待機時間を超えた分だけ閉鎖を進め、フレームをまたぐ時間の端数も失わない。
 		room->doorCloseElapsed += (std::max)(deltaTime, 0.0f);
-		const float progress = room->doorCloseDuration > 0.0f
-			? std::clamp(room->doorCloseElapsed / room->doorCloseDuration, 0.0f, 1.0f) : 1.0f;
+		const float delay = (std::max)(room->doorCloseDelay, 0.0f);
+		const float progress = room->doorCloseElapsed < delay ? 0.0f :
+			(room->doorCloseDuration > 0.0f
+				? std::clamp((room->doorCloseElapsed - delay) / room->doorCloseDuration, 0.0f, 1.0f) : 1.0f);
 		const float eased = QFE::MATH::EaseInOut(0.0f, 1.0f, progress);
 		for (size_t i = 0; i < room->doorIds.size(); ++i) {
 			if (auto* door = entities.GetComponentPtr<QFE::SCENE::TransformComponent>(room->doorIds[i]))
@@ -288,20 +307,23 @@ bool QFE::GAMESYSTEM::EncounterRoomSystem(
 			}
 			if (auto* shootingPlayer = entities.GetComponentPtr<QFE::STG::ShootingPlayerComponent>(playerId))
 				shootingPlayer->velocity = QFE::MATH::Vector3::Zero();
-			const auto target = center + room->playerEntryTargetOffset;
+			const auto target = room->playerEntryTargetPosition;
 			const auto current = GetWorldPosition(entities, playerId);
-			const auto difference = target - current;
-			const float distance = difference.Length();
-			if (distance > 1.0e-4f) {
-				const float step = room->playerEntryMoveSpeed > 0.0f
-					? (std::min)(distance, room->playerEntryMoveSpeed * (std::max)(deltaTime, 0.0f)) : distance;
-				const auto nextWorld = current + difference * (step / distance);
+			const float nextElapsed = room->playerEntryElapsed + (std::max)(deltaTime, 0.0f);
+			const float moveProgress = room->playerEntryMoveDuration > 0.0f
+				? std::clamp(nextElapsed / room->playerEntryMoveDuration, 0.0f, 1.0f) : 1.0f;
+			const float moveEased = QFE::MATH::EaseInOut(0.0f, 1.0f, moveProgress);
+			const auto nextWorld = room->playerEntryStartPosition + (target - room->playerEntryStartPosition) * moveEased;
+			if ((nextWorld - current).LengthSq() > 1.0e-8f) {
 				const auto parentInverse = QFE::SCENE::GetParentWorldMatrix(entities, playerId).Inverse();
 				const auto nextLocal = QFE::MATH::Vector4::EulerTransform(
 					{ nextWorld.x, nextWorld.y, nextWorld.z, 1.0f }, parentInverse).xyz();
 				// 通常移動と同じ壁判定を使い、障害物を通り抜けて開始しない。
 				player->transform.translate += MoveInputCollider(entities, playerId, nextLocal - player->transform.translate);
 			}
+			// 壁に阻まれた時間を蓄積しないことで、通行可能になった瞬間の飛び移りを防ぐ。
+			if ((nextWorld - GetWorldPosition(entities, playerId)).LengthSq() <= 1.0e-8f)
+				room->playerEntryElapsed = nextElapsed;
 			if ((target - GetWorldPosition(entities, playerId)).LengthSq() > 1.0e-8f) continue;
 			room->combatStarted = true;
 			room->releaseEntryInputNextFrame = true;
@@ -403,7 +425,11 @@ bool QFE::GAMESYSTEM::InputMovementSystem(
 			QFE::MATH::Vector3 direction =
 				movement.horizontalAxis * horizontalInput + movement.verticalAxis * verticalInput;
 
-			if (!movement.alignRotationToMovement) {
+			const auto* combat = entityManager.GetComponentPtr<QFE::STG::RicochetCombatComponent>(entityId);
+			if (combat && combat->enabled && (combat->spinning || combat->preparing)) {
+				// 球を見ている間と打ち返し中は、移動入力で向きを上書きしない。
+				movement.rotatingToTarget = false;
+			} else if (!movement.alignRotationToMovement) {
 				movement.rotatingToTarget = false;
 			} else if (auto* transform = entityManager.GetComponentPtr<QFE::SCENE::TransformComponent>(entityId)) {
 				if (direction.LengthSq() > 0.0f) {
@@ -720,6 +746,9 @@ bool QFE::GAMESYSTEM::CollisionSystem(
 	using namespace CollisionShapes;
 	std::vector<Shape> colliders;
 	entityManager.Each<QFE::SCENE::SphereColliderComponent>([&](uint32_t id, QFE::SCENE::SphereColliderComponent& collider) {
+		// 戦闘球は掃引判定で処理するため、通常のトリガー接触に重複登録しない。
+		if (entityManager.HasComponent<QFE::STG::RicochetBallComponent>(id) ||
+			entityManager.HasComponent<QFE::STG::EnemyBulletComponent>(id)) return;
 		if (auto* transform = entityManager.GetComponentPtr<QFE::SCENE::TransformComponent>(id)) {
 			colliders.push_back({ id, collider.mask, true, transform->transform.translate, collider.radius, {}, {} });
 		}
@@ -751,12 +780,14 @@ bool QFE::GAMESYSTEM::CollisionSystem(
 		}
 	}
 	for (const auto& [ids, masks] : contacts) {
+		QFE::GAMESYSTEM::ApplyRicochetPlayerContact(entityManager, ids.first, ids.second);
+		QFE::GAMESYSTEM::ApplyRicochetPlayerContact(entityManager, ids.second, ids.first);
+		if (QFE::FRAMEWORK::HasActiveDeathScreen(*sceneManager)) return true;
 		QFE::FRAMEWORK::NotifyCollisionTrigger(entityManager, ids.first, ids.second, masks.second, parameterCommands);
 		QFE::FRAMEWORK::NotifyCollisionTrigger(entityManager, ids.second, ids.first, masks.first, parameterCommands);
 	}
 	QFE::FRAMEWORK::EndCollisionTriggerFrame(entityManager, parameterCommands);
-	QFE::FRAMEWORK::ApplyCollisionTriggerCommands(entityManager, parameterCommands,
-		[&](const std::string& entityPath, uint32_t target) {
+	const auto spawn = [&](const std::string& entityPath, uint32_t target) {
 			const auto toPath = [](const std::string& value) {
 				return std::filesystem::path(std::u8string(reinterpret_cast<const char8_t*>(value.data()), value.size()));
 			};
@@ -775,9 +806,34 @@ bool QFE::GAMESYSTEM::CollisionSystem(
 				if (auto* spawnedTransform = entityManager.GetComponentPtr<QFE::SCENE::TransformComponent>(spawned))
 					spawnedTransform->transform.translate = position;
 			}
-		}, [&](const QFE::FRAMEWORK::CollisionTriggerCommand& command) {
-			ApplyGameCollisionAction(entityManager, command);
+		};
+	const auto gameAction = [&](const QFE::FRAMEWORK::CollisionTriggerCommand& command) {
+		ApplyGameCollisionAction(entityManager, command);
+	};
+	// パラメーター操作も一件ずつ観察し、最後に HP を減らした接触相手を記録する。
+	for (const auto& command : parameterCommands) {
+		std::vector<std::pair<uint32_t, uint32_t>> healthBefore;
+		entityManager.Each<QFE::STG::StatusComponent>([&](uint32_t id, QFE::STG::StatusComponent& status) {
+			const auto* info = entityManager.GetComponentPtr<QFE::SCENE::ObjectInfoComponent>(id);
+			if (info && std::find(info->tags.begin(), info->tags.end(), "Player") != info->tags.end())
+				healthBefore.emplace_back(id, status.health);
 		});
+		QFE::FRAMEWORK::ApplyCollisionTriggerCommands(entityManager, { command }, spawn, gameAction);
+		for (const auto& [playerId, previousHealth] : healthBefore) {
+			const auto* status = entityManager.GetComponentPtr<QFE::STG::StatusComponent>(playerId);
+			if (!status || !previousHealth || status->health >= previousHealth) continue;
+			QFE::GAMESYSTEM::TriggerDamageMotion(entityManager, playerId);
+			if (status->health == 0) {
+				const uint32_t cause = playerId == command.selfEntityId ? command.otherEntityId : command.selfEntityId;
+				uint32_t attacker = UINT32_MAX;
+				if (const auto* bullet = entityManager.GetComponentPtr<QFE::STG::EnemyBulletComponent>(cause)) attacker = bullet->ownerId;
+				else if (const auto* info = entityManager.GetComponentPtr<QFE::SCENE::ObjectInfoComponent>(cause);
+					info && std::find(info->tags.begin(), info->tags.end(), "Enemy") != info->tags.end()) attacker = cause;
+				QFE::GAMESYSTEM::RecordPlayerDeath(entityManager, playerId, cause, attacker);
+			}
+		}
+		if (QFE::FRAMEWORK::HasActiveDeathScreen(*sceneManager)) break;
+	}
 	return true;
 }
 

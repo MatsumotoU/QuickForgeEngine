@@ -37,8 +37,7 @@ void QFE::EntityManager::CreateComponentStorages() {
 }
 
 void QFE::EntityManager::ReleaseComponentRegistryForReload() {
-	// Storageの仮想関数とデストラクタはGameModule DLL内に存在し得るため、
-	// DLLをアンロードする前に必ず破棄する。
+	// レジストリを差し替える前に、旧レジストリのストレージを破棄する。
 	componentStorages.clear();
 	registry_.reset();
 	activeEntityIds_.clear();

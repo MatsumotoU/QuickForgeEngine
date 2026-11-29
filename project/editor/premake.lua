@@ -21,7 +21,7 @@ project "GameEditor"
     filter {}
     architecture ("x64")
     cppdialect ("C++20")
-    staticruntime "off"
+    staticruntime "on"
     filter "configurations:Debug"
         runtime ("Debug")
     filter "configurations:Development"
@@ -100,6 +100,10 @@ project "GameEditor"
         path.join(QFE_PROJECT_ROOT, "externals/imgui/imgui-node-editor-0.9.3"),
     }
     kind "WindowedApp"
+    -- エディターから実行するランタイムも、同じ構成で先にビルドする。
+    dependson {
+        "Runtime",
+    }
     includedirs {
         path.join(QFE_PROJECT_ROOT, "engine"),
         path.join(QFE_PROJECT_ROOT, "editor"),
@@ -136,6 +140,7 @@ project "GameEditor"
         "AnimationFramework",
         "Animation",
         "ShootingGameEditor",
+        "ShootingGame",
     }
     filter "system:windows"
         postbuildcommands {
@@ -145,5 +150,4 @@ project "GameEditor"
         }
     filter {}
     qfeAddDxcRuntime()
-    qfeAddPortableMsvcRuntime()
 

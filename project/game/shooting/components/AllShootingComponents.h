@@ -2,6 +2,9 @@
 
 #include "AutoScrollComponent.h"
 #include "BulletComponent.h"
+#include "RicochetCombatComponent.h"
+#include "DamageMotionComponent.h"
+#include "EnemyAttackComponent.h"
 #include "BulletEmitterComponent.h"
 #include "EnemyAIComponent.h"
 #include "StatusComponent.h"

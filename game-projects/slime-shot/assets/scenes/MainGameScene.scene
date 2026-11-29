@@ -107,6 +107,17 @@
         },
         {
             "components": {
+                "EnemyAttackComponent": {
+                    "enabled": true,
+                    "shotInterval": 2.0,
+                    "bulletAsset": "entities/EnemyBullet.entity"
+                },
+                "DamageMotionComponent": {
+                    "enabled": true,
+                    "duration": 0.35,
+                    "flashFrequency": 10.0,
+                    "recoilAngle": 0.25
+                },
                 "MaterialComponent": {
                     "albedoColor": {
                         "w": 1.0,
@@ -263,6 +274,15 @@
                     "heightRatio": 0.11999999731779099,
                     "transitionDuration": 0.25
                 },
+                "DamageMotionComponent": {
+                    "enabled": true,
+                    "duration": 0.35,
+                    "flashFrequency": 10.0,
+                    "recoilAngle": 0.25
+                },
+                "DeathScreenComponent": {
+                    "enabled": true
+                },
                 "InputControlComponent": {
                     "actions": [],
                     "affectAllActions": true,
@@ -350,6 +370,20 @@
                         "y": 0.0,
                         "z": 0.0
                     }
+                },
+                "RicochetCombatComponent": {
+                    "ballRadius": 0.30000001192092896,
+                    "ballSpeed": 8.0,
+                    "contactCooldown": 0.75,
+                    "deformationDistance": 3.0,
+                    "deformationDuration": 0.2,
+                    "enabled": true,
+                    "hitSpeedDuration": 1.0,
+                    "hitSpeedMultiplier": 1.5,
+                    "knockbackSpeed": 8.0,
+                    "returnDistance": 1.5,
+                    "returnSpeed": 10.0,
+                    "spinDuration": 0.4000000059604645
                 },
                 "ShaderComponent": {
                     "castShadow": true,
@@ -6693,7 +6727,8 @@
                     }
                 },
                 "EncounterRoomComponent": {
-                    "doorCloseDuration": 0.5,
+                    "doorCloseDelay": 0.5,
+                    "doorCloseDuration": 0.30000001192092896,
                     "doors": [
                         {
                             "entity": "20ffb712-2728-4eca-b9e0-8ba2db662680",
@@ -6711,15 +6746,15 @@
                         }
                     ],
                     "halfExtents": {
-                        "x": 5.699999809265137,
+                        "x": 7.900000095367432,
                         "y": 4.099999904632568,
                         "z": 9.600000381469727
                     },
                     "movePlayerOnEntry": true,
                     "player": "4774e2ca-1417-4d87-acf8-62acc7ea65b7",
-                    "playerEntryMoveSpeed": 4.0,
+                    "playerEntryMoveDuration": 0.5,
                     "playerEntryTargetOffset": {
-                        "x": -5.199999809265137,
+                        "x": -4.099999904632568,
                         "y": 0.0,
                         "z": 0.0
                     },

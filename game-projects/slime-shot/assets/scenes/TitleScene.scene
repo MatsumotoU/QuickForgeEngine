@@ -1,0 +1,145 @@
+{
+  "entities": [
+    {
+      "components": {
+        "CameraComponent": {
+          "aspectRatio_": 1.7777777910232544,
+          "bottom_": 0.0,
+          "farZ_": 1000.0,
+          "fovY_": 0.44999998807907104,
+          "isMainCamera": true,
+          "left_": 0.0,
+          "nearZ_": 0.10000000149011612,
+          "right_": 1280.0,
+          "top_": 720.0,
+          "transform": {
+            "rotate": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0,
+              "z": 1.0
+            },
+            "translate": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0
+            }
+          }
+        },
+        "ObjectInfoComponent": {
+          "hierarchyGroup": "",
+          "name": "Camera",
+          "uuid": "50c5ce5d-bb77-4370-bc99-9c4cef5ab06a"
+        },
+        "TransformComponent": {
+          "transform": {
+            "rotate": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0,
+              "z": 1.0
+            },
+            "translate": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": -5.0
+            }
+          }
+        }
+      },
+      "id": 0
+    },
+    {
+      "components": {
+        "DirectionalLightComponent": {
+          "direction": {
+            "x": 0.0,
+            "y": -1.0,
+            "z": 0.0
+          },
+          "intensity": 1.0
+        },
+        "ObjectInfoComponent": {
+          "hierarchyGroup": "",
+          "name": "MainDirectionalLight",
+          "uuid": "842016ca-a665-42f2-a471-2e1ebe0cbca3"
+        },
+        "TransformComponent": {
+          "transform": {
+            "rotate": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0,
+              "z": 1.0
+            },
+            "translate": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      "id": 1
+    },
+    {
+      "id": 2,
+      "components": {
+        "ObjectInfoComponent": {
+          "hierarchyGroup": "",
+          "uuid": "71d1b1ed-6dd7-478d-b899-0ab65f702710",
+          "tags": [
+            "Default"
+          ],
+          "name": "TemporaryTitle"
+        },
+        "TransformComponent": {
+          "transform": {
+            "translate": {
+              "x": 640.0,
+              "z": 0.0,
+              "y": 300.0
+            },
+            "scale": {
+              "x": 800.0,
+              "z": 1.0,
+              "y": 200.0
+            },
+            "rotate": {
+              "x": 0.0,
+              "z": 0.0,
+              "y": 0.0
+            }
+          }
+        },
+        "MaterialComponent": {
+          "albedoColor": {
+            "w": 1.0,
+            "x": 1.0,
+            "z": 1.0,
+            "y": 1.0
+          },
+          "smoothness": 0.0,
+          "metallic": 0.0
+        },
+        "SpriteRenderComponent": {
+          "textureName": "images/title-placeholder.png",
+          "visible": true,
+          "drawOrder": 0
+        }
+      }
+    }
+  ]
+}

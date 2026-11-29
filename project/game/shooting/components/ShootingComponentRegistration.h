@@ -12,6 +12,11 @@ namespace QFE::GAME {
 			registry.RegisterComponent<STG::PeriodicBulletEmitterTriggerComponent>("PeriodicBulletEmitterTriggerComponent", "Gameplay") &&
 			registry.RegisterComponent<STG::ShootingPlayerComponent>("ShootingPlayerComponent", "Gameplay") &&
 			registry.RegisterComponent<STG::BulletComponent>("BulletComponent", "Gameplay") &&
+			registry.RegisterComponent<STG::RicochetCombatComponent>("RicochetCombatComponent", "Gameplay") &&
+			registry.RegisterComponent<STG::RicochetBallComponent>("RicochetBallComponent", "Gameplay") &&
+			registry.RegisterComponent<STG::DamageMotionComponent>("DamageMotionComponent", "Gameplay") &&
+			registry.RegisterComponent<STG::EnemyAttackComponent>("EnemyAttackComponent", "Gameplay") &&
+			registry.RegisterComponent<STG::EnemyBulletComponent>("EnemyBulletComponent", "Gameplay") &&
 			registry.RegisterComponent<STG::HealthComponent>("HealthComponent", "Gameplay") &&
 			registry.RegisterComponent<STG::MoveLimitComponent>("MoveLimitComponent", "Gameplay") &&
 			registry.RegisterComponent<STG::PlayerTrackingComponent>("PlayerTrackingComponent", "Gameplay") &&

@@ -244,6 +244,12 @@ QFE::SCENE::SceneId QFE::SCENE::SceneManager::FindScene(const std::string& name)
 	return InvalidSceneId;
 }
 
+void QFE::SCENE::SceneManager::ClearSubScenes() {
+	// 古いサブシーンの参照を無効にする前に、操作対象をメインへ戻す。
+	activeSceneId_ = MainSceneId;
+	subScenes_.clear();
+}
+
 QFE::EntityManager* QFE::SCENE::SceneManager::GetSceneEntityManager(SceneId id) {
 	if (id == MainSceneId) return &currentScene_.GetEntityManager();
 	for (auto& sub : subScenes_) if (sub.id == id) return &sub.object->GetEntityManager();

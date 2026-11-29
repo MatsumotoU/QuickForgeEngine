@@ -7,8 +7,27 @@
 namespace QFE { class EntityManager; }
 
 namespace QFE::GAMESYSTEM {
+	/// @brief 敵の発射と敵弾の移動・プレイヤーへの被弾を更新する。
+	void EnemyAttackSystem(QFE::FRAMEWORK::WindowsQuickForgeEngineSystems& systems,
+		QFE::FRAMEWORK::WindowsEngineResources& resources, float deltaTime);
+	/// @brief ダメージを適用し、死亡した場合は原因と攻撃元を記録する。
+	bool ApplyPlayerDamage(QFE::EntityManager& entities, uint32_t playerId, uint32_t damage,
+		uint32_t causeId, uint32_t attackerId);
+	/// @brief HP が 0 になったプレイヤーの死亡画面と最後の原因を記録する。
+	void RecordPlayerDeath(QFE::EntityManager& entities, uint32_t playerId, uint32_t causeId, uint32_t attackerId);
+	/// @brief 被弾演出を開始し、既に演出中なら元の見た目を保持して延長する。
+	void TriggerDamageMotion(QFE::EntityManager& entities, uint32_t entityId);
+	/// @brief 被弾演出を進め、終了後に元の見た目へ戻す。
+	void UpdateDamageMotions(QFE::FRAMEWORK::WindowsQuickForgeEngineSystems& systems, float deltaTime);
+	/// @brief 入力による向きの更新前に、近くの球を向いて変形する。
+	void PrepareRicochetPlayers(QFE::FRAMEWORK::WindowsQuickForgeEngineSystems& systems, float deltaTime);
+	/// @brief 遭遇時の球の発射・反射・打ち返しと、戦闘終了後の回収を更新する。
+	void RicochetCombatSystem(QFE::FRAMEWORK::WindowsQuickForgeEngineSystems& systems, float deltaTime);
+	/// @brief プレイヤーと敵の接触時にダメージと吹き飛ばしを適用する。
+	void ApplyRicochetPlayerContact(QFE::EntityManager& entities, uint32_t playerId, uint32_t otherId);
 	/// @brief HP が 0 の敵を削除する。
 	void RemoveDefeatedEnemies(QFE::EntityManager& entityManager);
+
 	/// @brief 入室時や既存プレイヤー設定による操作禁止を調べる。
 	bool HasGameSpecificInputLock(QFE::EntityManager& entityManager);
 	/// @brief ゲーム固有の操作禁止を各シーンの黒帯コンポーネントへ反映する。
