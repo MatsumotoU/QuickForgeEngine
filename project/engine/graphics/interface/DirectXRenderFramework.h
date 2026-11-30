@@ -150,7 +150,8 @@ namespace QFE::GRAPHIC {
 		const QFE::GRAPHIC::DirectXResourceHandle& indexBufferHandle,
 		const std::vector<QFE::GRAPHIC::DirectXResourceHandle>& rootResources,
 		const std::vector<QFE::GRAPHIC::RenderTargetHandle>& renderTargets,
-		const std::vector<D3D12_ROOT_PARAMETER_TYPE>& rootParameterTypes);
+		const std::vector<D3D12_ROOT_PARAMETER_TYPE>& rootParameterTypes,
+		QFE::GRAPHIC::DirectXResourceHandle depthTarget = QFE::GRAPHIC::DirectXResourceHandle::Invalid);
 
 	/// @brief レイトレーシングパイプラインを使用して描画
 	bool DrawRayTracingPSO(

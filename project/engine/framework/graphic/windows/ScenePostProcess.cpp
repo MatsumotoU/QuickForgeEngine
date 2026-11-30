@@ -21,7 +21,7 @@ namespace {
 
 bool ScenePostProcess::Initialize(IGraphicEngine& engine,
 	const std::string& shaderDirectory, uint32_t width, uint32_t height) {
-	// 輝点の周囲を読むため、レイトレーシングの出力とは別のテクスチャへ書き込む。
+	// 輝点の周囲を読むため、ライティングCSの出力とは別のテクスチャへ書き込む。
 	return CreateComputePSO(&engine, shaderDirectory, "ScenePostProcess.CS.hlsl", pso_) &&
 		CreateUAVBuffer(&engine, output_, width, height, L"ScenePostProcessOutput");
 }

@@ -378,7 +378,6 @@ void QFE::EDITOR::EditorWindowManager::Draw(EditorCommandList& commandList, QFE:
 		editString("Pixel Shader Directory", engineConfig_.psDirName);
 		editString("Vertex Shader Directory", engineConfig_.vsDirName);
 		editString("Compute Shader Directory", engineConfig_.csDirName);
-		editString("Ray Tracing Shader Directory", engineConfig_.rtDirName);
 		if (ImGui::CollapsingHeader("Post Process")) {
 			// 描画側の設定は従来のEngine Configと同じく、次回起動時にまとめて読み込む。
 			auto& settings = engineConfig_.postProcess;
@@ -404,10 +403,10 @@ void QFE::EDITOR::EditorWindowManager::Draw(EditorCommandList& commandList, QFE:
 			};
 			normalizeDir(engineConfig_.assetDir); normalizeDir(engineConfig_.modelDir);
 			normalizeDir(engineConfig_.psDirName); normalizeDir(engineConfig_.vsDirName);
-			normalizeDir(engineConfig_.csDirName); normalizeDir(engineConfig_.rtDirName);
+			normalizeDir(engineConfig_.csDirName);
 			if (engineConfig_.assetDir.empty() || engineConfig_.modelDir.empty() ||
 				engineConfig_.psDirName.empty() || engineConfig_.vsDirName.empty() ||
-				engineConfig_.csDirName.empty() || engineConfig_.rtDirName.empty() ||
+				engineConfig_.csDirName.empty() ||
 				engineConfig_.editorWindowName.empty() || engineConfig_.runtimeWindowName.empty()) {
 				engineConfigStatus_ = "Names and directories cannot be empty.";
 			} else {

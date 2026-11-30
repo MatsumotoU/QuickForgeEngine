@@ -12,12 +12,12 @@ namespace QFE::GRAPHIC {
 
 		/// @brief コマンドリストを取得します
 		ID3D12GraphicsCommandList* GetCommandList() const;
-		/// @brief コマンドリスト4を取得します
+		/// @brief DXRなどで必要になった時点でコマンドリスト4を取得する。
 		ID3D12GraphicsCommandList4* GetCommandList4() const;
 
 	private:
 		Microsoft::WRL::ComPtr<ID3D12CommandAllocator> commandAllocator_;
 		Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList> commandList_;
-		Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList4> commandList4_;
+		mutable Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList4> commandList4_;
 	};
 }

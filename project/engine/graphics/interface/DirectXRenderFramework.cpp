@@ -751,7 +751,7 @@ bool QFE::GRAPHIC::DrawGraphicPSO(
 	const QFE::GRAPHIC::ViewPortHandle& viewportHandle, const QFE::GRAPHIC::ScissorRectHandle& scissorRectHandle,
 	const QFE::GRAPHIC::DirectXResourceHandle& vertexBufferHandle, const QFE::GRAPHIC::DirectXResourceHandle& indexBufferHandle,
 	const std::vector<QFE::GRAPHIC::DirectXResourceHandle>& rootResources, const std::vector<QFE::GRAPHIC::RenderTargetHandle>& renderTargets,
-	const std::vector<D3D12_ROOT_PARAMETER_TYPE>& rootParameterTypes) {
+	const std::vector<D3D12_ROOT_PARAMETER_TYPE>& rootParameterTypes, DirectXResourceHandle depthTarget) {
 
 	// 使用機能の取得
 	QFE::GRAPHIC::DirectXCommandManager* commandManager = ResolveD3D12GraphicEngine(graphicEngine)->GetDirectXCommandManager();
@@ -761,7 +761,9 @@ bool QFE::GRAPHIC::DrawGraphicPSO(
 	QFE::UniqueContainer<D3D12_VIEWPORT>& viewports = ResolveD3D12GraphicEngine(graphicEngine)->GetViewports();
 	QFE::UniqueContainer<D3D12_RECT>& scissorRects = ResolveD3D12GraphicEngine(graphicEngine)->GetScissorRects();
 
-	QFE::GRAPHIC::DirectXResourceHandle depthStencilBufferHandle = ResolveD3D12GraphicEngine(graphicEngine)->GetDepthStencilBufferHandle();
+	// シャドウマップは画面用の深度とは別のテクスチャに描く。
+	const auto depthStencilBufferHandle = depthTarget != DirectXResourceHandle::Invalid
+		? depthTarget : ResolveD3D12GraphicEngine(graphicEngine)->GetDepthStencilBufferHandle();
 
 	ID3D12GraphicsCommandList* commandList = commandManager->GetCommandList(D3D12_COMMAND_LIST_TYPE_DIRECT);
 

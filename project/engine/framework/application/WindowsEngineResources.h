@@ -11,6 +11,7 @@
 #include "graphics/dx12/pipeline/pso/PipelineDescTypes.h"
 #include <d3d12.h>
 #include "EngineConfig.h"
+#include "framework/graphic/SceneLighting.h"
 #include "framework/gui/GuiCoreFramework.h"
 #include "framework/input/InputFrameWork.h"
 #include "components/CollisionGroupSettings.h"
@@ -25,7 +26,7 @@ namespace QFE::FRAMEWORK {
 			windowWidth = config.windowWidth; windowHeight = config.windowHeight;
 			assetDir = config.assetDir; modelDir = config.modelDir;
 			psDirName = config.psDirName; vsDirName = config.vsDirName;
-			csDirName = config.csDirName; rtDirName = config.rtDirName;
+			csDirName = config.csDirName;
 		}
 		std::string windowName = "mainWindow";
 		uint32_t windowWidth = 1280;
@@ -36,12 +37,6 @@ namespace QFE::FRAMEWORK {
 		std::string psDirName = "engine/resources/shaders/ps/";
 		std::string vsDirName = "engine/resources/shaders/vs/";
 		std::string csDirName = "engine/resources/shaders/cs/";
-		std::string rtDirName = "engine/resources/shaders/rt/";
-
-		QFE::GRAPHIC::DirectXResourceHandle globalUVHandle = QFE::GRAPHIC::DirectXResourceHandle::Invalid;
-		QFE::GRAPHIC::DirectXResourceHandle globalTriHandle = QFE::GRAPHIC::DirectXResourceHandle::Invalid;
-		QFE::GRAPHIC::DirectXResourceHandle instanceMetaHandle = QFE::GRAPHIC::DirectXResourceHandle::Invalid;
-		bool hasRayTracingGeometry = false;
 		QFE::GRAPHIC::DirectXResourceHandle skyBoxTextureHandle = QFE::GRAPHIC::DirectXResourceHandle::Invalid;
 		bool skyBoxVisible = false;
 
@@ -50,28 +45,22 @@ namespace QFE::FRAMEWORK {
 
 		std::unordered_map<std::string, QFE::GRAPHIC::DirectXResourceHandle> vertexBufferMap;
 		std::unordered_map<std::string, QFE::GRAPHIC::DirectXResourceHandle> indexBufferMap;
-		std::unordered_map<std::string, QFE::GRAPHIC::BLASHandle> blasHandleMap;
-		struct AnimatedBLAS {
-			std::string modelName;
-			QFE::GRAPHIC::BLASHandle handle = QFE::GRAPHIC::BLASHandle::Invalid;
-		};
 		struct ModelSceneRuntime {
-			std::unordered_map<uint32_t, AnimatedBLAS> animatedBlasByEntity;
+			// シーンを読み替えたとき、古いアニメーションの頂点バッファを回収する。
 			std::unordered_map<uint32_t, QFE::GRAPHIC::DirectXResourceHandle> animatedVertexBuffersByEntity;
-			uint64_t animatedBlasSceneRevision = UINT64_MAX;
+			uint64_t animatedVertexSceneRevision = UINT64_MAX;
 		};
 		// アニメーション用 GPU リソースの所有者をシーン別に保つ。
 		std::unordered_map<uint64_t, ModelSceneRuntime> modelScenes;
 		std::vector<QFE::GRAPHIC::DirectXResourceHandle> retiredAnimatedVertexBuffers;
 
 		std::map<std::string, QFE::GRAPHIC::DirectXResourceHandle> textureHandleMap;
-		std::map<std::string, uint32_t> textureGpuIndexMap; // テクスチャ名 -> GPU側のインデックスマップ
 
 		QFE::GRAPHIC::ViewPortHandle viewportHandle;
 		QFE::GRAPHIC::ScissorRectHandle scissorRectHandle;
 
-		QFE::GRAPHIC::DirectXResourceHandle uavBufferHandle;
-		QFE::GRAPHIC::RTPSOHandle rtpsoHandle;
+		// G-bufferからシーン色を作る処理と、シーン色を加工する処理を順に実行する。
+		SceneLighting sceneLighting;
 		// 設定が有効なときだけ、この合成パスのGPUリソースを準備する。
 		ScenePostProcess scenePostProcess;
 

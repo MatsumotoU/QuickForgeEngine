@@ -23,7 +23,6 @@
         "VignetteIntensity": 0.44999998807907104,
         "VignetteStart": 0.44999998807907104
     },
-    "RayTracingShaderDir": "engine/resources/shaders/rt/",
     "RuntimeWindowName": "ShootingGameRuntime",
     "ScriptDir": "resources/Scripts",
     "VertexShaderDir": "engine/resources/shaders/vs/",

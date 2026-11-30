@@ -18,7 +18,6 @@ namespace QFE::GRAPHIC {
 		disableWarning_ = false;
 #endif // QFE_OPTIMIZE_OFF
 
-		isDevice5Supported_ = false;
 	}
 
 	DirectXDevice::~DirectXDevice() {
@@ -39,15 +38,6 @@ namespace QFE::GRAPHIC {
 		// D3D12Deviceの生成
 		CreateDevice();
 
-		// D3D12Device5のサポート確認
-		HRESULT hr = device_.Get()->QueryInterface(IID_PPV_ARGS(&device5_));
-		if (SUCCEEDED(hr)) {
-			isDevice5Supported_ = true;
-			QFE_LOG("D3D12Device5 is supported\n");
-		} else {
-			QFE_LOG("D3D12Device5 is not supported\n");
-		}
-
 		QFE_LOG("-----DirectXDevice:Initialize Complete-----\n");
 	}
 
@@ -63,10 +53,11 @@ namespace QFE::GRAPHIC {
 	}
 
 	ID3D12Device5* DirectXDevice::GetDevice5() const {
-		if(isDevice5Supported_) {
-			return device5_.Get();
+		// 通常の描画時は基本デバイスから追加インターフェースを取得しない。
+		if (device_ && !device5_) {
+			device_.As(&device5_);
 		}
-		return nullptr;
+		return device5_.Get();
 	}
 
 	IDXGIAdapter4* DirectXDevice::GetUseAdapter() const {

@@ -22,7 +22,6 @@ namespace QFE::FRAMEWORK {
 		std::string psDirName = "engine/resources/shaders/ps/";
 		std::string vsDirName = "engine/resources/shaders/vs/";
 		std::string csDirName = "engine/resources/shaders/cs/";
-		std::string rtDirName = "engine/resources/shaders/rt/";
 		ScenePostProcessSettings postProcess;
 
 		bool Load() {
@@ -49,13 +48,14 @@ namespace QFE::FRAMEWORK {
 				str("EditorWindowName", editorWindowName); str("RuntimeWindowName", runtimeWindowName);
 				str("AssetDir", assetDir); str("ModelDir", modelDir);
 				str("PixelShaderDir", psDirName); str("VertexShaderDir", vsDirName);
-				str("ComputeShaderDir", csDirName); str("RayTracingShaderDir", rtDirName);
+				// 通常の描画で使うCSのディレクトリ。既存JSONの他のキーは保存時に保持する。
+				str("ComputeShaderDir", csDirName);
 				LoadPostProcess(json);
 				auto normalizeDir = [](std::string& dir) {
 					if (!dir.empty() && dir.back() != '/' && dir.back() != '\\') dir += '/';
 				};
 				normalizeDir(assetDir); normalizeDir(modelDir); normalizeDir(psDirName);
-				normalizeDir(vsDirName); normalizeDir(csDirName); normalizeDir(rtDirName);
+				normalizeDir(vsDirName); normalizeDir(csDirName);
 				return true;
 			} catch (const nlohmann::json::exception&) { return false; }
 		}
@@ -72,7 +72,7 @@ namespace QFE::FRAMEWORK {
 			json["EditorWindowName"] = editorWindowName; json["RuntimeWindowName"] = runtimeWindowName;
 			json["AssetDir"] = assetDir; json["ModelDir"] = modelDir;
 			json["PixelShaderDir"] = psDirName; json["VertexShaderDir"] = vsDirName;
-			json["ComputeShaderDir"] = csDirName; json["RayTracingShaderDir"] = rtDirName;
+			json["ComputeShaderDir"] = csDirName;
 			SavePostProcess(json);
 			std::ofstream file(path, std::ios::trunc);
 			if (!file) return false;

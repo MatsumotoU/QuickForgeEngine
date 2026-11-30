@@ -21,6 +21,7 @@ project "GraphicFramework"
             path.join(_sourceDirectory, "windows/GraphicEngineCoreFramework.cpp"),
             -- DirectXのフレーム用リソースを使う実装はWindowsでのみビルドする。
             path.join(_sourceDirectory, "windows/ScenePostProcess.cpp"),
+            path.join(_sourceDirectory, "windows/SceneLighting.cpp"),
         }
     filter {}
     architecture ("x64")

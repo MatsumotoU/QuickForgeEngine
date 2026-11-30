@@ -149,11 +149,14 @@ namespace QFE::GRAPHIC {
 		/// @brief DirectX12の深度ステンシルバッファのリソースハンドルを取得する
 		DirectXResourceHandle GetDepthStencilBufferHandle() const;
 
+		/// @brief 描画用DSVとシェーダー用SRVを持つ深度テクスチャを作る。
+		DirectXResourceHandle CreateDepthStencilBuffer(uint32_t width, uint32_t height);
+		/// @brief 書き込み状態の深度テクスチャをクリアする。
+		void ClearDepthStencil(DirectXResourceHandle depthStencilHandle);
+
 	private:
 		/// @brief DirectXCommonの名残.fenceの初期化以降の処理.
 		void LegacyInitialize(uint32_t width, uint32_t height);
-		DirectXResourceHandle CreateDepthStencilBuffer(uint32_t width, uint32_t height);
-		void ClearDepthStencil(DirectXResourceHandle depthStencilHandle);
 
 		HWND hwnd_;// ウィンドウハンドル
 		std::unique_ptr<DirectX12DebugCore> debugCore_;// DirectX12のデバッグコアクラス

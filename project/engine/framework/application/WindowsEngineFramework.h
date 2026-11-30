@@ -70,15 +70,9 @@ namespace QFE::FRAMEWORK {
 		WindowsQuickForgeEngineSystems& systems,
 		const std::string& modelDir, const std::string& modelName,
 		std::unordered_map<std::string, QFE::GRAPHIC::DirectXResourceHandle>& indexBuffers);
-	/// @brief 指定されたモデルファイルの頂点データとインデックスデータを読み込み、モデルデータとBLASを作成する。
-	bool LoadModelAndCreateBLAS(
-		WindowsQuickForgeEngineSystems& systems,
-		const std::string& modelDir, const std::string& modelName,
-		std::unordered_map<std::string, QFE::GRAPHIC::BLASHandle>& blasHandles);
-	/// @brief 指定されたテクスチャファイルを読み込み、テクスチャハンドルを作成する。
+	/// @brief 指定したテクスチャを読み込み、描画に使うリソースハンドルを保存する。
 	bool LoadTexture(
 		WindowsQuickForgeEngineSystems& systems,
 		const std::string& textureDir, const std::string& textureName,
-		std::map<std::string, QFE::GRAPHIC::DirectXResourceHandle>& textureHandles,
-		std::map<std::string, uint32_t>& textureGpuIndexMap);
+		std::map<std::string, QFE::GRAPHIC::DirectXResourceHandle>& textureHandles);
 }
