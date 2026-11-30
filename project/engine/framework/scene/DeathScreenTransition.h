@@ -15,9 +15,12 @@ namespace QFE::FRAMEWORK {
 		return t * t * (3.0f - 2.0f * t);
 	}
 	inline float DeathScreenTimeScale(const SCENE::DeathScreenComponent& death) {
+		const float initial = std::isfinite(death.initialTimeScale)
+			? std::clamp(death.initialTimeScale, 0.0f, 1.0f) : 0.25f;
 		const float minimum = std::isfinite(death.minimumTimeScale)
-			? std::clamp(death.minimumTimeScale, 0.0f, 1.0f) : 0.1f;
-		return 1.0f - (1.0f - minimum) * DeathScreenFade(death);
+			? std::clamp(death.minimumTimeScale, 0.0f, initial) : (std::min)(0.1f, initial);
+		// 終了時の倍率は開始時を超えないようにし、途中で加速しない。
+		return initial - (initial - minimum) * DeathScreenFade(death);
 	}
 	inline float DeathScreenFov(const SCENE::DeathScreenComponent& death, float normalFovRadians) {
 		// 元のカメラ設定は変更せず、描画用の視野角だけを実時間で戻す。

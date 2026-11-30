@@ -51,6 +51,20 @@ bool QFE::FRAMEWORK::HasActiveDeathScreen(SCENE::SceneManager& scene) {
 	return active;
 }
 
+float QFE::FRAMEWORK::GetDeathScreenTimeScale(SCENE::SceneManager& scene) {
+	float scale = 1.0f;
+	bool found = false;
+	ForEachSceneEntities(scene, [&](EntityManager& entities) {
+		entities.Each<SCENE::DeathScreenComponent>([&](uint32_t, SCENE::DeathScreenComponent& death) {
+			if (!found && death.enabled && death.active) {
+				scale = DeathScreenTimeScale(death);
+				found = true;
+			}
+		});
+	});
+	return scale;
+}
+
 float QFE::FRAMEWORK::UpdateDeathScreen(SCENE::SceneManager& scene, float realDeltaTime, bool& sceneChanged) {
 	sceneChanged = false;
 	SCENE::DeathScreenComponent* active = nullptr;

@@ -18,6 +18,8 @@ namespace QFE::FRAMEWORK {
 	bool HasBlockedGameInput(SCENE::SceneManager& scene);
 	/// @brief 読み込み中のシーンで死亡画面が有効か確認する。
 	bool HasActiveDeathScreen(SCENE::SceneManager& scene);
+	// 死亡したフレームからアニメーションに同じ倍率を適用する。
+	float GetDeathScreenTimeScale(SCENE::SceneManager& scene);
 	// 実時間で死亡演出を進め、完了時はタイトルへ遷移する。
 	float UpdateDeathScreen(SCENE::SceneManager& scene, float realDeltaTime, bool& sceneChanged);
 	// 未保存時は空文字列。参照はシーンの変更をまたいで保持しない。

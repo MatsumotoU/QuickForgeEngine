@@ -10,6 +10,8 @@ namespace QFE::SCENE {
 		bool enabled = true;
 		// 実時間で演出を進めるため、ゲームの時間倍率を下げても必ず終了する。
 		float duration = 2.5f;
+		// 短い被弾モーションも最初からスローで見えるようにする。
+		float initialTimeScale = 0.25f;
 		float minimumTimeScale = 0.1f;
 		// 視野角はエディターで分かりやすい度数で指定し、復帰時間は実秒とする。
 		float hitFovDegrees = 30.0f;
@@ -25,6 +27,7 @@ namespace QFE::SCENE {
 		QFE_REFLECT_BEGIN(DeathScreenComponent)
 			QFE_REFLECT_MEMBER(enabled)
 			QFE_REFLECT_MEMBER(duration)
+			QFE_REFLECT_MEMBER(initialTimeScale)
 			QFE_REFLECT_MEMBER(minimumTimeScale)
 			QFE_REFLECT_MEMBER(hitFovDegrees)
 			QFE_REFLECT_MEMBER(fovRecoveryDuration)

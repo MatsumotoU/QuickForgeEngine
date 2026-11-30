@@ -99,6 +99,11 @@ int main() {
 	assert(camera.fovY_ == 0.45f);
 	assert(entities.IsActiveEntity(bulletId));
 	assert(entities.GetComponent<STG::StatusComponent>(player).health == 0);
+	// 最後の被弾による短いモーションも、死亡直後からスローの時間で進む。
+	const float initialScale = FRAMEWORK::GetDeathScreenTimeScale(*systems.sceneManager);
+	assert(std::abs(initialScale - 0.25f) < 0.0001f);
+	QFE::GAME::UpdateGame(systems, resources, 0.1f * initialScale);
+	assert(std::abs(entities.GetComponent<STG::DamageMotionComponent>(player).elapsed - 0.025f) < 0.0001f);
 	const auto finalBulletPosition = entities.GetComponent<SCENE::TransformComponent>(bulletId).transform.translate;
 	const float finalShotTimer = entities.GetComponent<STG::EnemyAttackComponent>(enemy).shotTimer;
 	QFE::GAME::UpdateGame(systems, resources, 1.0f);

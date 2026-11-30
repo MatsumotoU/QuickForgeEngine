@@ -259,7 +259,9 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
 			if (!sceneManager.IsSceneUpdating(sceneId) || !sceneManager.SetCurrentScene(sceneId)) continue;
 			QFE::GAME::UpdateGame(engineSystems, engineResources, deltaTime);
 			// シーンの生成やイベントはフレームワークが処理する。
-			QFE::FRAMEWORK::UpdateWindowsSceneSystems(engineSystems, deltaTime);
+			// このフレームに死亡した場合も、アニメーションには即座にスローを適用する。
+			const float animationDeltaTime = fpsCounter->GetDeltaTime() * QFE::FRAMEWORK::GetDeathScreenTimeScale(sceneManager);
+			QFE::FRAMEWORK::UpdateWindowsSceneSystems(engineSystems, animationDeltaTime);
 		}
 		sceneManager.SetCurrentScene(QFE::SCENE::MainSceneId);
 
