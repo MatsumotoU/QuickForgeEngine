@@ -13,7 +13,7 @@
                 "includePaths": "engine\nengine/core\nexternals\nexternals/imgui\nexternals/assimp\nexternals/assimp/upstream/include\nexternals/imgui/imgui-node-editor-0.9.3",
                 "optimize": "Off",
                 "runtime": "Debug",
-                "staticRuntime": false,
+                "staticRuntime": true,
                 "symbols": "On"
             },
             "Development": {
@@ -26,7 +26,7 @@
                 "includePaths": "engine\nengine/core\nexternals\nexternals/imgui\nexternals/assimp\nexternals/assimp/upstream/include\nexternals/imgui/imgui-node-editor-0.9.3",
                 "optimize": "Off",
                 "runtime": "Release",
-                "staticRuntime": false,
+                "staticRuntime": true,
                 "symbols": "On"
             },
             "Release": {
@@ -39,7 +39,7 @@
                 "includePaths": "engine\nengine/core\nexternals\nexternals/imgui\nexternals/assimp\nexternals/assimp/upstream/include\nexternals/imgui/imgui-node-editor-0.9.3",
                 "optimize": "On",
                 "runtime": "Release",
-                "staticRuntime": false,
+                "staticRuntime": true,
                 "symbols": "Off"
             }
         },
@@ -49,7 +49,7 @@
         "defines": "",
         "flags": "MultiProcessorCompile",
         "includePaths": "",
-        "staticRuntime": false,
+        "staticRuntime": true,
         "workspaceName": "QuickForgeEngine"
     },
     "groups": [
@@ -190,6 +190,9 @@
         }
     ],
     "links": [
+        { "dependencyMode": "direct", "id": 10003, "sourceNodeId": 25, "targetNodeId": 23 },
+        { "dependencyMode": "transitive", "id": 10001, "sourceNodeId": 36, "targetNodeId": 23 },
+        { "dependencyMode": "transitive", "id": 10002, "sourceNodeId": 36, "targetNodeId": 25 },
         {
             "dependencyMode": "transitive",
             "id": 111,
@@ -2209,7 +2212,7 @@
                     "defines": "",
                     "externalLinks": "",
                     "includePaths": "",
-                    "kind": 1,
+                    "kind": 0,
                     "libraryDirectories": "",
                     "postBuildEvent": "",
                     "preBuildEvent": ""
@@ -2219,7 +2222,7 @@
                     "defines": "",
                     "externalLinks": "",
                     "includePaths": "",
-                    "kind": 1,
+                    "kind": 0,
                     "libraryDirectories": "",
                     "postBuildEvent": "",
                     "preBuildEvent": ""
@@ -2229,7 +2232,7 @@
                     "defines": "",
                     "externalLinks": "",
                     "includePaths": "",
-                    "kind": 1,
+                    "kind": 0,
                     "libraryDirectories": "",
                     "postBuildEvent": "",
                     "preBuildEvent": ""
@@ -2241,7 +2244,7 @@
             "id": 36,
             "includePaths": "",
             "isFrameworkLayer": false,
-            "kind": 1,
+            "kind": 0,
             "libraryDirectories": [],
             "name": "shooting-game",
             "position": {

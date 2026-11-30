@@ -2,7 +2,7 @@
 #include <Windows.h>
 
 #include "framework/application/WindowsEngineFramework.h"
-#include "framework/application/WindowsGameModule.h"
+#include "game/shooting/ShootingGame.h"
 #include "framework/application/WindowsEngineResources.h"
 #include "framework/assets/WindowsAssetsFramework.h"
 
@@ -57,11 +57,6 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
 	const bool engineConfigLoaded = engineResources.config.Load();
 	const auto editorConfig = engineResources.config;
 	engineResources.ApplyConfig(true);
-	QFE::FRAMEWORK::WindowsGameModule gameModule;
-	if (!gameModule.Load(L"ShootingGame.dll")) {
-		QFE_LOG("Failed to load ShootingGame.dll");
-		return -1;
-	}
 	// QuickForgeエンジンのシステムを生成
 	QFE::FRAMEWORK::WindowsQuickForgeEngineSystems engineSystems;
 	if (!QFE::FRAMEWORK::CreateWindowsQuickForgeEngineSystems(
@@ -69,7 +64,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
 		engineResources.windowName,
 		engineResources.windowWidth, engineResources.windowHeight,
 		engineSystems,
-		gameModule.GetComponentRegistrationFunction())) {
+		QFE::GAME::RegisterGameComponents)) {
 		return -1;
 	}
 	if (!engineConfigLoaded) QFE::DebugLog("Failed to load EngineConfig.json; using defaults.", QFE::LogLevel::Warning);

@@ -4513,7 +4513,12 @@ void QFE::APPLICATION::ProjectGenerator::GenerateCentralPremake()
 			[](PremakeProjectKind kind) { return IsExecutableKind(kind); });
 		if (hasExecutableKind) {
 			output << "    qfeAddDxcRuntime()\n";
-			output << "    qfeAddPortableMsvcRuntime()\n";
+			// 動的ランタイムを使う構成がある場合だけ再頒布 DLL を用意する。
+			const bool needsDynamicRuntime = std::any_of(configurations.begin(), configurations.end(),
+				[&](const std::string& configuration) {
+					return !commonPremakeSettings_.configurationSettings.at(configuration).staticRuntime;
+				});
+			if (needsDynamicRuntime) output << "    qfeAddPortableMsvcRuntime()\n";
 		}
 		output << "\n";
 		output.flush();

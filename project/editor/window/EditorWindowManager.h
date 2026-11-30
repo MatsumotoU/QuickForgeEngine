@@ -51,8 +51,6 @@ namespace QFE::EDITOR {
 			const QFE::FRAMEWORK::EngineConfig& config);
 		void Update();
 		void Draw(EditorCommandList& commandList, QFE::FRAMEWORK::WindowsEngineResources& resources);
-		/// @brief Fileメニューから要求されたGameModule DLLのビルドとリロードを取得する。
-		bool ConsumeGameModuleBuildAndReloadRequest();
 
 		/// @brief 指定されたウィンドウタイプのウィンドウにフォーカスがあるかどうかを返す
 		bool IsWindowFocused(EditorWindowType windowType);
@@ -82,7 +80,6 @@ namespace QFE::EDITOR {
 		QFE::WINDOW::IGameWindowManager* windowManager_ = nullptr;
 		SCENE::SceneManager* sceneManager_;
 		std::string projectName_;
-		bool gameModuleBuildAndReloadRequested_ = false;
 		QFE::FRAMEWORK::EngineConfig engineConfig_;
 		bool showEngineConfig_ = false;
 		std::string engineConfigStatus_;

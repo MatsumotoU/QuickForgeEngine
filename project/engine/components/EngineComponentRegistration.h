@@ -5,6 +5,7 @@
 #include "CameraComponent.h"
 #include "CameraRoomComponent.h"
 #include "CinematicBarsComponent.h"
+#include "DeathScreenComponent.h"
 #include "RoomCameraComponent.h"
 #include "DirectionalLightComponent.h"
 #include "CollisionTriggerComponent.h"
@@ -49,6 +50,7 @@ namespace QFE {
 			registry.RegisterComponent<SCENE::SkyBoxComponent>("SkyBoxComponent", "Rendering") &&
 			registry.RegisterComponent<SCENE::SpriteRenderComponent>("SpriteRenderComponent", "Rendering") &&
 			registry.RegisterComponent<SCENE::CinematicBarsComponent>("CinematicBarsComponent", "Rendering") &&
+			registry.RegisterComponent<SCENE::DeathScreenComponent>("DeathScreenComponent", "Rendering") &&
 			registry.RegisterComponent<SCENE::CameraComponent>("CameraComponent", "Rendering") &&
 			registry.RegisterComponent<SCENE::CameraRoomComponent>("CameraRoomComponent", "Behavior") &&
 			registry.RegisterComponent<SCENE::RoomCameraComponent>("RoomCameraComponent", "Behavior") &&

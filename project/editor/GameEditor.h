@@ -34,7 +34,6 @@ namespace QFE::EDITOR {
 		void Update(QFE::FRAMEWORK::WindowsQuickForgeEngineSystems& systems,QFE::FRAMEWORK::WindowsEngineResources& resources);
 		void Draw(QFE::FRAMEWORK::WindowsEngineResources& resources);
 		void PostDraw();
-		bool ConsumeGameModuleBuildAndReloadRequest();
 
 		EditorCameraType GetActiveCameraType() const { return activeCameraType_; }
 		ComponentInspectorRegistry& GetComponentInspectorRegistry() { return componentInspectorRegistry_; }

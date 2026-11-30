@@ -26,8 +26,6 @@ namespace QFE {
 /// @file WindowsEngineFramework.h
 /// @brief Windowsアプリケーション用のQuickForgeエンジンフレームワークを提供するヘッダーファイル。
 namespace QFE::FRAMEWORK {
-	class WindowsGameModule;
-
 	/// @brief 実行ファイルのパスを返す。取得できない場合は空パス。
 	std::filesystem::path GetApplicationExecutablePath();
 	/// @brief プログラム名を含むコマンドライン引数を順番に返す。取得失敗時は空。
@@ -52,12 +50,6 @@ namespace QFE::FRAMEWORK {
 	void EndWindowsEngineFrame(WindowsQuickForgeEngineSystems& systems, WindowsEngineResources* resources = nullptr);
 	/// @brief 各エンジンシステムを依存関係の逆順で終了する。
 	void ShutdownWindowsQuickForgeEngineSystems(WindowsQuickForgeEngineSystems& systems);
-	/// @brief GameModule DLLを差し替え、現在のシーンをメモリ退避から復元する。
-	/// @note SceneManagerとEntityManagerのアドレスは維持されるが、Componentへの参照は無効になる。
-	bool ReloadWindowsGameModule(
-		WindowsGameModule& gameModule,
-		WindowsQuickForgeEngineSystems& systems);
-
 	/// @brief Windowsアプリケーション用のQuickForgeエンジンを初期化する関数。
 	void EngineInitialize(WindowsQuickForgeEngineSystems& systems, WindowsEngineResources& resources);
 	/// @brief Windowsアプリケーション用のQuickForgeエンジンの描画前処理を行う関数。

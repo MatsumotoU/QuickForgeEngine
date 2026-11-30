@@ -1,6 +1,9 @@
 #include "framework/scene/SceneCoreFramework.h"
 #include "components/CameraRoomComponent.h"
 #include "components/InputControlComponent.h"
+#include "components/DeathScreenComponent.h"
+#include "framework/scene/DeathScreenTransition.h"
+#include "core/logger/MyDebugLog.h"
 #include "components/RoomCameraComponent.h"
 #include "components/ParentComponent.h"
 #include "components/TransformHierarchy.h"
@@ -36,6 +39,57 @@ bool QFE::FRAMEWORK::HasBlockedGameInput(SCENE::SceneManager& scene) {
 		});
 	}
 	return blocked;
+}
+
+bool QFE::FRAMEWORK::HasActiveDeathScreen(SCENE::SceneManager& scene) {
+	bool active = false;
+	ForEachSceneEntities(scene, [&](EntityManager& entities) {
+		entities.Each<SCENE::DeathScreenComponent>([&](uint32_t, SCENE::DeathScreenComponent& death) {
+			if (death.enabled && death.active) active = true;
+		});
+	});
+	return active;
+}
+
+float QFE::FRAMEWORK::GetDeathScreenTimeScale(SCENE::SceneManager& scene) {
+	float scale = 1.0f;
+	bool found = false;
+	ForEachSceneEntities(scene, [&](EntityManager& entities) {
+		entities.Each<SCENE::DeathScreenComponent>([&](uint32_t, SCENE::DeathScreenComponent& death) {
+			if (!found && death.enabled && death.active) {
+				scale = DeathScreenTimeScale(death);
+				found = true;
+			}
+		});
+	});
+	return scale;
+}
+
+float QFE::FRAMEWORK::UpdateDeathScreen(SCENE::SceneManager& scene, float realDeltaTime, bool& sceneChanged) {
+	sceneChanged = false;
+	SCENE::DeathScreenComponent* active = nullptr;
+	ForEachSceneEntities(scene, [&](EntityManager& entities) {
+		entities.Each<SCENE::DeathScreenComponent>([&](uint32_t, SCENE::DeathScreenComponent& death) {
+			if (!active && death.enabled && death.active) active = &death;
+		});
+	});
+	if (!active) return 1.0f;
+	// 完全に黒いフレームを一度描いてからシーンを入れ替える。
+	if (DeathScreenProgress(*active) >= 1.0f && !active->transitionFailed) {
+		const std::string title = active->titleScene;
+		const auto path = ResolveSceneSpawnAsset(title);
+		const auto utf8 = path.u8string();
+		const std::string pathString(reinterpret_cast<const char*>(utf8.data()), utf8.size());
+		if (!path.empty() && scene.ReplaceScene(SCENE::MainSceneId, pathString)) {
+			scene.ClearSubScenes();
+			sceneChanged = true;
+			return 1.0f;
+		}
+		active->transitionFailed = true;
+		QFE_LOG("Failed to load death screen title scene: " + title, QFE::LogLevel::Error);
+	}
+	if (std::isfinite(realDeltaTime) && realDeltaTime > 0.0f) active->elapsed += realDeltaTime;
+	return DeathScreenTimeScale(*active);
 }
 void QFE::FRAMEWORK::UpdateRoomCameras(EntityManager& entities, float deltaTime) {
 	if (deltaTime <= 0.0f) return;
@@ -115,6 +169,13 @@ QFE::MATH::Matrix4x4 QFE::FRAMEWORK::UpdateMainCamera(
 	QFE::SCENE::SceneManager& sceneManager, QFE::MATH::Vector3* outCameraPosition) {
 	QFE::MATH::Matrix4x4 viewProjection = QFE::MATH::Matrix4x4::MakeIdentity4x4();
 	QFE::EntityManager& entityManager = sceneManager.GetCurrentSceneEntityManager();
+	const SCENE::DeathScreenComponent* activeDeath = nullptr;
+	// プレイヤーとカメラが別シーンでも、死亡演出をメインカメラへ反映する。
+	ForEachSceneEntities(sceneManager, [&](EntityManager& entities) {
+		entities.Each<SCENE::DeathScreenComponent>([&](uint32_t, SCENE::DeathScreenComponent& death) {
+			if (!activeDeath && death.enabled && death.active) activeDeath = &death;
+		});
+	});
 	entityManager.Each<QFE::SCENE::CameraComponent>(
 		[&](uint32_t entityId, QFE::SCENE::CameraComponent& camera) {
 			if (!camera.isMainCamera || !entityManager.HasComponent<QFE::SCENE::TransformComponent>(entityId)) {
@@ -129,8 +190,9 @@ QFE::MATH::Matrix4x4 QFE::FRAMEWORK::UpdateMainCamera(
 			camera.aspectRatio_ = height != 0.0f
 				? fabsf((camera.right_ - camera.left_) / height)
 				: 1.0f;
+			const float fov = activeDeath ? DeathScreenFov(*activeDeath, camera.fovY_) : camera.fovY_;
 			camera.projectionMatrix = QFE::MATH::Matrix4x4::MakePerspectiveFovMatrix(
-				camera.fovY_, camera.aspectRatio_, camera.nearZ_, camera.farZ_);
+				fov, camera.aspectRatio_, camera.nearZ_, camera.farZ_);
 			viewProjection = QFE::MATH::Matrix4x4::Multiply(camera.viewMatrix, camera.projectionMatrix);
 		});
 	return viewProjection;

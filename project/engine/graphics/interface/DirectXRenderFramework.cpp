@@ -598,12 +598,7 @@ bool QFE::GRAPHIC::DrawGraphicPSO(
 
 	ID3D12GraphicsCommandList* commandList = commandManager->GetCommandList(D3D12_COMMAND_LIST_TYPE_DIRECT);
 
-	for (QFE::GRAPHIC::RenderTargetHandle renderTargetHandle : renderTargets) {
-		const QFE::GRAPHIC::DirectXResourceHandle renderTargetResourceHandle =
-			renderPass->GetRenderTargetResourceHandle(renderTargetHandle);
-		resourceContainer->TransitionResource(
-			renderTargetResourceHandle, commandList, D3D12_RESOURCE_STATE_RENDER_TARGET);
-	}
+	// 描画先の状態遷移は RenderPass に任せる。SwapChain は通常のリソースハンドルを持たない。
 	renderPass->SetRenderTarget(
 		commandList, depthStencilBufferHandle, renderTargets);
 
@@ -696,12 +691,7 @@ bool QFE::GRAPHIC::DrawGraphicPSO(
 
 	ID3D12GraphicsCommandList* commandList = commandManager->GetCommandList(D3D12_COMMAND_LIST_TYPE_DIRECT);
 
-	// レンダーターゲットのバリアをレンダーターゲットに設定する前に、必要に応じてリソースの状態を遷移させる
-	for (QFE::GRAPHIC::RenderTargetHandle renderTargetHandle : renderTargets) {
-		QFE::GRAPHIC::DirectXResourceHandle renderTargetResourceHandle = renderPass->GetRenderTargetResourceHandle(renderTargetHandle);
-		resourceContainer->TransitionResource(renderTargetResourceHandle, commandList, D3D12_RESOURCE_STATE_RENDER_TARGET);
-	}
-
+	// SwapChain とオフスクリーンの違いは RenderPass が処理する。
 	renderPass->SetRenderTarget(
 		commandList, depthStencilBufferHandle, renderTargets);
 
@@ -773,12 +763,7 @@ bool QFE::GRAPHIC::DrawGraphicPSO(
 
 	ID3D12GraphicsCommandList* commandList = commandManager->GetCommandList(D3D12_COMMAND_LIST_TYPE_DIRECT);
 
-	// 必要ならレンダーターゲットの状態遷移
-	for (QFE::GRAPHIC::RenderTargetHandle renderTargetHandle : renderTargets) {
-		QFE::GRAPHIC::DirectXResourceHandle renderTargetResourceHandle = renderPass->GetRenderTargetResourceHandle(renderTargetHandle);
-		resourceContainer->TransitionResource(renderTargetResourceHandle, commandList, D3D12_RESOURCE_STATE_RENDER_TARGET);
-	}
-
+	// SwapChain とオフスクリーンの違いは RenderPass が処理する。
 	renderPass->SetRenderTarget(
 		commandList, depthStencilBufferHandle, renderTargets);
 

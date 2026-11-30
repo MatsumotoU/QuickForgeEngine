@@ -19,13 +19,12 @@ project "ApplicationFramework"
     filter "system:not windows"
         removefiles {
             path.join(_sourceDirectory, "windows/WindowsEngineFramework.cpp"),
-            path.join(_sourceDirectory, "windows/WindowsGameModule.cpp"),
             path.join(_sourceDirectory, "windows/WindowsQuickForgeEngineSystems.cpp"),
         }
     filter {}
     architecture ("x64")
     cppdialect ("C++20")
-    staticruntime "off"
+    staticruntime "on"
     filter "configurations:Debug"
         runtime ("Debug")
     filter "configurations:Development"

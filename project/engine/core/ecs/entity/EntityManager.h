@@ -37,7 +37,7 @@ namespace QFE {
 
 		/// @brief 凍結済みレジストリを参照し、登録済みコンポーネントのストレージを構築する。
 		explicit EntityManager(std::weak_ptr<const QFE::StaticComponentRegistry> registry);
-		/// @brief DLLのアンロード前に、登録された型に依存するStorageを全て破棄する。
+		/// @brief レジストリの差し替え前に、登録された型のStorageを全て破棄する。
 		void ReleaseComponentRegistryForReload();
 		/// @brief 新しいRegistryへ接続し、空のStorageを再構築する。
 		void BindComponentRegistryAfterReload(

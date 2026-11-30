@@ -24,7 +24,7 @@ project "AnimationFramework"
     filter {}
     architecture ("x64")
     cppdialect ("C++20")
-    staticruntime "off"
+    staticruntime "on"
     filter "configurations:Debug"
         runtime ("Debug")
     filter "configurations:Development"

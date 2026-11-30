@@ -25,7 +25,7 @@ workspace "QuickForgeEngine"
     targetdir (path.join(QFE_PROJECT_ROOT, "../generated/outputs/%{cfg.buildcfg}/%{cfg.platform}"))
     architecture ("x64")
     cppdialect ("C++20")
-    staticruntime "off"
+    staticruntime "on"
     filter "configurations:Debug"
         runtime ("Debug")
     filter "configurations:Development"

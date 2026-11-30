@@ -290,10 +290,6 @@ void QFE::EDITOR::EditorWindowManager::Draw(EditorCommandList& commandList, QFE:
                     }
                 }
             }
-			ImGui::Separator();
-			if (ImGui::MenuItem("Build and Reload DLL", nullptr)) {
-				gameModuleBuildAndReloadRequested_ = true;
-			}
             ImGui::EndMenu();
         }
 		// ウィンドウメニュー
@@ -619,10 +615,6 @@ void QFE::EDITOR::EditorWindowManager::SaveSelectedEntities() {
 	} else {
 		QFE_LOG("Entities saved: " + QFE::ConvertString(path.wstring()), QFE::LogLevel::EditorInfo);
 	}
-}
-
-bool QFE::EDITOR::EditorWindowManager::ConsumeGameModuleBuildAndReloadRequest() {
-	return std::exchange(gameModuleBuildAndReloadRequested_, false);
 }
 
 void QFE::EDITOR::EditorWindowManager::QueueSceneSave(

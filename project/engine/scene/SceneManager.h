@@ -11,7 +11,7 @@ namespace QFE::SCENE {
 	inline constexpr SceneId MainSceneId = 0;
 	inline constexpr SceneId InvalidSceneId = UINT64_MAX;
 
-	/// 別シーンも DLL 更新時に、ID と実行状態を維持して復元する。
+	/// 別シーンも ID と実行状態を維持して復元する。
 	struct SubSceneSnapshot {
 		SceneId id;
 		std::string name;
@@ -59,7 +59,7 @@ namespace QFE::SCENE {
 		SceneSnapshot CreateSnapshot() const;
 		/// @brief 退避したシーンと保存先を復元します。
 		bool RestoreSnapshot(const SceneSnapshot& snapshot);
-		/// @brief DLLアンロード前に、DLL内コードを参照するComponentStorageを破棄します.
+		/// @brief レジストリの差し替え前にComponentStorageを破棄します.
 		void ReleaseComponentRegistryForReload();
 		/// @brief 新しいRegistryへ接続し、退避したシーンを復元します.
 		bool RestoreAfterComponentReload(
@@ -84,6 +84,8 @@ namespace QFE::SCENE {
 		SceneId LoadSubScene(const std::string& name, const std::string& filePath);
 		/// 指定シーンだけを置き換え、ほかのシーンには触れない。
 		bool ReplaceScene(SceneId id, const std::string& filePath);
+		/// タイトルへ戻る際、ゲーム中に追加されたシーンを残さない。
+		void ClearSubScenes();
 		SceneId FindScene(const std::string& name) const;
 		QFE::EntityManager* GetSceneEntityManager(SceneId id);
 		/// 存在しない ID には nullptr を返す。参照はシーンの置き換え時に無効になる。

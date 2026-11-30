@@ -1,5 +1,4 @@
 #include "framework/application/WindowsEngineFramework.h"
-#include "framework/application/WindowsGameModule.h"
 #include "framework/application/RetiredModelResources.h"
 #include "framework/application/CinematicBars.h"
 #include "EngineDefines.h"
@@ -27,6 +26,7 @@
 #include "graphics/dx12/pipeline/rtpso/RaytracingAccelerationStructure.h"
 #include "framework/scene/SplineMovementSystem.h"
 #include "framework/scene/SceneCoreFramework.h"
+#include "framework/scene/DeathScreenTransition.h"
 #include "framework/scene/EventSystem.h"
 #include "framework/animation/AnimationSystem.h"
 #include "audio/AudioEngine.h"
@@ -70,6 +70,32 @@ std::vector<std::wstring> QFE::FRAMEWORK::GetApplicationArguments() {
 }
 
 namespace {
+	struct DeathScreenView {
+		bool active = false;
+		QFE::SCENE::SceneId sceneId = QFE::SCENE::MainSceneId;
+		uint32_t playerId = UINT32_MAX;
+		uint32_t causeId = UINT32_MAX;
+		uint32_t attackerId = UINT32_MAX;
+		float fade = 0.0f;
+		float timeScale = 1.0f;
+	};
+
+	// シーンごとの ID を区別し、死亡演出の対象を描画側で参照する。
+	DeathScreenView FindDeathScreen(QFE::SCENE::SceneManager& sceneManager) {
+		DeathScreenView result;
+		for (const auto sceneId : sceneManager.GetSceneIds()) {
+			if (!sceneManager.IsSceneVisible(sceneId)) continue;
+			auto* entities = sceneManager.GetSceneEntityManager(sceneId);
+			if (!entities) continue;
+			entities->Each<QFE::SCENE::DeathScreenComponent>([&](uint32_t, QFE::SCENE::DeathScreenComponent& death) {
+				if (!result.active && death.enabled && death.active)
+					result = { true, sceneId, death.playerId, death.causeId, death.attackerId,
+						QFE::FRAMEWORK::DeathScreenFade(death), QFE::FRAMEWORK::DeathScreenTimeScale(death) };
+			});
+		}
+		return result;
+	}
+
 	// 既存のスプライト描画を使い、ゲーム画面に画面座標の単色矩形を重ねる。
 	void DrawScreenRectangle(QFE::FRAMEWORK::WindowsQuickForgeEngineSystems& systems,
 		QFE::FRAMEWORK::WindowsEngineResources& resources, QFE::GRAPHIC::PSOHandle pso,
@@ -552,80 +578,6 @@ bool QFE::FRAMEWORK::CreateWindowsQuickForgeEngineSystems(
 	return true;
 }
 
-bool QFE::FRAMEWORK::ReloadWindowsGameModule(
-	WindowsGameModule& gameModule,
-	WindowsQuickForgeEngineSystems& systems) {
-	if (!gameModule.IsLoaded() || gameModule.GetSourcePath().empty() ||
-		!systems.sceneManager || !systems.componentRegistry) {
-		return false;
-	}
-
-	// 旧DLLを残したまま、新しいshadow copyのexportとAPIバージョンを先に検証する。
-	WindowsGameModule candidateModule;
-	if (!candidateModule.Load(gameModule.GetSourcePath().wstring())) {
-		return false;
-	}
-
-	auto candidateRegistry = std::make_shared<QFE::StaticComponentRegistry>();
-	if (!QFE::RegisterEngineComponents(*candidateRegistry)) {
-		return false;
-	}
-	const ComponentRegistrationCallback registerComponents =
-		candidateModule.GetComponentRegistrationFunction();
-	if (registerComponents == nullptr || !registerComponents(*candidateRegistry)) {
-		return false;
-	}
-	candidateRegistry->Freeze();
-
-	QFE::SCENE::SceneSnapshot snapshot;
-	try {
-		snapshot = systems.sceneManager->CreateSnapshot();
-	}
-	catch (const std::exception& exception) {
-		QFE_LOG(std::string("Failed to snapshot scene before GameModule reload: ") + exception.what());
-		return false;
-	}
-
-	const std::shared_ptr<QFE::StaticComponentRegistry> oldRegistry = systems.componentRegistry;
-	// 復元後のシーンに、旧 DLL で進行中だったフェード要求を適用しない。
-	systems.sceneChangeTransition.Reset();
-	systems.sceneManager->ReleaseComponentRegistryForReload();
-	systems.componentRegistry = candidateRegistry;
-
-	try {
-		if (!systems.sceneManager->RestoreAfterComponentReload(candidateRegistry, snapshot)) {
-			throw std::runtime_error("Failed to restore scene with the new component registry");
-		}
-	}
-	catch (const std::exception& exception) {
-		QFE_LOG(std::string("GameModule reload was rolled back: ") + exception.what());
-
-		// 新DLL由来のStorageとfactoryを、新DLLをアンロードする前に破棄する。
-		systems.sceneManager->ReleaseComponentRegistryForReload();
-		systems.componentRegistry = oldRegistry;
-		candidateRegistry.reset();
-		try {
-			systems.sceneManager->RestoreAfterComponentReload(oldRegistry, snapshot);
-		}
-		catch (const std::exception& rollbackException) {
-			QFE_LOG(std::string("Failed to restore the previous GameModule state: ") +
-				rollbackException.what());
-		}
-		return false;
-	}
-
-	if (systems.audioEngine) {
-		systems.audioComponents.Reset(*systems.audioEngine);
-		for (auto& [id, audio] : systems.subSceneAudio) { (void)id; audio->Reset(*systems.audioEngine); }
-		systems.subSceneAudio.clear();
-	}
-
-	// swap後はcandidateModuleが旧DLLを所有する。旧Registryを先に破棄してから
-	// candidateModuleのデストラクタで旧DLLをアンロードする。
-	gameModule.Swap(candidateModule);
-	return true;
-}
-
 bool QFE::FRAMEWORK::BeginWindowsEngineFrame(WindowsQuickForgeEngineSystems& systems) {
 	if (!systems.fpsCounter || !systems.inputInterface || !systems.guiManager) {
 		return false;
@@ -641,6 +593,13 @@ void QFE::FRAMEWORK::UpdateWindowsSceneSystems(WindowsQuickForgeEngineSystems& s
 	if (!systems.sceneManager) return;
 	auto& scene = *systems.sceneManager;
 	auto& entities = scene.GetCurrentSceneEntityManager();
+	if (HasActiveDeathScreen(scene)) {
+		// 演出中は遷移や生成を起こさず、見た目の動きを時間倍率に合わせる。
+		UpdateAnimationComponents(entities, deltaTime);
+		UpdateSplineMovement(entities, deltaTime);
+		UpdateRoomCameras(entities, deltaTime);
+		return;
+	}
 	// ゲーム固有の更新で出たイベント要求を受け、エンジン共通処理を本体側で実行する。
 	UpdateEventComponents(entities, deltaTime);
 	UpdateSceneControlRequests(scene);
@@ -801,6 +760,7 @@ void QFE::FRAMEWORK::EnginePreDraw(WindowsQuickForgeEngineSystems& systems, Wind
 	}
 	QFE::SCENE::SceneManager& sceneManager = *systems.sceneManager;
 	QFE::EntityManager& entityManager = sceneManager.GetCurrentSceneEntityManager();
+	const DeathScreenView deathScreen = FindDeathScreen(sceneManager);
 	auto* accelerationStructure = d3d12GraphicEngine->GetRaytracingAccelerationStructure();
 	// 全操作禁止だけでなく、登録された操作の一部だけが禁止された場合も黒帯を表示する。
 	const bool inputBlocked = QFE::FRAMEWORK::HasBlockedGameInput(sceneManager);
@@ -965,7 +925,14 @@ void QFE::FRAMEWORK::EnginePreDraw(WindowsQuickForgeEngineSystems& systems, Wind
 				materialData->uvTransform = QFE::MATH::Matrix4x4::MakeAffineMatrix(materialComp.uvTransform);
 				const QFE::SCENE::ShaderComponent* shader = sceneEntities.HasComponent<QFE::SCENE::ShaderComponent>(entityId)
 					? &sceneEntities.GetComponent<QFE::SCENE::ShaderComponent>(entityId) : nullptr;
-				materialData->receiveShadow = shader == nullptr || shader->receiveShadow ? 1.0f : 0.0f;
+				if (deathScreen.active) {
+					// G-buffer に対象識別値を入れ、最終映像で対象だけを赤くする。
+					const bool selected = sceneId == deathScreen.sceneId &&
+						(entityId == deathScreen.playerId || entityId == deathScreen.causeId || entityId == deathScreen.attackerId);
+					materialData->receiveShadow = selected ? 3.0f : 2.0f;
+				} else {
+					materialData->receiveShadow = shader == nullptr || shader->receiveShadow ? 1.0f : 0.0f;
+				}
 				modelRenderComp.materialResourceHandle = static_cast<uint32_t>(materialBufferHandle);
 
 				// 頂点バッファの更新
@@ -1022,7 +989,7 @@ void QFE::FRAMEWORK::EnginePreDraw(WindowsQuickForgeEngineSystems& systems, Wind
 						}
 						if (skeleton->playGlbAnimation && sceneManager.IsSceneUpdating(sceneId)) {
 							skeleton->glbAnimationTime +=
-								static_cast<double>(fpsCounter->GetDeltaTime()) * (std::max)(0.0f, skeleton->glbAnimationSpeed);
+								static_cast<double>(fpsCounter->GetDeltaTime() * deathScreen.timeScale) * (std::max)(0.0f, skeleton->glbAnimationSpeed);
 							if (duration > 0.0) {
 								skeleton->glbAnimationTime = skeleton->loopGlbAnimation
 									? std::fmod(skeleton->glbAnimationTime, duration)
@@ -1275,9 +1242,11 @@ void QFE::FRAMEWORK::EnginePostDraw(WindowsQuickForgeEngineSystems& systems, Win
 		return;
 	}
 	QFE::SCENE::SceneManager& sceneManager = *systems.sceneManager;
+	const DeathScreenView deathScreen = FindDeathScreen(sceneManager);
+	const bool deathScreenActive = deathScreen.active;
 	// 更新を止めたシーンは GPU 上の粒子状態も進めない。
 	for (const auto sceneId : sceneManager.GetSceneIds()) {
-		if (sceneManager.IsSceneUpdating(sceneId) && sceneManager.SetCurrentScene(sceneId)) UpdateParticleEmitters(systems, resources);
+		if (!deathScreenActive && sceneManager.IsSceneUpdating(sceneId) && sceneManager.SetCurrentScene(sceneId)) UpdateParticleEmitters(systems, resources);
 	}
 	sceneManager.SetCurrentScene(QFE::SCENE::MainSceneId);
 
@@ -1307,7 +1276,7 @@ void QFE::FRAMEWORK::EnginePostDraw(WindowsQuickForgeEngineSystems& systems, Win
 		}
 		cameraPos->cameraPosition = resources.cameraPosition;
 		cameraPos->inverseViewProjection = resources.viewProj.Inverse();
-		cameraPos->padding = resources.skyBoxVisible ? 1.0f : 0.0f;
+		cameraPos->padding = deathScreenActive ? 2.0f : (resources.skyBoxVisible ? 1.0f : 0.0f);
 
 		std::vector<std::pair<std::pair<uint64_t, uint32_t>, DirectionalLightGpu>> lights;
 		// 同じ ID のライトもシーン別に並べ、表示中のシーンから集める。
@@ -1354,7 +1323,7 @@ void QFE::FRAMEWORK::EnginePostDraw(WindowsQuickForgeEngineSystems& systems, Win
 
 	// 表示を止めたシーンはその粒子を描かない。
 	for (const auto sceneId : sceneManager.GetSceneIds()) {
-		if (sceneManager.IsSceneVisible(sceneId) && sceneManager.SetCurrentScene(sceneId)) DrawParticleEmitters(systems, resources);
+		if (!deathScreenActive && sceneManager.IsSceneVisible(sceneId) && sceneManager.SetCurrentScene(sceneId)) DrawParticleEmitters(systems, resources);
 	}
 	sceneManager.SetCurrentScene(QFE::SCENE::MainSceneId);
 
@@ -1364,7 +1333,7 @@ void QFE::FRAMEWORK::EnginePostDraw(WindowsQuickForgeEngineSystems& systems, Win
 		: resources.spriteUnormPsoHandle;
 	// メインを先に描き、読み込み順にサブシーンを重ねる。
 	for (const auto sceneId : sceneManager.GetSceneIds()) {
-		if (!sceneManager.IsSceneVisible(sceneId) || !sceneManager.SetCurrentScene(sceneId)) continue;
+		if (deathScreenActive || !sceneManager.IsSceneVisible(sceneId) || !sceneManager.SetCurrentScene(sceneId)) continue;
 		QFE::FRAMEWORK::DrawSceneSprites(
 			sceneManager, graphicEngine.get(), spritePsoHandle,
 			resources.viewportHandle, resources.scissorRectHandle,
@@ -1373,7 +1342,7 @@ void QFE::FRAMEWORK::EnginePostDraw(WindowsQuickForgeEngineSystems& systems, Win
 	sceneManager.SetCurrentScene(QFE::SCENE::MainSceneId);
 	// 黒帯はゲームの映像として、既存の DirectX スプライト描画で全シーンの上に重ねる。
 	for (const auto sceneId : sceneManager.GetSceneIds()) {
-		if (!sceneManager.IsSceneVisible(sceneId)) continue;
+		if (deathScreenActive || !sceneManager.IsSceneVisible(sceneId)) continue;
 		auto* sceneEntities = sceneManager.GetSceneEntityManager(sceneId);
 		if (!sceneEntities) continue;
 		sceneEntities->Each<QFE::SCENE::CinematicBarsComponent>([&](uint32_t, QFE::SCENE::CinematicBarsComponent& bars) {
@@ -1384,7 +1353,7 @@ void QFE::FRAMEWORK::EnginePostDraw(WindowsQuickForgeEngineSystems& systems, Win
 				static_cast<float>(resources.windowHeight) - height, width, height, { 0.0f, 0.0f, 0.0f, 1.0f });
 		});
 	}
-	if (resources.finalRenderTargetHandle == QFE::GRAPHIC::RenderTargetHandle::SwapChain) {
+	if (!deathScreenActive && resources.finalRenderTargetHandle == QFE::GRAPHIC::RenderTargetHandle::SwapChain) {
 		// 実行画面では ImGui の foreground に重ね、エディターでは各ビューがそれぞれ描画する。
 		const auto displaySize = ImGui::GetIO().DisplaySize;
 		QFE::FRAMEWORK::DrawDebugLines(resources.debugLines, resources.viewProj,
@@ -1398,7 +1367,13 @@ void QFE::FRAMEWORK::EnginePostDraw(WindowsQuickForgeEngineSystems& systems, Win
 		if (sceneId != QFE::SCENE::MainSceneId && sceneManager.IsSceneVisible(sceneId)) hasVisibleSubScene = true;
 	}
 	const float sceneFadeAlpha = hasVisibleSubScene ? 0.0f : systems.sceneChangeTransition.GetFadeAlpha();
-	if (sceneFadeAlpha > 0.0f) {
+	if (deathScreenActive && deathScreen.fade > 0.0f) {
+		// 背景だけでなく赤く強調した対象も、ゲーム描画の上から黒へ消す。
+		DrawScreenRectangle(systems, resources, spritePsoHandle, 0.0f, 0.0f,
+			static_cast<float>(resources.windowWidth), static_cast<float>(resources.windowHeight),
+			{ 0.0f, 0.0f, 0.0f, deathScreen.fade });
+	}
+	if (!deathScreenActive && sceneFadeAlpha > 0.0f) {
 		// フェードもゲーム画面の演出なので ImGui ではなくスプライトで描画する。
 		DrawScreenRectangle(systems, resources, spritePsoHandle, 0.0f, 0.0f,
 			static_cast<float>(resources.windowWidth), static_cast<float>(resources.windowHeight),

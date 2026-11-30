@@ -2,7 +2,7 @@
 #include <Windows.h>
 
 #include "framework/application/WindowsEngineFramework.h"
-#include "framework/application/WindowsGameModule.h"
+#include "game/shooting/ShootingGame.h"
 #include "framework/window/WindowCoreFrameWork.h"
 #include "framework/window/WindowDialogFramework.h"
 #include "framework/application/WindowsEngineResources.h"
@@ -176,10 +176,6 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
 		engineResources.assetDir = QFE::ConvertString(QFE::FRAMEWORK::ASSETS::GetProjectAssets().wstring()) + "/";
 		engineResources.modelDir = engineResources.assetDir;
 	}
-	QFE::FRAMEWORK::WindowsGameModule gameModule;
-	if (!gameModule.Load(L"ShootingGame.dll")) {
-		return -1;
-	}
 	// QuickForgeエンジンのシステムを生成
 	QFE::FRAMEWORK::WindowsQuickForgeEngineSystems engineSystems;
 	if (!QFE::FRAMEWORK::CreateWindowsQuickForgeEngineSystems(
@@ -187,7 +183,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
 		engineResources.windowName,
 		engineResources.windowWidth, engineResources.windowHeight,
 		engineSystems,
-		gameModule.GetComponentRegistrationFunction())) {
+		QFE::GAME::RegisterGameComponents)) {
 		return -1;
 	}
 	// エディタから接続先を渡された場合だけ通信し、単独起動時は従来通り動作する。
@@ -253,21 +249,21 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
 			break;
 		}
 
-		float deltaTime = fpsCounter->GetDeltaTime();
+		bool sceneChanged = false;
+		const float timeScale = QFE::FRAMEWORK::UpdateDeathScreen(sceneManager, fpsCounter->GetDeltaTime(), sceneChanged);
+		if (sceneChanged) engineSystems.sceneChangeTransition.Reset();
+		const float deltaTime = fpsCounter->GetDeltaTime() * timeScale;
 
 		// フレーム開始時の一覧を使い、新しく読み込んだシーンは次フレームから更新する。
-		bool updateSucceeded = true;
 		for (const auto sceneId : sceneManager.GetSceneIds()) {
 			if (!sceneManager.IsSceneUpdating(sceneId) || !sceneManager.SetCurrentScene(sceneId)) continue;
-			if (!gameModule.Update(engineSystems, engineResources, deltaTime)) {
-				updateSucceeded = false;
-				break;
-			}
-			// シーンの生成やイベントはゲーム DLL に依存せずフレームワークが処理する。
-			QFE::FRAMEWORK::UpdateWindowsSceneSystems(engineSystems, deltaTime);
+			QFE::GAME::UpdateGame(engineSystems, engineResources, deltaTime);
+			// シーンの生成やイベントはフレームワークが処理する。
+			// このフレームに死亡した場合も、アニメーションには即座にスローを適用する。
+			const float animationDeltaTime = fpsCounter->GetDeltaTime() * QFE::FRAMEWORK::GetDeathScreenTimeScale(sceneManager);
+			QFE::FRAMEWORK::UpdateWindowsSceneSystems(engineSystems, animationDeltaTime);
 		}
 		sceneManager.SetCurrentScene(QFE::SCENE::MainSceneId);
-		if (!updateSucceeded) break;
 
 		// カメラの更新
 		engineResources.viewProj = QFE::FRAMEWORK::UpdateMainCamera(sceneManager, &engineResources.cameraPosition);

@@ -1,0 +1,19 @@
+{
+    "entities": [
+        {
+            "EnemyBulletComponent": { "speed": 5.0, "lifetime": 8.0, "attackPower": 1 },
+            "MaterialComponent": { "albedoColor": { "x": 1.0, "y": 0.3, "z": 0.1, "w": 1.0 } },
+            "ModelRenderComponent": { "modelName": "Primitive/Sphere", "textureName": "" },
+            "ObjectInfoComponent": { "hierarchyGroup": "", "name": "EnemyBullet", "tags": ["Default"] },
+            "ShaderComponent": { "castShadow": false, "receiveShadow": true },
+            "SphereColliderComponent": { "mask": 0, "radius": 0.25 },
+            "TransformComponent": {
+                "transform": {
+                    "rotate": { "x": 0.0, "y": 0.0, "z": 0.0 },
+                    "scale": { "x": 0.5, "y": 0.5, "z": 0.5 },
+                    "translate": { "x": 0.0, "y": 0.0, "z": 0.0 }
+                }
+            }
+        }
+    ]
+}
