@@ -118,11 +118,11 @@ namespace QFE::GRAPHIC {
 		const std::string& name,
 		QFE::GRAPHIC::BLASHandle& outBLASHandle,
 		bool allowUpdate = false);
-	/// @brief UAVバッファを作成する関数
+	/// @brief UAVテクスチャを作成し、後続のCSで読み取る場合はSRVも作成する。
 	bool CreateUAVBuffer(
 		QFE::GRAPHIC::IGraphicEngine* graphicEngine,
 		QFE::GRAPHIC::DirectXResourceHandle& outUAVBufferHandle,
-		uint32_t width, uint32_t height, const std::wstring& name);
+		uint32_t width, uint32_t height, const std::wstring& name, bool createShaderResourceView = false);
 
 	/// @brief Object3dのワールド行列とワールドビュー射影行列を更新する関数
 	void UpdateObject3dWVPMatrix(

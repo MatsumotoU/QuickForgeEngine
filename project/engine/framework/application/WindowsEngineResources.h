@@ -72,6 +72,8 @@ namespace QFE::FRAMEWORK {
 
 		QFE::GRAPHIC::DirectXResourceHandle uavBufferHandle;
 		QFE::GRAPHIC::RTPSOHandle rtpsoHandle;
+		// 設定が有効なときだけ、この合成パスのGPUリソースを準備する。
+		ScenePostProcess scenePostProcess;
 
 		std::vector<QFE::GRAPHIC::RenderTargetHandle> renderTargets;
 

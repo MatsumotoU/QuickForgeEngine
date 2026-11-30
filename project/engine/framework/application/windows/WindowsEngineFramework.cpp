@@ -860,8 +860,14 @@ void QFE::FRAMEWORK::EngineInitialize(WindowsQuickForgeEngineSystems& systems, W
 	QFE::GRAPHIC::CreateScissorRect(graphicEngine.get(), resources.scissorRectHandle, 0, 0,
 		static_cast<int32_t>(resources.windowWidth), static_cast<int32_t>(resources.windowHeight));
 
-	// UAVバッファの作成とルートリソースの設定
-	QFE::GRAPHIC::CreateUAVBuffer(graphicEngine.get(), resources.uavBufferHandle, resources.windowWidth, resources.windowHeight, L"UAVBuffer");
+	// ポストプロセスを使う場合は、レイトレーシングの出力をCSから読めるようにする。
+	const bool postProcessEnabled = resources.config.postProcess.IsEnabled();
+	const bool sceneColorReady = QFE::GRAPHIC::CreateUAVBuffer(graphicEngine.get(), resources.uavBufferHandle,
+		resources.windowWidth, resources.windowHeight, L"UAVBuffer", postProcessEnabled);
+	if (postProcessEnabled && sceneColorReady && !resources.scenePostProcess.Initialize(
+		*graphicEngine, csDirName, resources.windowWidth, resources.windowHeight)) {
+		QFE_LOG("Failed to initialize scene post-processing; using the original scene color.", QFE::LogLevel::Warning);
+	}
 
 	// レイトレーシングパイプラインステートオブジェクトの作成
 	QFE::GRAPHIC::CreateRayTracingPSO(graphicEngine.get(), resources.rtpsoHandle, rtDirName, "ShadowRaytracing.hlsl");
@@ -1431,12 +1437,19 @@ void QFE::FRAMEWORK::EnginePostDraw(WindowsQuickForgeEngineSystems& systems, Win
 		QFE::GRAPHIC::DirectXResourceHandle textureFirstResourceHandle;
 		QFE::GRAPHIC::GetBlackCubeMapTextureHandle(graphicEngine.get(), textureFirstResourceHandle);
 
-		QFE::GRAPHIC::ShadowSpecularRayTracingPSO(
+		if (QFE::GRAPHIC::DispatchShadowSpecularRayTracingPSO(
 			graphicEngine.get(), resources.rtpsoHandle, resources.uavBufferHandle,
 			cameraBufferHandle, lightBufferHandle, lightDataHandle, resources.globalTriHandle, resources.globalUVHandle,
 			resources.instanceMetaHandle, textureFirstResourceHandle, resources.skyBoxTextureHandle,
-			rayTracingRootResources,
-			resources.finalRenderTargetHandle);
+			rayTracingRootResources)) {
+			// 死亡演出の赤と黒を保ち、通常時はスプライトやGUIを重ねる前に3D映像を合成する。
+			auto sceneColor = resources.uavBufferHandle;
+			if (!deathScreenActive) {
+				sceneColor = resources.scenePostProcess.Apply(*graphicEngine, resources.config.postProcess,
+					sceneColor, rayTracingRootResources[0], resources.cameraPosition);
+			}
+			QFE::GRAPHIC::CopySceneColorToRenderTarget(graphicEngine.get(), sceneColor, resources.finalRenderTargetHandle);
+		}
 	}
 
 	// 表示を止めたシーンはその粒子を描かない。

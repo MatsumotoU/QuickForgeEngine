@@ -168,8 +168,8 @@ namespace QFE::GRAPHIC {
 		const std::vector<QFE::GRAPHIC::DirectXResourceHandle>& rootResources,
 		const QFE::GRAPHIC::DirectXResourceHandle& renderTargetResourceHandle);
 
-	/// @brief レイトレーシングパイプラインを使用して描画.レンダーターゲットを指定するバージョン.インデックスバッファとUVバッファを指定するバージョン
-	bool ShadowSpecularRayTracingPSO(
+	/// @brief レイトレーシングでシーンの色をUAVに描画し、後続のCSへ渡す。
+	bool DispatchShadowSpecularRayTracingPSO(
 		QFE::GRAPHIC::IGraphicEngine* graphicEngine,
 		const QFE::GRAPHIC::RTPSOHandle& rtpsoHandle,
 		QFE::GRAPHIC::DirectXResourceHandle renderUavBuffer,
@@ -181,6 +181,20 @@ namespace QFE::GRAPHIC {
 		const QFE::GRAPHIC::DirectXResourceHandle& instanceMetaBufferHandle,
 		const QFE::GRAPHIC::DirectXResourceHandle& firstTextureBufferHandle,
 		const QFE::GRAPHIC::DirectXResourceHandle& skyBoxTextureHandle,
-		const std::vector<QFE::GRAPHIC::DirectXResourceHandle>& rootResources,
+		const std::vector<QFE::GRAPHIC::DirectXResourceHandle>& rootResources);
+
+	/// @brief 処理済みのシーンを描画先へコピーする。スワップチェーン用の色変換もここで行う。
+	bool CopySceneColorToRenderTarget(
+		QFE::GRAPHIC::IGraphicEngine* graphicEngine,
+		QFE::GRAPHIC::DirectXResourceHandle renderUavBuffer,
 		QFE::GRAPHIC::RenderTargetHandle finalRenderTargetHandle);
+
+	/// @brief ポストプロセスを挟まず、レイトレーシングの出力を描画先へコピーする。
+	bool ShadowSpecularRayTracingPSO(
+		IGraphicEngine* graphicEngine, const RTPSOHandle& rtpsoHandle, DirectXResourceHandle renderUavBuffer,
+		const DirectXResourceHandle& cameraPositionBufferHandle, const DirectXResourceHandle& lightBufferHandle,
+		const DirectXResourceHandle& lightDataHandle, const DirectXResourceHandle& indexBufferHandle,
+		const DirectXResourceHandle& uvBufferHandle, const DirectXResourceHandle& instanceMetaBufferHandle,
+		const DirectXResourceHandle& firstTextureBufferHandle, const DirectXResourceHandle& skyBoxTextureHandle,
+		const std::vector<DirectXResourceHandle>& rootResources, RenderTargetHandle finalRenderTargetHandle);
 }

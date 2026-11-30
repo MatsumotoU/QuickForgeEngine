@@ -19,6 +19,8 @@ project "GraphicFramework"
     filter "system:not windows"
         removefiles {
             path.join(_sourceDirectory, "windows/GraphicEngineCoreFramework.cpp"),
+            -- DirectXのフレーム用リソースを使う実装はWindowsでのみビルドする。
+            path.join(_sourceDirectory, "windows/ScenePostProcess.cpp"),
         }
     filter {}
     architecture ("x64")

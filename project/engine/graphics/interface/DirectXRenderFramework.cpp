@@ -1,4 +1,5 @@
 #include "DirectXRenderFramework.h"
+#include "ComputePostProcess.h"
 
 #include "graphics/D3D12GraphicEngine.h"
 #include "graphics/dx12/pipeline/GraphicPipelineManager.h"
@@ -85,8 +86,9 @@ namespace {
 		const QFE::GRAPHIC::ComputePSOHandle linearToSrgbPsoHandle =
 			d3d12GraphicEngine->GetComputePipelineManager()->GetBuiltInComputePSOHandle(
 				QFE::GRAPHIC::BuiltInComputePSOType::LinearToSRGB);
-		return QFE::GRAPHIC::DispatchComputePSO(
-			graphicEngine, linearToSrgbPsoHandle, uavHandle);
+		// 色変換は1画素内で完結するため、レイトレーシングの出力をその場で更新する。
+		return QFE::GRAPHIC::ComputePostProcess(*graphicEngine).ExecuteInPlace(
+			linearToSrgbPsoHandle, uavHandle);
 	}
 }
 
@@ -1002,7 +1004,7 @@ bool QFE::GRAPHIC::DrawRayTracingPSO(QFE::GRAPHIC::IGraphicEngine* graphicEngine
 	return true;
 }
 
-bool QFE::GRAPHIC::ShadowSpecularRayTracingPSO(
+bool QFE::GRAPHIC::DispatchShadowSpecularRayTracingPSO(
 	QFE::GRAPHIC::IGraphicEngine* graphicEngine,
 	const QFE::GRAPHIC::RTPSOHandle& rtpsoHandle,
 	QFE::GRAPHIC::DirectXResourceHandle renderUavBuffer,
@@ -1014,11 +1016,13 @@ bool QFE::GRAPHIC::ShadowSpecularRayTracingPSO(
 	const QFE::GRAPHIC::DirectXResourceHandle& instanceMetaBufferHandle,
 	const QFE::GRAPHIC::DirectXResourceHandle& firstTextureBufferHandle,
 	const QFE::GRAPHIC::DirectXResourceHandle& skyBoxTextureHandle,
-	const std::vector<QFE::GRAPHIC::DirectXResourceHandle>& rootResources,
-	QFE::GRAPHIC::RenderTargetHandle finalRenderTargetHandle) {
+	const std::vector<QFE::GRAPHIC::DirectXResourceHandle>& rootResources) {
 
+	// 出力の確保に失敗した場合は、無効なUAVをコマンドリストへ渡さない。
+	if (renderUavBuffer == DirectXResourceHandle::Invalid) {
+		return false;
+	}
 	// 使用機能の取得
-	QFE::GRAPHIC::RenderPass* renderPass = ResolveD3D12GraphicEngine(graphicEngine)->GetRenderPass();
 	QFE::GRAPHIC::DirectXCommandManager* commandManager = ResolveD3D12GraphicEngine(graphicEngine)->GetDirectXCommandManager();
 	QFE::GRAPHIC::RaytracingPipelineManager* raytracingPipelineManager = ResolveD3D12GraphicEngine(graphicEngine)->GetRayTracingPipelineManager();
 	QFE::GRAPHIC::DirectXResourceContainer* resourceContainer = ResolveD3D12GraphicEngine(graphicEngine)->GetDirectXResourceContainer();
@@ -1073,9 +1077,9 @@ bool QFE::GRAPHIC::ShadowSpecularRayTracingPSO(
 		rootParameters.GetRootParameterIndex("g_directionalLights"),
 		resourceContainer->GetDescriptorHandleGPU(lightDataHandle, QFE::GRAPHIC::ViewTypeFlags::ShaderResourceView));
 
-	// レンダーターゲットのバリアをレンダーターゲットに設定する前に、必要に応じてリソースの状態を遷移させる
+	// G-bufferはレイ生成シェーダーから読み、位置は続くフォグのCSでも使う。
 	for (QFE::GRAPHIC::DirectXResourceHandle renderTargetHandle : rootResources) {
-		resourceContainer->TransitionResource(renderTargetHandle, commandList, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+		resourceContainer->TransitionResource(renderTargetHandle, commandList, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 	}
 
 	commandList4->SetComputeRootDescriptorTable(
@@ -1127,12 +1131,22 @@ bool QFE::GRAPHIC::ShadowSpecularRayTracingPSO(
 
 	// 5. コマンド発行
 	commandList4->DispatchRays(&dispatchDesc);
+	return true;
+}
 
-	// 6. 出力先へコピー
-	if (finalRenderTargetHandle == QFE::GRAPHIC::RenderTargetHandle::Invalid) {
+bool QFE::GRAPHIC::CopySceneColorToRenderTarget(
+	QFE::GRAPHIC::IGraphicEngine* graphicEngine,
+	QFE::GRAPHIC::DirectXResourceHandle renderUavBuffer,
+	QFE::GRAPHIC::RenderTargetHandle finalRenderTargetHandle) {
+	auto* engine = ResolveD3D12GraphicEngine(graphicEngine);
+	if (engine == nullptr || renderUavBuffer == DirectXResourceHandle::Invalid ||
+		finalRenderTargetHandle == RenderTargetHandle::Invalid) {
 		return false;
 	}
-	// SRGB変換
+	auto* renderPass = engine->GetRenderPass();
+	auto* resourceContainer = engine->GetDirectXResourceContainer();
+	auto* commandList = engine->GetDirectXCommandManager()->GetCommandList(D3D12_COMMAND_LIST_TYPE_DIRECT);
+	// 効果の合成中はリニア色を保ち、スワップチェーンへコピーする直前にsRGBへ変換する。
 	if (finalRenderTargetHandle == QFE::GRAPHIC::RenderTargetHandle::SwapChain) {
 		if (!DispatchBuiltInLinearToSrgb(graphicEngine, renderUavBuffer)) {
 			return false;
@@ -1160,4 +1174,18 @@ bool QFE::GRAPHIC::ShadowSpecularRayTracingPSO(
 
 		return true;
 	}
+}
+
+bool QFE::GRAPHIC::ShadowSpecularRayTracingPSO(
+	IGraphicEngine* graphicEngine, const RTPSOHandle& rtpsoHandle, DirectXResourceHandle renderUavBuffer,
+	const DirectXResourceHandle& cameraPositionBufferHandle, const DirectXResourceHandle& lightBufferHandle,
+	const DirectXResourceHandle& lightDataHandle, const DirectXResourceHandle& indexBufferHandle,
+	const DirectXResourceHandle& uvBufferHandle, const DirectXResourceHandle& instanceMetaBufferHandle,
+	const DirectXResourceHandle& firstTextureBufferHandle, const DirectXResourceHandle& skyBoxTextureHandle,
+	const std::vector<DirectXResourceHandle>& rootResources, RenderTargetHandle finalRenderTargetHandle) {
+	// 従来の一括描画も、CSを挟む場合と同じ描画・転送処理を通す。
+	return DispatchShadowSpecularRayTracingPSO(graphicEngine, rtpsoHandle, renderUavBuffer,
+		cameraPositionBufferHandle, lightBufferHandle, lightDataHandle, indexBufferHandle, uvBufferHandle,
+		instanceMetaBufferHandle, firstTextureBufferHandle, skyBoxTextureHandle, rootResources) &&
+		CopySceneColorToRenderTarget(graphicEngine, renderUavBuffer, finalRenderTargetHandle);
 }

@@ -116,7 +116,7 @@ bool QFE::GRAPHIC::GetDepthStencilResourceHandle(
 
 bool QFE::GRAPHIC::CreateUAVBuffer(
 	QFE::GRAPHIC::IGraphicEngine* graphicEngine, QFE::GRAPHIC::DirectXResourceHandle& outUAVBufferHandle,
-	uint32_t width, uint32_t height, const std::wstring& name) {
+	uint32_t width, uint32_t height, const std::wstring& name, bool createShaderResourceView) {
 
 	QFE::GRAPHIC::DirectXDevice* directXDevice = ResolveD3D12GraphicEngine(graphicEngine)->GetDirectXDevice();
 	QFE::GRAPHIC::DirectXResourceContainer* resourceContainer = ResolveD3D12GraphicEngine(graphicEngine)->GetDirectXResourceContainer();
@@ -137,21 +137,27 @@ bool QFE::GRAPHIC::CreateUAVBuffer(
 	QFE::GRAPHIC::DirectXResourceHandle handle =
 		resourceContainer->CreateResource(
 			directXDevice->GetDevice(), texDesc, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_HEAP_TYPE_DEFAULT);
+	outUAVBufferHandle = handle;
+	if (handle == QFE::GRAPHIC::DirectXResourceHandle::Invalid) {
+		QFE_LOG("Failed to create UAV buffer.");
+		return false;
+	}
 
 	// UAVの生成
 	QFE::GRAPHIC::CreateViewInfo createViewInfo{};
 	createViewInfo.viewType = QFE::GRAPHIC::ViewTypeFlags::UnorderedAccessView;
 	createViewInfo.uavDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
 	createViewInfo.uavDesc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
-	// Viewの生成とリソース名の設定
+	// ポストプロセスでは同じテクスチャを出力UAVから入力SRVへ切り替える。
+	if (createShaderResourceView) {
+		createViewInfo.viewType = createViewInfo.viewType | QFE::GRAPHIC::ViewTypeFlags::ShaderResourceView;
+		createViewInfo.srvDesc.Format = texDesc.Format;
+		createViewInfo.srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+		createViewInfo.srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+		createViewInfo.srvDesc.Texture2D.MipLevels = 1;
+	}
 	resourceContainer->CreateResourceView(handle, createViewInfo);
 	resourceContainer->SetResourceName(handle, name);
-	// 成否の確認
-	outUAVBufferHandle = handle;
-	if (outUAVBufferHandle == QFE::GRAPHIC::DirectXResourceHandle::Invalid) {
-		QFE_LOG("Failed to create UAV buffer.");
-		return false;
-	}
 	return true;
 }
 

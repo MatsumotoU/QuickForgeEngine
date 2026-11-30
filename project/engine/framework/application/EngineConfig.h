@@ -1,9 +1,12 @@
 #pragma once
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <fstream>
 #include <string>
+#include <type_traits>
 #include <nlohmann/json.hpp>
+#include "framework/graphic/ScenePostProcess.h"
 
 namespace QFE::FRAMEWORK {
 	struct EngineConfig {
@@ -20,6 +23,7 @@ namespace QFE::FRAMEWORK {
 		std::string vsDirName = "engine/resources/shaders/vs/";
 		std::string csDirName = "engine/resources/shaders/cs/";
 		std::string rtDirName = "engine/resources/shaders/rt/";
+		ScenePostProcessSettings postProcess;
 
 		bool Load() {
 			std::ifstream file(path);
@@ -46,6 +50,7 @@ namespace QFE::FRAMEWORK {
 				str("AssetDir", assetDir); str("ModelDir", modelDir);
 				str("PixelShaderDir", psDirName); str("VertexShaderDir", vsDirName);
 				str("ComputeShaderDir", csDirName); str("RayTracingShaderDir", rtDirName);
+				LoadPostProcess(json);
 				auto normalizeDir = [](std::string& dir) {
 					if (!dir.empty() && dir.back() != '/' && dir.back() != '\\') dir += '/';
 				};
@@ -68,10 +73,83 @@ namespace QFE::FRAMEWORK {
 			json["AssetDir"] = assetDir; json["ModelDir"] = modelDir;
 			json["PixelShaderDir"] = psDirName; json["VertexShaderDir"] = vsDirName;
 			json["ComputeShaderDir"] = csDirName; json["RayTracingShaderDir"] = rtDirName;
+			SavePostProcess(json);
 			std::ofstream file(path, std::ios::trunc);
 			if (!file) return false;
 			file << json.dump(4) << '\n';
 			return file.good();
+		}
+
+	private:
+		static void NormalizePostProcess(ScenePostProcessSettings& settings) {
+			// UIとJSONで同じ範囲を使い、ゼロ幅のフォグや無効なsmoothstepを防ぐ。
+			const ScenePostProcessSettings defaults;
+			auto clamp = [](float& value, float minimum, float maximum, float defaultValue) {
+				value = std::isfinite(value) ? (std::clamp)(value, minimum, maximum) : defaultValue;
+			};
+			clamp(settings.vignetteIntensity, 0.0f, 1.0f, defaults.vignetteIntensity);
+			clamp(settings.vignetteStart, 0.0f, 0.99f, defaults.vignetteStart);
+			clamp(settings.bloomThreshold, 0.0f, 1.0f, defaults.bloomThreshold);
+			clamp(settings.bloomIntensity, 0.0f, 4.0f, defaults.bloomIntensity);
+			clamp(settings.bloomRadius, 1.0f, 24.0f, defaults.bloomRadius);
+			clamp(settings.fogStart, 0.0f, 10000.0f, defaults.fogStart);
+			clamp(settings.fogRange, 0.01f, 10000.0f, defaults.fogRange);
+			for (size_t i = 0; i < settings.fogColor.size(); ++i) {
+				clamp(settings.fogColor[i], 0.0f, 1.0f, defaults.fogColor[i]);
+			}
+		}
+
+		void LoadPostProcess(const nlohmann::json& json) {
+			// 旧ファイルや部分的な設定では、欠けている項目ごとに既定値を使う。
+			postProcess = {};
+			const auto section = json.find("PostProcess");
+			if (section == json.end() || !section->is_object()) return;
+			auto read = [&](const char* key, auto& value) {
+				using Value = std::decay_t<decltype(value)>;
+				const auto field = section->find(key);
+				if (field != section->end() &&
+					(std::is_same_v<Value, bool> ? field->is_boolean() : field->is_number())) {
+					value = field->get<Value>();
+				}
+			};
+			read("VignetteEnabled", postProcess.vignetteEnabled);
+			read("VignetteIntensity", postProcess.vignetteIntensity);
+			read("VignetteStart", postProcess.vignetteStart);
+			read("BloomEnabled", postProcess.bloomEnabled);
+			read("BloomThreshold", postProcess.bloomThreshold);
+			read("BloomIntensity", postProcess.bloomIntensity);
+			read("BloomRadius", postProcess.bloomRadius);
+			read("FogEnabled", postProcess.fogEnabled);
+			read("FogStart", postProcess.fogStart);
+			read("FogRange", postProcess.fogRange);
+			const auto color = section->find("FogColor");
+			if (color != section->end() && color->is_array() && color->size() == postProcess.fogColor.size()) {
+				for (size_t i = 0; i < postProcess.fogColor.size(); ++i) {
+					if ((*color)[i].is_number()) postProcess.fogColor[i] = (*color)[i].get<float>();
+				}
+			}
+			NormalizePostProcess(postProcess);
+		}
+
+		void SavePostProcess(nlohmann::json& json) const {
+			auto settings = postProcess;
+			NormalizePostProcess(settings);
+			// 他の設定と同様に、保存時も既存ファイルの未知の項目を引き継ぐ。
+			auto& section = json["PostProcess"];
+			if (!section.is_object()) section = nlohmann::json::object();
+			section.update({
+				{ "VignetteEnabled", settings.vignetteEnabled },
+				{ "VignetteIntensity", settings.vignetteIntensity },
+				{ "VignetteStart", settings.vignetteStart },
+				{ "BloomEnabled", settings.bloomEnabled },
+				{ "BloomThreshold", settings.bloomThreshold },
+				{ "BloomIntensity", settings.bloomIntensity },
+				{ "BloomRadius", settings.bloomRadius },
+				{ "FogEnabled", settings.fogEnabled },
+				{ "FogStart", settings.fogStart },
+				{ "FogRange", settings.fogRange },
+				{ "FogColor", settings.fogColor },
+			});
 		}
 	};
 }

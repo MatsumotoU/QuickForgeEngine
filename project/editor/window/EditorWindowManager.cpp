@@ -379,6 +379,21 @@ void QFE::EDITOR::EditorWindowManager::Draw(EditorCommandList& commandList, QFE:
 		editString("Vertex Shader Directory", engineConfig_.vsDirName);
 		editString("Compute Shader Directory", engineConfig_.csDirName);
 		editString("Ray Tracing Shader Directory", engineConfig_.rtDirName);
+		if (ImGui::CollapsingHeader("Post Process")) {
+			// 描画側の設定は従来のEngine Configと同じく、次回起動時にまとめて読み込む。
+			auto& settings = engineConfig_.postProcess;
+			ImGui::Checkbox("Vignette", &settings.vignetteEnabled);
+			ImGui::SliderFloat("Vignette Intensity", &settings.vignetteIntensity, 0.0f, 1.0f);
+			ImGui::SliderFloat("Vignette Start", &settings.vignetteStart, 0.0f, 0.99f);
+			ImGui::Checkbox("Bloom", &settings.bloomEnabled);
+			ImGui::SliderFloat("Bloom Threshold", &settings.bloomThreshold, 0.0f, 1.0f);
+			ImGui::SliderFloat("Bloom Intensity", &settings.bloomIntensity, 0.0f, 4.0f);
+			ImGui::SliderFloat("Bloom Radius (px)", &settings.bloomRadius, 1.0f, 24.0f, "%.0f");
+			ImGui::Checkbox("Fog", &settings.fogEnabled);
+			ImGui::DragFloat("Fog Start Distance", &settings.fogStart, 0.1f, 0.0f, 10000.0f);
+			ImGui::DragFloat("Fog Range", &settings.fogRange, 0.1f, 0.01f, 10000.0f);
+			ImGui::ColorEdit3("Fog Color (Linear RGB)", settings.fogColor.data());
+		}
 		if (ImGui::Button("Save")) {
 			engineConfig_.directionalLightMaxNum = (std::clamp)(engineConfig_.directionalLightMaxNum, 1u, 4096u);
 			engineConfig_.particleMaxNum = (std::clamp)(engineConfig_.particleMaxNum, 1u, 1048576u);
