@@ -37,6 +37,7 @@ namespace QFE::STG {
 		QFE::MATH::Vector3 halfExtents{ 5.0f, 5.0f, 5.0f };
 		float doorCloseDelay = 0.0f; ///< 入室してから扉が閉じ始めるまでの秒数。0 以下なら待たない。
 		float doorCloseDuration = 0.5f; ///< 閉じるまでの秒数。0 以下なら即座に閉じる。
+		float doorOpenDuration = 0.5f; ///< クリア後に開くまでの秒数。0 以下なら即座に開く。
 		bool movePlayerOnEntry = false; ///< 入室後、戦闘開始前にプレイヤーを指定位置へ移動する。
 		QFE::MATH::Vector3 playerEntryTargetOffset{ 0.0f, 0.0f, 0.0f }; ///< 部屋の中心からのワールド座標上の差分。
 		float playerEntryMoveDuration = 1.0f; ///< 到着までの秒数。0 以下なら到着可能な位置まで即座に移動する。
@@ -54,6 +55,8 @@ namespace QFE::STG {
 		bool entryInputLocked = false;
 		bool releaseEntryInputNextFrame = false;
 		float doorCloseElapsed = 0.0f;
+		float doorOpenElapsed = 0.0f;
+		bool doorOpeningFinished = false;
 		bool combatBallLaunched = false; ///< 遭遇ごとに球を一度だけ発射する。
 		// 入室時の位置を基準に補間することで、移動距離が変わっても指定秒数で到着する。
 		QFE::MATH::Vector3 playerEntryStartPosition{ 0.0f, 0.0f, 0.0f };
@@ -61,6 +64,7 @@ namespace QFE::STG {
 		float playerEntryElapsed = 0.0f;
 		std::vector<uint32_t> doorIds;
 		std::vector<QFE::MATH::Vector3> closedDoorPositions;
+		std::vector<QFE::MATH::Vector3> openingDoorPositions; ///< 閉鎖途中でクリアしても現在位置から開く。
 		std::vector<uint32_t> enemyIds;
 
 		QFE_REFLECT_BEGIN(EncounterRoomComponent)
@@ -69,6 +73,7 @@ namespace QFE::STG {
 			QFE_REFLECT_MEMBER(halfExtents)
 			QFE_REFLECT_MEMBER(doorCloseDelay)
 			QFE_REFLECT_MEMBER(doorCloseDuration)
+			QFE_REFLECT_MEMBER(doorOpenDuration)
 			QFE_REFLECT_MEMBER(movePlayerOnEntry)
 			QFE_REFLECT_MEMBER(playerEntryTargetOffset)
 			QFE_REFLECT_MEMBER(playerEntryMoveDuration)

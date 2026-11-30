@@ -29,9 +29,9 @@ namespace QFE::EDITOR {
 		// クリックは同じ項目の再選択も通知し、ホイール変更後に再指定できるようにする。
 		std::string ConsumeClickedAsset();
 		void SetPaintSelection(const std::string& path);
-	private:
-		/// @brief プロジェクトの assets ディレクトリを再走査する。
+		/// @brief 新しく保存されたアセットも一覧に表示するため再走査する。
 		void Refresh();
+	private:
 
 		
 		std::map<std::string, std::vector<std::string>> groups_;

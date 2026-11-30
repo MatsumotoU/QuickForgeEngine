@@ -7,6 +7,9 @@
 namespace QFE { class EntityManager; }
 
 namespace QFE::GAMESYSTEM {
+	/// @brief 宝箱を開けてアイテムを排出し、着地後の取得を処理する。
+	void TreasureSystem(QFE::FRAMEWORK::WindowsQuickForgeEngineSystems& systems,
+		QFE::FRAMEWORK::WindowsEngineResources& resources, float deltaTime);
 	/// @brief 敵の発射と敵弾の移動・プレイヤーへの被弾を更新する。
 	void EnemyAttackSystem(QFE::FRAMEWORK::WindowsQuickForgeEngineSystems& systems,
 		QFE::FRAMEWORK::WindowsEngineResources& resources, float deltaTime);
@@ -22,7 +25,8 @@ namespace QFE::GAMESYSTEM {
 	/// @brief 入力による向きの更新前に、近くの球を向いて変形する。
 	void PrepareRicochetPlayers(QFE::FRAMEWORK::WindowsQuickForgeEngineSystems& systems, float deltaTime);
 	/// @brief 遭遇時の球の発射・反射・打ち返しと、戦闘終了後の回収を更新する。
-	void RicochetCombatSystem(QFE::FRAMEWORK::WindowsQuickForgeEngineSystems& systems, float deltaTime);
+	void RicochetCombatSystem(QFE::FRAMEWORK::WindowsQuickForgeEngineSystems& systems, float deltaTime,
+		const QFE::SCENE::CollisionGroupSettings& groups = {});
 	/// @brief プレイヤーと敵の接触時にダメージと吹き飛ばしを適用する。
 	void ApplyRicochetPlayerContact(QFE::EntityManager& entities, uint32_t playerId, uint32_t otherId);
 	/// @brief HP が 0 の敵を削除する。

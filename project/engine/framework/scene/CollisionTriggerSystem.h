@@ -22,7 +22,8 @@ namespace QFE::FRAMEWORK {
 		uint32_t colliderEntityId,
 		uint32_t otherEntityId,
 		uint32_t otherCollisionMask,
-		std::vector<CollisionTriggerCommand>& commandBuffer);
+		std::vector<CollisionTriggerCommand>& commandBuffer,
+		const std::vector<std::string>& otherGroups = {});
 	void EndCollisionTriggerFrame(
 		EntityManager& entityManager,
 		std::vector<CollisionTriggerCommand>& commandBuffer);

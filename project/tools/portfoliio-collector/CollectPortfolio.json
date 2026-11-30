@@ -31,7 +31,7 @@
       "videoUrl": ""
     },
     {
-      "name": "KashipanEngine",
+      "name": "グランナー",
       "sourceUrl": "https://github.com/suzuki-ion/KashipanEngine/commit/7cf34cb242a6dda63f28a31c42c00b76de838e6c",
       "includeSourcePaths": [
         "Project/Application/AppInitialize.h",
@@ -72,9 +72,9 @@
       "excludeDirectories": [],
       "excludeFiles": [],
       "excludeExtensions": [],
-      "programSlidesUrl": "",
-      "teamSize": null,
-      "productionDays": null,
+      "programSlidesUrl": "https://docs.google.com/presentation/d/1kKbyp0G25-9jIyG_fBRpoBRjm_yG121o0ASV8iqNWOA/edit?usp=sharing",
+      "teamSize": 3,
+      "productionDays": 60,
       "videoUrl": ""
     }
   ]

@@ -2,6 +2,9 @@
 
 #include "AutoScrollComponent.h"
 #include "TitleMenuComponent.h"
+#include "PauseMenuComponent.h"
+#include "TreasureChestComponent.h"
+#include "ItemComponent.h"
 #include "BulletComponent.h"
 #include "RicochetCombatComponent.h"
 #include "DamageMotionComponent.h"

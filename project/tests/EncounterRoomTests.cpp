@@ -61,6 +61,7 @@ int main() {
 	room.enemies.push_back({ { enemyUuid } });
 	room.doors.push_back({ { doorUuid }, { 0.0f, 4.0f, 0.0f } });
 	room.doorCloseDelay = 0.5f;
+	room.doorOpenDuration = 1.0f;
 	room.movePlayerOnEntry = true;
 	room.playerEntryTargetOffset = { 2.0f, 0.0f, 0.0f };
 	room.playerEntryMoveDuration = 2.0f;
@@ -99,6 +100,12 @@ int main() {
 	entities.EndFrame();
 	GAMESYSTEM::EncounterRoomSystem(systems, resources, 0.25f);
 	assert(room.cleared);
+	assert(entities.GetComponent<SCENE::TransformComponent>(doorId).transform.translate.y == 0.0f);
+	GAMESYSTEM::EncounterRoomSystem(systems, resources, 0.25f);
+	assert(std::abs(entities.GetComponent<SCENE::TransformComponent>(doorId).transform.translate.y - 0.5f) < 1.0e-4f);
+	GAMESYSTEM::EncounterRoomSystem(systems, resources, 0.25f);
+	assert(std::abs(entities.GetComponent<SCENE::TransformComponent>(doorId).transform.translate.y - 2.0f) < 1.0e-4f);
+	GAMESYSTEM::EncounterRoomSystem(systems, resources, 0.5f);
 	assert(entities.GetComponent<SCENE::TransformComponent>(doorId).transform.translate.y == 4.0f);
 	inputControl.inputEnabled = true;
 	assert(!FRAMEWORK::HasBlockedGameInput(*systems.sceneManager));
@@ -117,10 +124,10 @@ int main() {
 	const auto secondPlayerUuid = entities.AddDefaultComponent<SCENE::ObjectInfoComponent>(secondPlayer).uuid;
 	entities.AddDefaultComponent<SCENE::TransformComponent>(secondPlayer).transform.translate = { 10.0f, 0.0f, 0.0f };
 	auto& sphere = entities.AddDefaultComponent<SCENE::SphereColliderComponent>(secondPlayer);
-	sphere.radius = 0.5f; sphere.mask = 0;
+	sphere.radius = 0.5f; sphere.mask = 0; sphere.collisionGroup = "Player";
 	const auto wall = entities.CreateEntity();
 	entities.AddDefaultComponent<SCENE::TransformComponent>(wall).transform.translate = { 11.5f, 0.0f, 0.0f };
-	entities.AddDefaultComponent<SCENE::AABBColliderComponent>(wall);
+	entities.AddDefaultComponent<SCENE::AABBColliderComponent>(wall).collisionGroup = "Wall";
 	const auto secondRoomId = entities.CreateEntity();
 	entities.AddDefaultComponent<SCENE::TransformComponent>(secondRoomId).transform.translate = { 10.0f, 0.0f, 0.0f };
 	auto& secondRoom = entities.AddDefaultComponent<STG::EncounterRoomComponent>(secondRoomId);
@@ -135,14 +142,17 @@ int main() {
 	const float blockedElapsed = secondRoom.playerEntryElapsed;
 	GAMESYSTEM::EncounterRoomSystem(systems, resources, 0.5f);
 	assert(secondRoom.playerEntryElapsed == blockedElapsed);
-	entities.RemoveEntity(wall);
-	entities.EndFrame();
+	// グループの組み合わせを無効にすると、壁を残したまま移動を再開する。
+	resources.collisionGroups.ignoredPairs = { { "Player", "Wall" } };
 	GAMESYSTEM::EncounterRoomSystem(systems, resources, 0.5f);
 	const float resumedPosition = entities.GetComponent<SCENE::TransformComponent>(secondPlayer).transform.translate.x;
 	assert(resumedPosition > blockedPosition && resumedPosition < 14.0f);
 	for (int i = 0; i < 10 && !secondRoom.combatStarted; ++i) GAMESYSTEM::EncounterRoomSystem(systems, resources, 0.5f);
 	assert(secondRoom.combatStarted);
 	assert(std::abs(entities.GetComponent<SCENE::TransformComponent>(secondPlayer).transform.translate.x - 14.0f) < 1.0e-4f);
+	resources.collisionGroups.ignoredPairs.clear();
+	entities.RemoveEntity(wall);
+	entities.EndFrame();
 
 	// 追加設定がオフの旧部屋では自動移動や入力ロックを挟まない。
 	const auto legacyPlayer = entities.CreateEntity();
@@ -173,6 +183,7 @@ int main() {
 	instantRoom.doors.push_back({ { instantDoorUuid }, { 0.0f, 4.0f, 0.0f } });
 	instantRoom.doorCloseDelay = 0.5f;
 	instantRoom.doorCloseDuration = 0.0f;
+	instantRoom.doorOpenDuration = 0.0f;
 	instantRoom.movePlayerOnEntry = true;
 	instantRoom.playerEntryTargetOffset = { 1.0f, 0.0f, 0.0f };
 	instantRoom.playerEntryMoveDuration = 0.0f;
@@ -181,4 +192,35 @@ int main() {
 	assert(entities.GetComponent<SCENE::TransformComponent>(instantDoor).transform.translate.y == 4.0f);
 	GAMESYSTEM::EncounterRoomSystem(systems, resources, 0.25f);
 	assert(entities.GetComponent<SCENE::TransformComponent>(instantDoor).transform.translate.y == 0.0f);
+	entities.RemoveEntity(instantEnemy);
+	entities.EndFrame();
+	GAMESYSTEM::EncounterRoomSystem(systems, resources, 0.0f);
+	assert(instantRoom.cleared && entities.GetComponent<SCENE::TransformComponent>(instantDoor).transform.translate.y == 4.0f);
+
+	// 閉じる途中に全滅しても、その位置から開き始めて途中で飛ばない。
+	const auto earlyPlayer = entities.CreateEntity();
+	const auto earlyPlayerUuid = entities.AddDefaultComponent<SCENE::ObjectInfoComponent>(earlyPlayer).uuid;
+	entities.AddDefaultComponent<SCENE::TransformComponent>(earlyPlayer).transform.translate = { -60.0f, 0.0f, 0.0f };
+	const auto earlyEnemy = entities.CreateEntity();
+	const auto earlyEnemyUuid = entities.AddDefaultComponent<SCENE::ObjectInfoComponent>(earlyEnemy).uuid;
+	const auto earlyDoor = entities.CreateEntity();
+	const auto earlyDoorUuid = entities.AddDefaultComponent<SCENE::ObjectInfoComponent>(earlyDoor).uuid;
+	entities.AddDefaultComponent<SCENE::TransformComponent>(earlyDoor);
+	const auto earlyRoomId = entities.CreateEntity();
+	entities.AddDefaultComponent<SCENE::TransformComponent>(earlyRoomId).transform.translate = { -60.0f, 0.0f, 0.0f };
+	auto& earlyRoom = entities.AddDefaultComponent<STG::EncounterRoomComponent>(earlyRoomId);
+	earlyRoom.player.uuid = earlyPlayerUuid;
+	earlyRoom.enemies.push_back({ { earlyEnemyUuid } });
+	earlyRoom.doors.push_back({ { earlyDoorUuid }, { 0.0f, 4.0f, 0.0f } });
+	earlyRoom.doorCloseDuration = 2.0f;
+	GAMESYSTEM::EncounterRoomSystem(systems, resources, 0.5f);
+	assert(std::abs(entities.GetComponent<SCENE::TransformComponent>(earlyDoor).transform.translate.y - 3.5f) < 1.0e-4f);
+	entities.RemoveEntity(earlyEnemy);
+	entities.EndFrame();
+	GAMESYSTEM::EncounterRoomSystem(systems, resources, 0.0f);
+	assert(earlyRoom.cleared && std::abs(entities.GetComponent<SCENE::TransformComponent>(earlyDoor).transform.translate.y - 3.5f) < 1.0e-4f);
+	GAMESYSTEM::EncounterRoomSystem(systems, resources, 0.25f);
+	assert(std::abs(entities.GetComponent<SCENE::TransformComponent>(earlyDoor).transform.translate.y - 3.75f) < 1.0e-4f);
+	GAMESYSTEM::EncounterRoomSystem(systems, resources, 0.25f);
+	assert(entities.GetComponent<SCENE::TransformComponent>(earlyDoor).transform.translate.y == 4.0f);
 }

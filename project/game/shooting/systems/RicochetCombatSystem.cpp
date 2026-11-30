@@ -252,7 +252,8 @@ void QFE::GAMESYSTEM::ApplyRicochetPlayerContact(EntityManager& entities, uint32
 		physics->velocity = away * (std::max)(combat->knockbackSpeed, 0.0f);
 }
 
-void QFE::GAMESYSTEM::RicochetCombatSystem(FRAMEWORK::WindowsQuickForgeEngineSystems& systems, float deltaTime) {
+void QFE::GAMESYSTEM::RicochetCombatSystem(FRAMEWORK::WindowsQuickForgeEngineSystems& systems, float deltaTime,
+	const SCENE::CollisionGroupSettings& groups) {
 	if (!systems.sceneManager) return;
 	auto& entities = FRAMEWORK::GetSceneEntities(*systems.sceneManager);
 	const float dt = (std::max)(deltaTime, 0.0f);
@@ -274,6 +275,7 @@ void QFE::GAMESYSTEM::RicochetCombatSystem(FRAMEWORK::WindowsQuickForgeEngineSys
 		const Vector3 position = player->transform.translate;
 		const Vector3 direction = DirectionToNearestEnemy(entities, *room, position, { 0.0f, 0.0f, 1.0f });
 		const float radius = (std::max)(combat->ballRadius, 0.01f);
+		const std::string ballGroup = combat->ballCollisionGroup;
 		// 新しいエンティティの追加で各ストレージが移動し得るため、必要な値を先に退避する。
 		room->combatBallLaunched = true;
 		const uint32_t ballId = entities.CreateEntity();
@@ -286,7 +288,7 @@ void QFE::GAMESYSTEM::RicochetCombatSystem(FRAMEWORK::WindowsQuickForgeEngineSys
 		entities.AddDefaultComponent<SCENE::MaterialComponent>(ballId).albedoColor = { 1.0f, 0.9f, 0.2f, 1.0f };
 		entities.AddDefaultComponent<SCENE::ShaderComponent>(ballId);
 		auto& sphere = entities.AddDefaultComponent<SCENE::SphereColliderComponent>(ballId);
-		sphere.radius = radius; sphere.mask = 0;
+		sphere.radius = radius; sphere.mask = ballGroup.empty() ? 1u : 0u; sphere.collisionGroup = ballGroup;
 		auto& ball = entities.AddDefaultComponent<STG::RicochetBallComponent>(ballId);
 		ball.ownerId = playerId; ball.roomId = roomId; ball.direction = direction;
 	}
@@ -332,17 +334,20 @@ void QFE::GAMESYSTEM::RicochetCombatSystem(FRAMEWORK::WindowsQuickForgeEngineSys
 				const auto* status = entities.GetComponentPtr<STG::StatusComponent>(enemyId);
 				if (!enemy || (status && status->health == 0)) continue;
 				float time = 0.0f; Vector3 normal{}; bool found = false;
-				if (const auto* collider = entities.GetComponentPtr<SCENE::SphereColliderComponent>(enemyId))
+				if (const auto* collider = entities.GetComponentPtr<SCENE::SphereColliderComponent>(enemyId);
+					collider && groups.Allows(sphere->collisionGroup, sphere->mask, collider->collisionGroup, collider->mask))
 					found = SweepSphere(position, movement, enemy->transform.translate, sphere->radius + collider->radius, time, normal);
-				else if (const auto* box = entities.GetComponentPtr<SCENE::OBBColliderComponent>(enemyId))
+				else if (const auto* box = entities.GetComponentPtr<SCENE::OBBColliderComponent>(enemyId);
+					box && groups.Allows(sphere->collisionGroup, sphere->mask, box->collisionGroup, box->mask))
 					found = SweepSphereBox(position, sphere->radius, movement, MakeBox(enemyId, box->mask, enemy->transform, box->halfExtents, true), time, normal);
-				else if (const auto* aabb = entities.GetComponentPtr<SCENE::AABBColliderComponent>(enemyId))
+				else if (const auto* aabb = entities.GetComponentPtr<SCENE::AABBColliderComponent>(enemyId);
+					aabb && groups.Allows(sphere->collisionGroup, sphere->mask, aabb->collisionGroup, aabb->mask))
 					found = SweepSphereBox(position, sphere->radius, movement, MakeBox(enemyId, aabb->mask, enemy->transform, aabb->halfExtents, false), time, normal);
 				if (found && time < hitTime) { hitTime = time; hitNormal = normal; hitEnemy = enemyId; hit = true; }
 			}
-			const auto checkWall = [&](uint32_t id, const Vector3& extents, uint32_t mask, bool oriented) {
+			const auto checkWall = [&](uint32_t id, const Vector3& extents, uint32_t mask, const std::string& group, bool oriented) {
 				if (id == ball.ownerId || id == ballId || std::find(room->enemyIds.begin(), room->enemyIds.end(), id) != room->enemyIds.end() ||
-					(sphere->mask & mask) != 0 || entities.HasComponent<SCENE::CollisionTriggerComponent>(id)) return;
+					!groups.Allows(sphere->collisionGroup, sphere->mask, group, mask) || entities.HasComponent<SCENE::CollisionTriggerComponent>(id)) return;
 				const auto* wall = entities.GetComponentPtr<SCENE::TransformComponent>(id);
 				if (!wall) return;
 				float time = 0.0f; Vector3 normal{};
@@ -350,11 +355,11 @@ void QFE::GAMESYSTEM::RicochetCombatSystem(FRAMEWORK::WindowsQuickForgeEngineSys
 					hitTime = time; hitNormal = normal; hitEnemy = UINT32_MAX; hit = true;
 				}
 			};
-			entities.Each<SCENE::AABBColliderComponent>([&](uint32_t id, SCENE::AABBColliderComponent& box) { checkWall(id, box.halfExtents, box.mask, false); });
-			entities.Each<SCENE::OBBColliderComponent>([&](uint32_t id, SCENE::OBBColliderComponent& box) { checkWall(id, box.halfExtents, box.mask, true); });
+			entities.Each<SCENE::AABBColliderComponent>([&](uint32_t id, SCENE::AABBColliderComponent& box) { checkWall(id, box.halfExtents, box.mask, box.collisionGroup, false); });
+			entities.Each<SCENE::OBBColliderComponent>([&](uint32_t id, SCENE::OBBColliderComponent& box) { checkWall(id, box.halfExtents, box.mask, box.collisionGroup, true); });
 			// 敵以外の球形コライダーも障害物として反射する。
 			entities.Each<SCENE::SphereColliderComponent>([&](uint32_t id, SCENE::SphereColliderComponent& obstacle) {
-				if (id == ball.ownerId || id == ballId || (sphere->mask & obstacle.mask) != 0 ||
+				if (id == ball.ownerId || id == ballId || !groups.Allows(sphere->collisionGroup, sphere->mask, obstacle.collisionGroup, obstacle.mask) ||
 					entities.HasComponent<STG::RicochetBallComponent>(id) ||
 					entities.HasComponent<SCENE::CollisionTriggerComponent>(id) ||
 					std::find(room->enemyIds.begin(), room->enemyIds.end(), id) != room->enemyIds.end()) return;
@@ -368,7 +373,14 @@ void QFE::GAMESYSTEM::RicochetCombatSystem(FRAMEWORK::WindowsQuickForgeEngineSys
 			const float returnRadius = (std::max)(combat->returnDistance, sphere->radius);
 			if ((position - player->transform.translate).LengthSq() > returnRadius * returnRadius) ball.canReturn = true;
 			float returnTime = 0.0f; Vector3 returnNormal{};
-			if (ball.canReturn && SweepSphere(position, movement, player->transform.translate, returnRadius, returnTime, returnNormal) && returnTime <= hitTime) {
+			bool returnAllowed = true;
+			if (const auto* playerSphere = entities.GetComponentPtr<SCENE::SphereColliderComponent>(ball.ownerId))
+				returnAllowed = groups.Allows(sphere->collisionGroup, sphere->mask, playerSphere->collisionGroup, playerSphere->mask);
+			else if (const auto* playerBox = entities.GetComponentPtr<SCENE::OBBColliderComponent>(ball.ownerId))
+				returnAllowed = groups.Allows(sphere->collisionGroup, sphere->mask, playerBox->collisionGroup, playerBox->mask);
+			else if (const auto* playerAabb = entities.GetComponentPtr<SCENE::AABBColliderComponent>(ball.ownerId))
+				returnAllowed = groups.Allows(sphere->collisionGroup, sphere->mask, playerAabb->collisionGroup, playerAabb->mask);
+			if (returnAllowed && ball.canReturn && SweepSphere(position, movement, player->transform.translate, returnRadius, returnTime, returnNormal) && returnTime <= hitTime) {
 				position += movement * returnTime;
 				const float elapsed = segmentTime * returnTime;
 				remainingTime -= elapsed;

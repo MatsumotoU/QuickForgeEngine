@@ -12,6 +12,7 @@
 #include "ecs/component/JsonArchive.h"
 #include "components/ModelRenderComponent.h"
 #include "components/ParentComponent.h"
+#include "components/SceneEntitySpawnerComponent.h"
 #include "command/IEditorCommand.h"
 #include "command/CreateEntityCommand.h"
 #include "command/AddSavedEntitiesCommand.h"
@@ -30,6 +31,95 @@ namespace {
 	using Snapshot = std::vector<std::pair<uint32_t, nlohmann::json>>;
 	std::filesystem::path Utf8Path(const std::string& text) {
 		return std::filesystem::path(std::u8string(reinterpret_cast<const char8_t*>(text.data()), text.size()));
+	}
+
+	struct SpawnPreviewNode {
+		std::string name, uuid, parent;
+		QFE::MATH::Matrix4x4 local;
+	};
+	struct SpawnPreviewFile {
+		std::filesystem::file_time_type modified{};
+		bool valid = false;
+		std::vector<SpawnPreviewNode> nodes;
+	};
+	// プレビューはファイルの更新時だけ読み直し、編集時の毎フレームの読み込みを避ける。
+	const SpawnPreviewFile& ReadSpawnPreview(const std::filesystem::path& path) {
+		static std::unordered_map<std::filesystem::path, SpawnPreviewFile> cache;
+		auto& result = cache[path];
+		std::error_code error;
+		const auto modified = std::filesystem::last_write_time(path, error);
+		if (error) { result = {}; return result; }
+		if (result.valid && result.modified == modified) return result;
+		result = {};
+		result.modified = modified;
+		try {
+			std::ifstream input(path);
+			nlohmann::json json;
+			input >> json;
+			nlohmann::json list = json.is_object() && json.contains("entities") ? json.at("entities") : nlohmann::json::array({json});
+			if (!list.is_array()) return result;
+			for (auto& item : list) {
+				auto& data = item.contains("components") && item["components"].is_object() ? item["components"] : item;
+				if (!data.is_object()) continue;
+				QFE::SCENE::TransformComponent transform;
+				QFE::SCENE::ObjectInfoComponent info;
+				QFE::SCENE::ParentComponent parent;
+				if (data.contains("TransformComponent")) { QFE::JsonArchive ar(data["TransformComponent"], true); transform.Reflect(ar); }
+				if (data.contains("ObjectInfoComponent")) { QFE::JsonArchive ar(data["ObjectInfoComponent"], true); info.Reflect(ar); }
+				if (data.contains("ParentComponent")) { QFE::JsonArchive ar(data["ParentComponent"], true); parent.Reflect(ar); }
+				result.nodes.push_back({info.name, info.uuid, parent.parent.uuid, QFE::MATH::Matrix4x4::MakeAffineMatrix(transform.transform)});
+			}
+			result.valid = !result.nodes.empty();
+		} catch (const std::exception&) { result.nodes.clear(); }
+		return result;
+	}
+	void DrawEntitySpawnerPreviews(QFE::EntityManager& entities, const QFE::MATH::Matrix4x4& viewProjection,
+		const ImVec2& position, const ImVec2& size) {
+		using namespace QFE;
+		auto* draw = ImGui::GetWindowDrawList();
+		draw->PushClipRect(position, {position.x + size.x, position.y + size.y}, true);
+		std::unordered_map<std::string, int> labelRows;
+		const auto label = [&](const MATH::Matrix4x4& world, const std::string& text, ImU32 color) {
+			const auto clip = MATH::Vector4::EulerTransform({world.m[3][0], world.m[3][1], world.m[3][2], 1.0f}, viewProjection);
+			if (clip.w <= 1.0e-5f || clip.z < 0.0f || clip.z > clip.w) return;
+			const ImVec2 p(position.x + (clip.x / clip.w + 1.0f) * size.x * 0.5f,
+				position.y + (1.0f - clip.y / clip.w) * size.y * 0.5f);
+			draw->AddLine({p.x - 5, p.y}, {p.x + 5, p.y}, color, 2.0f);
+			draw->AddLine({p.x, p.y - 5}, {p.x, p.y + 5}, color, 2.0f);
+			// 同じ位置にある基準と子の名前が重なって読めなくならないよう段を分ける。
+			const std::string key = std::to_string(static_cast<int>(p.x / 8)) + ":" + std::to_string(static_cast<int>(p.y / 8));
+			const int row = labelRows[key]++;
+			draw->AddText({p.x + 7, p.y + 2 + row * ImGui::GetTextLineHeight()}, color, text.c_str());
+		};
+		entities.Each<SCENE::SceneEntitySpawnerComponent>([&](uint32_t id, const auto& spawner) {
+			const auto world = SCENE::GetWorldMatrix(entities, id);
+			const auto base = FRAMEWORK::ASSETS::GetProjectAssets();
+			const auto relative = Utf8Path(spawner.entityAsset);
+			const auto path = base / relative;
+			const bool allowed = !relative.empty() && !relative.is_absolute() && !relative.has_root_name() &&
+				relative.extension() == ".entity" && FRAMEWORK::ASSETS::IsPathWithin(path, base);
+			const SpawnPreviewFile* preview = allowed ? &ReadSpawnPreview(path) : nullptr;
+			const bool valid = preview && preview->valid;
+			label(world, std::string(spawner.enabled ? "Spawn: " : "Spawn (disabled): ") +
+				(spawner.entityAsset.empty() ? "<unassigned>" : spawner.entityAsset) + (valid ? "" : " [missing/invalid]"),
+				valid ? IM_COL32(80, 230, 255, 255) : IM_COL32(255, 100, 100, 255));
+			if (!valid || !spawner.enabled) return;
+			std::unordered_map<std::string, size_t> indices;
+			for (size_t i = 0; i < preview->nodes.size(); ++i) if (!preview->nodes[i].uuid.empty()) indices[preview->nodes[i].uuid] = i;
+			for (size_t i = 0; i < preview->nodes.size(); ++i) {
+				auto matrix = preview->nodes[i].local;
+				std::unordered_set<size_t> visited{i};
+				std::string parent = preview->nodes[i].parent;
+				while (indices.contains(parent) && visited.insert(indices[parent]).second) {
+					const auto& node = preview->nodes[indices[parent]];
+					matrix = MATH::Matrix4x4::Multiply(matrix, node.local);
+					parent = node.parent;
+				}
+				matrix = MATH::Matrix4x4::Multiply(matrix, world);
+				label(matrix, preview->nodes[i].name.empty() ? "Entity" : preview->nodes[i].name, IM_COL32(255, 225, 110, 255));
+			}
+		});
+		draw->PopClipRect();
 	}
 
 	// 追加した全エンティティを保存しておき、Redo でも UUID と参照関係を保つ。
@@ -238,6 +328,8 @@ void QFE::EDITOR::SceneViewer::Draw(std::set<uint32_t>& selectedEntities, Editor
 	if (debugLines_) FRAMEWORK::DrawDebugLines(*debugLines_, dropViewProjection_,
 		{ imagePosition.x, imagePosition.y }, { renderSize.x, renderSize.y }, false);
 	if (grid_.enabled || placementMode_ != 0) DrawPlacementGrid(imagePosition, renderSize);
+	// ゲーム固有のオーバーレイとは別に、共通スポナーの出現予定を表示する。
+	if (showGameOverlays_ && sceneManager_) DrawEntitySpawnerPreviews(QFE::FRAMEWORK::GetSceneEntities(*sceneManager_), dropViewProjection_, imagePosition, renderSize);
 	if (showGameOverlays_ && componentInspectorRegistry_ && sceneManager_) {
 		componentInspectorRegistry_->DrawSceneOverlays(QFE::FRAMEWORK::GetSceneEntities(*sceneManager_),
 			dropViewProjection_, imagePosition, renderSize);

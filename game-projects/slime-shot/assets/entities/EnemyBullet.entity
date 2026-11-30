@@ -6,7 +6,7 @@
             "ModelRenderComponent": { "modelName": "Primitive/Sphere", "textureName": "" },
             "ObjectInfoComponent": { "hierarchyGroup": "", "name": "EnemyBullet", "tags": ["Default"] },
             "ShaderComponent": { "castShadow": false, "receiveShadow": true },
-            "SphereColliderComponent": { "mask": 0, "radius": 0.25 },
+            "SphereColliderComponent": { "mask": 0, "collisionGroup": "EnemyProjectile", "radius": 0.25 },
             "TransformComponent": {
                 "transform": {
                     "rotate": { "x": 0.0, "y": 0.0, "z": 0.0 },

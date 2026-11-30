@@ -158,6 +158,28 @@ int main() {
 	entities.EndFrame();
 	assert(!entities.IsActiveEntity(blockedBullet));
 
+	// 敵弾とプレイヤーの組み合わせを無効にすると、掃引判定でも通過する。
+	entities.RemoveEntity(wall);
+	entities.EndFrame();
+	resources.collisionGroups.ignoredPairs = { { "EnemyProjectile", "Player" } };
+	entities.GetComponent<SCENE::OBBColliderComponent>(player).collisionGroup = "Player";
+	const uint32_t filteredBullet = entities.CreateEntity();
+	entities.AddDefaultComponent<SCENE::TransformComponent>(filteredBullet).transform.translate = { 2.0f, 0.0f, 0.0f };
+	auto& filteredCollider = entities.AddDefaultComponent<SCENE::SphereColliderComponent>(filteredBullet);
+	filteredCollider.radius = 0.25f; filteredCollider.collisionGroup = "EnemyProjectile";
+	auto& filtered = entities.AddDefaultComponent<STG::EnemyBulletComponent>(filteredBullet);
+	filtered.speed = 10.0f; filtered.direction = { -1.0f, 0.0f, 0.0f }; filtered.attackPower = 1;
+	GAMESYSTEM::EnemyAttackSystem(systems, resources, 0.5f);
+	assert(entities.IsActiveEntity(filteredBullet));
+	assert(entities.GetComponent<SCENE::TransformComponent>(filteredBullet).transform.translate.x < 0.0f);
+	assert(entities.GetComponent<STG::StatusComponent>(player).health == 3);
+	resources.collisionGroups.ignoredPairs.clear();
+	entities.GetComponent<SCENE::TransformComponent>(filteredBullet).transform.translate = { 2.0f, 0.0f, 0.0f };
+	GAMESYSTEM::EnemyAttackSystem(systems, resources, 0.5f);
+	assert(entities.GetComponent<STG::StatusComponent>(player).health == 2);
+	entities.EndFrame();
+	assert(!entities.IsActiveEntity(filteredBullet));
+
 	// 別のイベントなどで HP が 0 になった場合も、次の更新で死亡画面へ移る。
 	entities.GetComponent<STG::StatusComponent>(player).health = 0;
 	GAMESYSTEM::UpdateDamageMotions(systems, 1.0f);

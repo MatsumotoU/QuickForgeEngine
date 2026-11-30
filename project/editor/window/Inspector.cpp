@@ -36,12 +36,14 @@ QFE::EDITOR::Inspector::Inspector(
 	QFE::ASSET::ModelLoader* modelLoader,
 	const ComponentInspectorRegistry* componentInspectorRegistry,
 	const std::vector<std::string>* gameTags,
-	const std::vector<QFE::FRAMEWORK::GameInputAction>* gameInputActions) :
+	const std::vector<QFE::FRAMEWORK::GameInputAction>* gameInputActions,
+	const QFE::SCENE::CollisionGroupSettings* collisionGroups) :
 	entityManager_(entityManager),
 	modelLoader_(modelLoader),
 	componentInspectorRegistry_(componentInspectorRegistry),
 	gameTags_(gameTags),
 	gameInputActions_(gameInputActions),
+	collisionGroups_(collisionGroups),
 	isActive_(true),
 	isFocus_(false) {
 }
@@ -91,7 +93,7 @@ bool QFE::EDITOR::Inspector::GetIsFocus() {
 void QFE::EDITOR::Inspector::DrawComponents(uint32_t entityId) {
 	ImGui::Text("Entity ID: %u", entityId);
 
-	ImGuiArchive archive(entityManager_, entityId, modelLoader_, gameTags_, componentInspectorRegistry_, gameInputActions_);
+	ImGuiArchive archive(entityManager_, entityId, modelLoader_, gameTags_, componentInspectorRegistry_, gameInputActions_, collisionGroups_);
 	std::vector<std::string> componentTypeNames = entityManager_->GetComponentTypeNames(entityId);
 	std::sort(componentTypeNames.begin(), componentTypeNames.end());
 	for (const std::string& componentTypeName : componentTypeNames) {

@@ -234,6 +234,8 @@ void QFE::EntityManager::ResetEntity() {
     for(auto& storage : componentStorages) {
         storage->Clear();
 	}
+	// シーン切り替え後に ID が再利用されるため、前シーンの削除予約を持ち越さない。
+	entitiesToRemove_.clear();
     activeEntityIds_.clear();
     nextEntityId_ = 0;
 }

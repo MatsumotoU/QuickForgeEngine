@@ -244,7 +244,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
 	QFE::EntityManager& entityManager = QFE::FRAMEWORK::GetSceneEntities(sceneManager);
 
 	// メインループ
-	while (QFE::FRAMEWORK::CanLoopWindowManager(*engineSystems.windowManager)) {
+	while (!engineResources.quitRequested && QFE::FRAMEWORK::CanLoopWindowManager(*engineSystems.windowManager)) {
 		if (!QFE::FRAMEWORK::BeginWindowsEngineFrame(engineSystems)) {
 			break;
 		}
@@ -253,6 +253,10 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
 		const float timeScale = QFE::FRAMEWORK::UpdateDeathScreen(sceneManager, fpsCounter->GetDeltaTime(), sceneChanged);
 		if (sceneChanged) engineSystems.sceneChangeTransition.Reset();
 		const float deltaTime = fpsCounter->GetDeltaTime() * timeScale;
+		// ゲーム更新より先に展開し、初フレームから生成先を参照できるようにする。
+		for (const auto id : sceneManager.GetSceneIds()) {
+			if (sceneManager.SetCurrentScene(id)) QFE::FRAMEWORK::UpdateSceneEntitySpawners(sceneManager);
+		}
 
 		// フレーム開始時の一覧を使い、新しく読み込んだシーンは次フレームから更新する。
 		for (const auto sceneId : sceneManager.GetSceneIds()) {
@@ -262,6 +266,11 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
 			// このフレームに死亡した場合も、アニメーションには即座にスローを適用する。
 			const float animationDeltaTime = fpsCounter->GetDeltaTime() * QFE::FRAMEWORK::GetDeathScreenTimeScale(sceneManager);
 			QFE::FRAMEWORK::UpdateWindowsSceneSystems(engineSystems, engineResources, animationDeltaTime);
+		}
+		sceneManager.SetCurrentScene(QFE::SCENE::MainSceneId);
+		// 更新中に読み込まれたサブシーンも最初の描画前に展開する。
+		for (const auto id : sceneManager.GetSceneIds()) {
+			if (sceneManager.SetCurrentScene(id)) QFE::FRAMEWORK::UpdateSceneEntitySpawners(sceneManager);
 		}
 		sceneManager.SetCurrentScene(QFE::SCENE::MainSceneId);
 

@@ -2,6 +2,7 @@
 
 #include "EngineDefines.h"
 #include <cstdint>
+#include <string>
 
 namespace QFE::STG {
 	/// @brief 遭遇部屋で使う球と、プレイヤーの自動打ち返しを設定する。
@@ -9,6 +10,7 @@ namespace QFE::STG {
 		bool enabled = true;
 		float ballSpeed = 8.0f; ///< 球の移動速度。
 		float ballRadius = 0.3f; ///< 球の見た目と当たり判定の半径。
+		std::string ballCollisionGroup = "All"; ///< 生成する球の当たり判定グループ。
 		float deformationDistance = 3.0f; ///< 球を向いて幅を広げる距離。
 		float deformationDuration = 0.2f; ///< 幅を広げる・戻す時間。0 以下なら即座に変形する。
 		float returnDistance = 1.5f; ///< この距離まで近づいた球を自動で打ち返す。
@@ -33,9 +35,12 @@ namespace QFE::STG {
 		bool hasBoxCollider = false;
 
 		QFE_REFLECT_BEGIN(RicochetCombatComponent)
+			// 旧シーンの球は、明示的なグループを選ぶまで旧マスクの動作を維持する。
+			if (ar.IsLoading() && !ar.HasField("ballCollisionGroup")) ballCollisionGroup.clear();
 			QFE_REFLECT_MEMBER(enabled)
 			QFE_REFLECT_MEMBER(ballSpeed)
 			QFE_REFLECT_MEMBER(ballRadius)
+			QFE_REFLECT_MEMBER(ballCollisionGroup)
 			QFE_REFLECT_MEMBER(deformationDistance)
 			QFE_REFLECT_MEMBER(deformationDuration)
 			QFE_REFLECT_MEMBER(returnDistance)

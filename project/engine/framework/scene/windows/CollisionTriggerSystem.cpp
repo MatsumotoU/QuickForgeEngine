@@ -46,10 +46,14 @@ void QFE::FRAMEWORK::BeginCollisionTriggerFrame(EntityManager& entityManager) {
 
 void QFE::FRAMEWORK::NotifyCollisionTrigger(
 	EntityManager& entityManager, uint32_t colliderEntityId, uint32_t otherEntityId,
-	uint32_t otherCollisionMask, std::vector<CollisionTriggerCommand>& commandBuffer) {
+	uint32_t otherCollisionMask, std::vector<CollisionTriggerCommand>& commandBuffer,
+	const std::vector<std::string>& otherGroups) {
 	auto* trigger = entityManager.GetComponentPtr<SCENE::CollisionTriggerComponent>(colliderEntityId);
 	if (trigger == nullptr ||
 		(trigger->acceptedMask != 0 && (trigger->acceptedMask & otherCollisionMask) == 0)) return;
+	if (!trigger->acceptedGroups.empty() && std::none_of(otherGroups.begin(), otherGroups.end(), [&](const std::string& group) {
+		return std::find(trigger->acceptedGroups.begin(), trigger->acceptedGroups.end(), group.empty() ? "All" : group) != trigger->acceptedGroups.end();
+	})) return;
 	if (!trigger->acceptedTags.empty()) {
 		const auto* info = entityManager.GetComponentPtr<SCENE::ObjectInfoComponent>(otherEntityId);
 		// ObjectInfo のない従来のエンティティも初期タグとして扱う。

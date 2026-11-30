@@ -187,7 +187,7 @@
               "z": 1.0
             },
             "translate": {
-              "y": 440.0,
+              "y": 420.0,
               "x": 640.0,
               "z": 0.0
             },
@@ -234,7 +234,7 @@
               "z": 1.0
             },
             "translate": {
-              "y": 510.0,
+              "y": 485.0,
               "x": 640.0,
               "z": 0.0
             },
@@ -313,7 +313,7 @@
             "translate": {
               "x": 640.0,
               "z": 0.0,
-              "y": 610.0
+              "y": 640.0
             }
           }
         },
@@ -386,6 +386,53 @@
           "hierarchyGroup": "",
           "name": "TitleVolumeHelp",
           "uuid": "ac1bf30d-3099-448a-82e3-5829da7a378f"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "components": {
+        "MaterialComponent": {
+          "metallic": 0.0,
+          "smoothness": 0.0,
+          "albedoColor": {
+            "x": 1.0,
+            "w": 1.0,
+            "y": 1.0,
+            "z": 1.0
+          }
+        },
+        "TransformComponent": {
+          "transform": {
+            "scale": {
+              "x": 500.0,
+              "y": 62.5,
+              "z": 1.0
+            },
+            "rotate": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "translate": {
+              "x": 640.0,
+              "y": 550.0,
+              "z": 0.0
+            }
+          }
+        },
+        "SpriteRenderComponent": {
+          "drawOrder": 1,
+          "visible": false,
+          "textureName": "images/title-quit.png"
+        },
+        "ObjectInfoComponent": {
+          "uuid": "4b09d098-524e-436d-b913-427d556b3b47",
+          "tags": [
+            "Default"
+          ],
+          "hierarchyGroup": "Menu",
+          "name": "TitleQuit"
         }
       }
     }

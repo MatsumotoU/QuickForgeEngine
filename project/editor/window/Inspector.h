@@ -9,6 +9,7 @@ namespace QFE {
 }
 namespace QFE::ASSET { class ModelLoader; }
 namespace QFE::FRAMEWORK { struct GameInputAction; }
+namespace QFE::SCENE { struct CollisionGroupSettings; }
 
 namespace QFE::EDITOR {
 	class ComponentInspectorRegistry;
@@ -22,7 +23,8 @@ namespace QFE::EDITOR {
 			QFE::ASSET::ModelLoader* modelLoader,
 			const ComponentInspectorRegistry* componentInspectorRegistry,
 			const std::vector<std::string>* gameTags,
-			const std::vector<QFE::FRAMEWORK::GameInputAction>* gameInputActions);
+			const std::vector<QFE::FRAMEWORK::GameInputAction>* gameInputActions,
+			const QFE::SCENE::CollisionGroupSettings* collisionGroups);
 
 		/// @brief ウィンドウの初期化処理
 		void Initialize() override;
@@ -49,6 +51,7 @@ namespace QFE::EDITOR {
 		const ComponentInspectorRegistry* componentInspectorRegistry_;
 		const std::vector<std::string>* gameTags_;
 		const std::vector<QFE::FRAMEWORK::GameInputAction>* gameInputActions_;
+		const QFE::SCENE::CollisionGroupSettings* collisionGroups_;
 		bool isActive_;
 		bool isFocus_;
 	};

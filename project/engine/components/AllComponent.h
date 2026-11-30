@@ -34,4 +34,5 @@
 #include "SEComponent.h"
 #include "SceneChangeComponent.h"
 #include "SceneSpawnComponent.h"
+#include "SceneEntitySpawnerComponent.h"
 #include "SceneControlComponent.h"

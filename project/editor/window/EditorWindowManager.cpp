@@ -5,6 +5,7 @@
 #include "framework/window/WindowCoreFrameWork.h"
 
 #include "framework/scene/SceneCoreFramework.h"
+#include "framework/scene/CollisionGroupConfig.h"
 #include "framework/application/WindowsEngineResources.h"
 #include "ecs/entity/EntityManager.h"
 #include "components/TransformComponent.h"
@@ -17,7 +18,6 @@
 #include <filesystem>
 #include <fstream>
 #include <stdexcept>
-#include <string_view>
 
 #include <imgui.h>
 #include <imgui_stdlib.h>
@@ -117,6 +117,8 @@ void QFE::EDITOR::EditorWindowManager::Initialize(
 	windowManager_ = &windowManager;
 	sceneManager_ = sceneManager;
 	gameTags_ = { "Default" };
+	if (!QFE::FRAMEWORK::LoadCollisionGroups(QFE::FRAMEWORK::ASSETS::GetProjectRoot() / "project.json", collisionGroups_))
+		gameConfigStatus_ = "Collision groups could not be loaded; defaults are shown.";
 	if (!QFE::FRAMEWORK::LoadGameInputActions(QFE::FRAMEWORK::ASSETS::GetProjectRoot() / "project.json", gameInputActions_))
 		gameConfigStatus_ = "Input actions could not be loaded; defaults are shown.";
 	projectName_ = QFE::ConvertString(QFE::FRAMEWORK::ASSETS::GetProjectRoot().filename().wstring());
@@ -142,7 +144,7 @@ void QFE::EDITOR::EditorWindowManager::Initialize(
 	editorWindowsMap_.clear();
 	editorWindowsMap_[EditorWindowType::Hierarchy] = std::make_unique<Hierarchy>(sceneManager, assetManager);
 	editorWindowsMap_[EditorWindowType::Inspector] =
-		std::make_unique<Inspector>(&entityManager, &modelLoader, componentInspectorRegistry, &gameTags_, &gameInputActions_);
+		std::make_unique<Inspector>(&entityManager, &modelLoader, componentInspectorRegistry, &gameTags_, &gameInputActions_, &collisionGroups_);
 	editorWindowsMap_[EditorWindowType::AnimationEditor] = std::make_unique<AnimationEditor>(&entityManager);
 	editorWindowsMap_[EditorWindowType::AssetBrowser] = std::make_unique<AssetBrowser>(assetManager, windowManager, *sceneManager);
 	editorWindowsMap_[EditorWindowType::Logger] = std::make_unique<LogWindow>(runtimeLogs_);
@@ -432,6 +434,43 @@ void QFE::EDITOR::EditorWindowManager::Draw(EditorCommandList& commandList, QFE:
 			}
 		}
 		ImGui::Separator();
+		ImGui::TextUnformatted("Collision Groups");
+		ImGui::TextDisabled("All always collides. New group pairs collide by default.");
+		size_t removeGroup = collisionGroups_.groups.size();
+		for (size_t i = 0; i < collisionGroups_.groups.size(); ++i) {
+			ImGui::PushID(static_cast<int>(i));
+			ImGui::TextUnformatted(collisionGroups_.groups[i].c_str());
+			if (i != 0) { ImGui::SameLine(); if (ImGui::SmallButton("Remove")) removeGroup = i; }
+			ImGui::PopID();
+		}
+		if (removeGroup < collisionGroups_.groups.size()) {
+			const auto removed = collisionGroups_.groups[removeGroup];
+			collisionGroups_.groups.erase(collisionGroups_.groups.begin() + static_cast<std::ptrdiff_t>(removeGroup));
+			std::erase_if(collisionGroups_.ignoredPairs, [&](const auto& pair) { return pair.first == removed || pair.second == removed; });
+			gameConfigStatus_ = "Unsaved changes. Existing group references are preserved.";
+		}
+		ImGui::InputText("New Collision Group", &newCollisionGroup_);
+		if (ImGui::Button("Add Collision Group")) {
+			if (newCollisionGroup_.empty() || newCollisionGroup_.find_first_not_of(" \t\r\n") == std::string::npos) gameConfigStatus_ = "Group name cannot be empty.";
+			else if (std::find(collisionGroups_.groups.begin(), collisionGroups_.groups.end(), newCollisionGroup_) != collisionGroups_.groups.end()) gameConfigStatus_ = "Collision group already exists.";
+			else { collisionGroups_.groups.push_back(newCollisionGroup_); newCollisionGroup_.clear(); gameConfigStatus_ = "Unsaved changes."; }
+		}
+		if (ImGui::TreeNode("Collision Pairs")) {
+			for (size_t i = 1; i < collisionGroups_.groups.size(); ++i) {
+				for (size_t j = i; j < collisionGroups_.groups.size(); ++j) {
+					const auto& a = collisionGroups_.groups[i]; const auto& b = collisionGroups_.groups[j];
+					bool collide = collisionGroups_.Allows(a, 0, b, 0);
+					const std::string label = a + " / " + b;
+					if (ImGui::Checkbox(label.c_str(), &collide)) {
+						std::erase_if(collisionGroups_.ignoredPairs, [&](const auto& pair) { return (pair.first == a && pair.second == b) || (pair.first == b && pair.second == a); });
+						if (!collide) collisionGroups_.ignoredPairs.emplace_back(a, b);
+						gameConfigStatus_ = "Unsaved changes.";
+					}
+				}
+			}
+			ImGui::TreePop();
+		}
+		ImGui::Separator();
 		ImGui::TextUnformatted("Game Input Actions");
 		ImGui::TextDisabled("Bindings apply to the next game launch. Stick directions follow movement actions.");
 		const auto keyNames = QFE::FRAMEWORK::GameInputKeyNames();
@@ -497,6 +536,10 @@ void QFE::EDITOR::EditorWindowManager::Draw(EditorCommandList& commandList, QFE:
 					throw std::runtime_error("Invalid game config");
 				// 他のプロジェクト設定を保持し、タグ一覧だけを書き換える。
 				project["game_config"]["tags"] = gameTags_;
+				project["game_config"]["collisionGroups"] = collisionGroups_.groups;
+				auto& ignored = project["game_config"]["collisionIgnoredPairs"];
+				ignored = nlohmann::json::array();
+				for (const auto& pair : collisionGroups_.ignoredPairs) ignored.push_back({ pair.first, pair.second });
 				auto& actionData = project["game_config"]["inputActions"];
 				actionData = nlohmann::json::array();
 				for (const auto& action : gameInputActions_) actionData.push_back({ {"name", action.name}, {"keys", action.keys}, {"mouseButton", action.mouseButton}, {"gamepadButton", action.gamepadButton} });
@@ -571,26 +614,6 @@ void QFE::EDITOR::EditorWindowManager::SaveSelectedEntities() {
 		return;
 	}
 
-	// 単体はEntity名、複数選択は共通名を使い、ファイル名に使えない文字を置き換える。
-	std::wstring baseName = L"selected-entities";
-	if (selectedEntities_.size() == 1) {
-		const uint32_t entityId = *selectedEntities_.begin();
-		const auto& manager = QFE::FRAMEWORK::GetSceneEntities(*sceneManager_);
-		baseName = L"entity";
-		if (manager.HasComponent<QFE::SCENE::ObjectInfoComponent>(entityId)) {
-			auto name = QFE::ConvertString(manager.GetComponent<QFE::SCENE::ObjectInfoComponent>(entityId).name);
-			if (name.size() > 80) {
-				name.resize(80);
-				if (name.back() >= 0xD800 && name.back() <= 0xDBFF) name.pop_back();
-			}
-			for (wchar_t& c : name) {
-				if (c < 32 || std::wstring_view(L"<>:\"/\\|?*").find(c) != std::wstring_view::npos) c = L'_';
-			}
-			while (!name.empty() && (name.back() == L'.' || name.back() == L' ')) name.pop_back();
-			if (!name.empty()) baseName += L"-" + name;
-		}
-	}
-
 	const auto directory = QFE::FRAMEWORK::ASSETS::GetProjectAssets() / "entities";
 	std::error_code error;
 	std::filesystem::create_directories(directory, error);
@@ -598,13 +621,18 @@ void QFE::EDITOR::EditorWindowManager::SaveSelectedEntities() {
 		QFE_LOG("Failed to create the entities directory.", QFE::LogLevel::Error);
 		return;
 	}
-	// 同名の保存済みファイルを上書きしないよう連番を付ける。
-	auto path = directory / (baseName + L".entity");
-	for (unsigned suffix = 1; std::filesystem::exists(path, error) && !error; ++suffix) {
-		path = directory / (baseName + L"-" + std::to_wstring(suffix) + L".entity");
+	// 名前と保存先は利用者が選択し、既存ファイルの上書きは保存ダイアログで確認する。
+	std::wstring selectedFilePath;
+	if (!QFE::FRAMEWORK::RequestSaveFilePathFromUser(
+		*windowManager_, L"Entity Files", L"*.entity", selectedFilePath, directory.wstring(), L"entity")) return;
+	const std::filesystem::path path(selectedFilePath);
+	// Asset Browser とランタイムで同じアセットとして扱える場所・形式に限定する。
+	if (!QFE::FRAMEWORK::ASSETS::IsPathWithin(path, directory)) {
+		QFE_LOG("Save entity files inside the current project's assets/entities directory.", QFE::LogLevel::Error);
+		return;
 	}
-	if (error) {
-		QFE_LOG("Failed to check the entity save path.", QFE::LogLevel::Error);
+	if (_wcsicmp(path.extension().c_str(), L".entity") != 0) {
+		QFE_LOG("Entity files must use the .entity extension.", QFE::LogLevel::Error);
 		return;
 	}
 	std::ofstream output(path);
@@ -614,6 +642,9 @@ void QFE::EDITOR::EditorWindowManager::SaveSelectedEntities() {
 		QFE_LOG("Failed to save selected entities.", QFE::LogLevel::Error);
 	} else {
 		QFE_LOG("Entities saved: " + QFE::ConvertString(path.wstring()), QFE::LogLevel::EditorInfo);
+		// 保存後すぐに選択・配置できるようアセット一覧を更新する。
+		const auto browser = editorWindowsMap_.find(EditorWindowType::AssetBrowser);
+		if (browser != editorWindowsMap_.end()) static_cast<AssetBrowser*>(browser->second.get())->Refresh();
 	}
 }
 

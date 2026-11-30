@@ -39,15 +39,19 @@ namespace {
 
 	// 掃引開始時の重なりも被弾とし、箱の内側から発生した弾を見逃さない。
 	bool SweepPlayer(const EntityManager& entities, uint32_t playerId, const Vector3& origin,
-		const Vector3& movement, float radius, float& time) {
+		const Vector3& movement, float radius, float& time, const SCENE::SphereColliderComponent& bulletCollider,
+		const SCENE::CollisionGroupSettings& groups) {
 		const auto* transform = entities.GetComponentPtr<SCENE::TransformComponent>(playerId);
 		if (!transform) return false;
-		if (const auto* sphere = entities.GetComponentPtr<SCENE::SphereColliderComponent>(playerId))
+		if (const auto* sphere = entities.GetComponentPtr<SCENE::SphereColliderComponent>(playerId);
+			sphere && groups.Allows(bulletCollider.collisionGroup, bulletCollider.mask, sphere->collisionGroup, sphere->mask))
 			return SweepSphere(origin, movement, transform->transform.translate, radius + sphere->radius, time);
 		Shape box{};
-		if (const auto* obb = entities.GetComponentPtr<SCENE::OBBColliderComponent>(playerId))
+		if (const auto* obb = entities.GetComponentPtr<SCENE::OBBColliderComponent>(playerId);
+			obb && groups.Allows(bulletCollider.collisionGroup, bulletCollider.mask, obb->collisionGroup, obb->mask))
 			box = MakeBox(playerId, obb->mask, transform->transform, obb->halfExtents, true);
-		else if (const auto* aabb = entities.GetComponentPtr<SCENE::AABBColliderComponent>(playerId))
+		else if (const auto* aabb = entities.GetComponentPtr<SCENE::AABBColliderComponent>(playerId);
+			aabb && groups.Allows(bulletCollider.collisionGroup, bulletCollider.mask, aabb->collisionGroup, aabb->mask))
 			box = MakeBox(playerId, aabb->mask, transform->transform, aabb->halfExtents, false);
 		else return false;
 		const Shape bullet{ UINT32_MAX, 0, true, origin, radius, {}, {} };
@@ -169,12 +173,13 @@ void QFE::GAMESYSTEM::EnemyAttackSystem(FRAMEWORK::WindowsQuickForgeEngineSystem
 		entities.Each<STG::StatusComponent>([&](uint32_t id, STG::StatusComponent& status) {
 			if (!status.health || !HasTag(entities, id, "Player")) return;
 			float time = 0.0f;
-			if (SweepPlayer(entities, id, origin, movement, collider->radius, time) && time <= firstTime) {
+			// 当たる形状を選んだ上で、掃引とグループ設定の両方を確認する。
+			if (SweepPlayer(entities, id, origin, movement, collider->radius, time, *collider, resources.collisionGroups) && time <= firstTime) {
 				firstTime = time; playerHit = id;
 			}
 		});
-		const auto checkWall = [&](uint32_t id, const Vector3& extents, uint32_t mask, bool oriented) {
-			if (id == bulletId || id == bullet->ownerId || (collider->mask & mask) != 0 ||
+		const auto checkWall = [&](uint32_t id, const Vector3& extents, uint32_t mask, const std::string& group, bool oriented) {
+			if (id == bulletId || id == bullet->ownerId || !resources.collisionGroups.Allows(collider->collisionGroup, collider->mask, group, mask) ||
 				HasTag(entities, id, "Enemy") || HasTag(entities, id, "Player") ||
 				entities.HasComponent<SCENE::CollisionTriggerComponent>(id)) return;
 			const auto* wall = entities.GetComponentPtr<SCENE::TransformComponent>(id);
@@ -185,8 +190,8 @@ void QFE::GAMESYSTEM::EnemyAttackSystem(FRAMEWORK::WindowsQuickForgeEngineSystem
 				firstTime = time; playerHit = UINT32_MAX; hitWall = true;
 			}
 		};
-		entities.Each<SCENE::AABBColliderComponent>([&](uint32_t id, SCENE::AABBColliderComponent& box) { checkWall(id, box.halfExtents, box.mask, false); });
-		entities.Each<SCENE::OBBColliderComponent>([&](uint32_t id, SCENE::OBBColliderComponent& box) { checkWall(id, box.halfExtents, box.mask, true); });
+		entities.Each<SCENE::AABBColliderComponent>([&](uint32_t id, SCENE::AABBColliderComponent& box) { checkWall(id, box.halfExtents, box.mask, box.collisionGroup, false); });
+		entities.Each<SCENE::OBBColliderComponent>([&](uint32_t id, SCENE::OBBColliderComponent& box) { checkWall(id, box.halfExtents, box.mask, box.collisionGroup, true); });
 		transform->transform.translate = origin + movement * firstTime;
 		bullet->elapsed += travelTime;
 		if (playerHit != UINT32_MAX) {

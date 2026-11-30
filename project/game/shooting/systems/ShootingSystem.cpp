@@ -17,34 +17,34 @@
 namespace {
 	// 入力移動するコライダーを静止した箱に対して止める。トリガーは移動を妨げない。
 	QFE::MATH::Vector3 MoveInputCollider(QFE::EntityManager& entities, uint32_t id,
-		const QFE::MATH::Vector3& movement, QFE::MATH::Vector3* velocity = nullptr) {
+		const QFE::MATH::Vector3& movement, const QFE::SCENE::CollisionGroupSettings& groups, QFE::MATH::Vector3* velocity = nullptr) {
 		using namespace QFE::GAMESYSTEM::CollisionShapes;
 		auto* transform = entities.GetComponentPtr<QFE::SCENE::TransformComponent>(id);
 		if (!transform) return movement;
 		Shape moving{};
 		if (const auto* sphere = entities.GetComponentPtr<QFE::SCENE::SphereColliderComponent>(id)) {
 			if (sphere->radius <= 0.0f) return movement;
-			moving = { id, sphere->mask, true, transform->transform.translate, sphere->radius, {}, {} };
+			moving = { id, sphere->mask, true, transform->transform.translate, sphere->radius, {}, {}, sphere->collisionGroup };
 		} else if (const auto* box = entities.GetComponentPtr<QFE::SCENE::AABBColliderComponent>(id)) {
-			moving = MakeBox(id, box->mask, transform->transform, box->halfExtents, false);
+			moving = MakeBox(id, box->mask, transform->transform, box->halfExtents, false, box->collisionGroup);
 		} else if (const auto* orientedBox = entities.GetComponentPtr<QFE::SCENE::OBBColliderComponent>(id)) {
-			moving = MakeBox(id, orientedBox->mask, transform->transform, orientedBox->halfExtents, true);
+			moving = MakeBox(id, orientedBox->mask, transform->transform, orientedBox->halfExtents, true, orientedBox->collisionGroup);
 		} else return movement;
 		std::vector<Shape> walls;
-		const auto addWall = [&](uint32_t wallId, uint32_t mask, const QFE::MATH::Vector3& extents, bool oriented) {
-			if (wallId == id || (moving.mask & mask) != 0 ||
+		const auto addWall = [&](uint32_t wallId, uint32_t mask, const std::string& group, const QFE::MATH::Vector3& extents, bool oriented) {
+			if (wallId == id || !groups.Allows(moving.group, moving.mask, group, mask) ||
 				entities.HasComponent<QFE::SCENE::CollisionTriggerComponent>(wallId) ||
 				entities.HasComponent<QFE::COMPONENTS::InputMovementComponent>(wallId)) return;
 			const auto* physics = entities.GetComponentPtr<QFE::COMPONENTS::PhysicsComponent>(wallId);
 			if (physics && physics->mass > 0.0f) return;
 			const auto* wallTransform = entities.GetComponentPtr<QFE::SCENE::TransformComponent>(wallId);
-			if (wallTransform) walls.push_back(MakeBox(wallId, mask, wallTransform->transform, extents, oriented));
+			if (wallTransform) walls.push_back(MakeBox(wallId, mask, wallTransform->transform, extents, oriented, group));
 		};
 		entities.Each<QFE::SCENE::AABBColliderComponent>([&](uint32_t wallId, QFE::SCENE::AABBColliderComponent& wall) {
-			addWall(wallId, wall.mask, wall.halfExtents, false);
+			addWall(wallId, wall.mask, wall.collisionGroup, wall.halfExtents, false);
 		});
 		entities.Each<QFE::SCENE::OBBColliderComponent>([&](uint32_t wallId, QFE::SCENE::OBBColliderComponent& wall) {
-			addWall(wallId, wall.mask, wall.halfExtents, true);
+			addWall(wallId, wall.mask, wall.collisionGroup, wall.halfExtents, true);
 		});
 		QFE::MATH::Vector3 position = transform->transform.translate;
 		QFE::MATH::Vector3 remaining = movement;
@@ -228,10 +228,30 @@ bool QFE::GAMESYSTEM::EncounterRoomSystem(
 	entities.Each<QFE::STG::EncounterRoomComponent>([&](uint32_t id, QFE::STG::EncounterRoomComponent&) {
 		roomIds.push_back(id);
 	});
+	const auto updateOpening = [&](QFE::STG::EncounterRoomComponent& room, float dt) {
+		if (room.doorOpeningFinished) return;
+		// 開き始めの位置を保持し、閉じきる前に敵が全滅しても扉が飛ばないようにする。
+		room.doorOpenElapsed += std::isfinite(dt) ? (std::max)(dt, 0.0f) : 0.0f;
+		const float progress = room.doorOpenDuration > 0.0f
+			? std::clamp(room.doorOpenElapsed / room.doorOpenDuration, 0.0f, 1.0f) : 1.0f;
+		const float eased = QFE::MATH::EaseInOut(0.0f, 1.0f, progress);
+		for (size_t i = 0; i < room.doorIds.size() && i < room.openingDoorPositions.size(); ++i) {
+			if (auto* door = entities.GetComponentPtr<QFE::SCENE::TransformComponent>(room.doorIds[i])) {
+				const auto target = room.closedDoorPositions[i] + room.doors[i].openOffset;
+				door->transform.translate = room.openingDoorPositions[i] + (target - room.openingDoorPositions[i]) * eased;
+			}
+		}
+		room.doorOpeningFinished = progress >= 1.0f;
+	};
 	// 生成中はコンポーネントの格納領域が変わり得るため、部屋の列挙を先に終える。
 	for (const uint32_t roomId : roomIds) {
 		auto* room = entities.GetComponentPtr<QFE::STG::EncounterRoomComponent>(roomId);
 		if (!room || !room->enabled) continue;
+		if (room->cleared) {
+			// プレイヤーが消えた後でも、開始済みの開放動作は最後まで進める。
+			updateOpening(*room, deltaTime);
+			continue;
+		}
 		if (room->releaseEntryInputNextFrame) {
 			// 到着したフレームの残りの入力処理まで無効にし、次のフレームから操作を戻す。
 			room->entryInputLocked = false;
@@ -271,7 +291,6 @@ bool QFE::GAMESYSTEM::EncounterRoomSystem(
 					room->closedDoorPositions[i] + room->doors[i].openOffset;
 			}
 		}
-		if (room->cleared) continue;
 		if (!room->started) {
 			const auto relative = GetWorldPosition(entities, playerId) - center;
 			if (std::abs(relative.x) > std::abs(room->halfExtents.x) ||
@@ -319,7 +338,7 @@ bool QFE::GAMESYSTEM::EncounterRoomSystem(
 				const auto nextLocal = QFE::MATH::Vector4::EulerTransform(
 					{ nextWorld.x, nextWorld.y, nextWorld.z, 1.0f }, parentInverse).xyz();
 				// 通常移動と同じ壁判定を使い、障害物を通り抜けて開始しない。
-				player->transform.translate += MoveInputCollider(entities, playerId, nextLocal - player->transform.translate);
+				player->transform.translate += MoveInputCollider(entities, playerId, nextLocal - player->transform.translate, resources.collisionGroups);
 			}
 			// 壁に阻まれた時間を蓄積しないことで、通行可能になった瞬間の飛び移りを防ぐ。
 			if ((nextWorld - GetWorldPosition(entities, playerId)).LengthSq() <= 1.0e-8f)
@@ -363,10 +382,16 @@ bool QFE::GAMESYSTEM::EncounterRoomSystem(
 			[&](uint32_t id) { return entities.IsActiveEntity(id); });
 		if (!hasEnemy) {
 			room->cleared = true;
+			room->doorOpenElapsed = 0.0f;
+			room->doorOpeningFinished = false;
+			room->openingDoorPositions.clear();
 			for (size_t i = 0; i < room->doorIds.size(); ++i) {
 				if (auto* door = entities.GetComponentPtr<QFE::SCENE::TransformComponent>(room->doorIds[i]))
-					door->transform.translate = room->closedDoorPositions[i] + room->doors[i].openOffset;
+					room->openingDoorPositions.push_back(door->transform.translate);
+				else room->openingDoorPositions.push_back(room->closedDoorPositions[i] + room->doors[i].openOffset);
 			}
+			// 0 秒設定だけはクリアしたフレームに即座に開く。
+			updateOpening(*room, 0.0f);
 		}
 	}
 	return true;
@@ -463,7 +488,7 @@ bool QFE::GAMESYSTEM::InputMovementSystem(
 				if (!physics || physics->mass <= 0.0f) {
 					if (auto* transform = entityManager.GetComponentPtr<QFE::SCENE::TransformComponent>(entityId)) {
 						// 入力を離した後も回転が続くため、位置を動かさないフレームでも重なりを解消する。
-						transform->transform.translate += MoveInputCollider(entityManager, entityId, QFE::MATH::Vector3::Zero());
+						transform->transform.translate += MoveInputCollider(entityManager, entityId, QFE::MATH::Vector3::Zero(), resources.collisionGroups);
 					}
 				}
 				return;
@@ -483,7 +508,7 @@ bool QFE::GAMESYSTEM::InputMovementSystem(
 			if (entityManager.HasComponent<QFE::SCENE::TransformComponent>(entityId)) {
 				const auto displacement = direction * movement.amount * deltaTime;
 				entityManager.GetComponent<QFE::SCENE::TransformComponent>(entityId).transform.translate +=
-					MoveInputCollider(entityManager, entityId, displacement);
+					MoveInputCollider(entityManager, entityId, displacement, resources.collisionGroups);
 			}
 		});
 
@@ -502,6 +527,8 @@ bool QFE::GAMESYSTEM::PhysicsComponentSystem(
 
 	entityManager.Each<QFE::COMPONENTS::PhysicsComponent>(
 		[&](uint32_t entityId, QFE::COMPONENTS::PhysicsComponent& physics) {
+			// アイテムは排出時の放物線を専用処理で進めるため、二重に移動しない。
+			if (entityManager.HasComponent<QFE::STG::ItemComponent>(entityId)) return;
 			// 戦闘開始待ちの敵は速度を保持したまま更新を止める。
 			if (IsEncounterEnemyWaiting(entityManager, entityId)) return;
 			if (physics.mass <= 0.0f ||
@@ -517,7 +544,7 @@ bool QFE::GAMESYSTEM::PhysicsComponentSystem(
 			// 力による入力移動も同じ壁判定を通し、壁に向かう速度を残さない。
 			entityManager.GetComponent<QFE::SCENE::TransformComponent>(entityId).transform.translate +=
 				entityManager.HasComponent<QFE::COMPONENTS::InputMovementComponent>(entityId)
-					? MoveInputCollider(entityManager, entityId, displacement, &physics.velocity) : displacement;
+					? MoveInputCollider(entityManager, entityId, displacement, resources.collisionGroups, &physics.velocity) : displacement;
 			physics.acceleration = QFE::MATH::Vector3::Zero();
 		});
 
@@ -750,41 +777,44 @@ bool QFE::GAMESYSTEM::CollisionSystem(
 		if (entityManager.HasComponent<QFE::STG::RicochetBallComponent>(id) ||
 			entityManager.HasComponent<QFE::STG::EnemyBulletComponent>(id)) return;
 		if (auto* transform = entityManager.GetComponentPtr<QFE::SCENE::TransformComponent>(id)) {
-			colliders.push_back({ id, collider.mask, true, transform->transform.translate, collider.radius, {}, {} });
+			colliders.push_back({ id, collider.mask, true, transform->transform.translate, collider.radius, {}, {}, collider.collisionGroup });
 		}
 	});
 	entityManager.Each<QFE::SCENE::AABBColliderComponent>([&](uint32_t id, QFE::SCENE::AABBColliderComponent& collider) {
 		if (auto* transform = entityManager.GetComponentPtr<QFE::SCENE::TransformComponent>(id)) {
-			colliders.push_back(MakeBox(id, collider.mask, transform->transform, collider.halfExtents, false));
+			colliders.push_back(MakeBox(id, collider.mask, transform->transform, collider.halfExtents, false, collider.collisionGroup));
 		}
 	});
 	entityManager.Each<QFE::SCENE::OBBColliderComponent>([&](uint32_t id, QFE::SCENE::OBBColliderComponent& collider) {
 		if (auto* transform = entityManager.GetComponentPtr<QFE::SCENE::TransformComponent>(id)) {
-			colliders.push_back(MakeBox(id, collider.mask, transform->transform, collider.halfExtents, true));
+			colliders.push_back(MakeBox(id, collider.mask, transform->transform, collider.halfExtents, true, collider.collisionGroup));
 		}
 	});
 
 	// Collect contacts per entity pair so multiple shapes do not emit duplicate Stay actions.
-	std::map<std::pair<uint32_t, uint32_t>, std::pair<uint32_t, uint32_t>> contacts;
+	struct ContactGroups { uint32_t firstMask = 0, secondMask = 0; std::vector<std::string> firstGroups, secondGroups; };
+	std::map<std::pair<uint32_t, uint32_t>, ContactGroups> contacts;
 	for (size_t i = 0; i < colliders.size(); ++i) {
 		for (size_t j = i + 1; j < colliders.size(); ++j) {
 			const Shape& a = colliders[i];
 			const Shape& b = colliders[j];
-			if (a.entityId == b.entityId || (a.mask & b.mask) != 0 || !Intersects(a, b)) continue;
+			if (a.entityId == b.entityId || !resources.collisionGroups.Allows(a.group, a.mask, b.group, b.mask) || !Intersects(a, b)) continue;
 			// 開始待ちの敵との接触イベントで、自動移動中に戦闘が始まらないようにする。
 			if (IsEncounterEnemyWaiting(entityManager, a.entityId) || IsEncounterEnemyWaiting(entityManager, b.entityId)) continue;
 			const bool ordered = a.entityId < b.entityId;
-			auto& masks = contacts[ordered ? std::make_pair(a.entityId, b.entityId) : std::make_pair(b.entityId, a.entityId)];
-			masks.first |= ordered ? a.mask : b.mask;
-			masks.second |= ordered ? b.mask : a.mask;
+			auto& contact = contacts[ordered ? std::make_pair(a.entityId, b.entityId) : std::make_pair(b.entityId, a.entityId)];
+			contact.firstMask |= ordered ? a.mask : b.mask;
+			contact.secondMask |= ordered ? b.mask : a.mask;
+			contact.firstGroups.push_back(ordered ? a.group : b.group);
+			contact.secondGroups.push_back(ordered ? b.group : a.group);
 		}
 	}
-	for (const auto& [ids, masks] : contacts) {
+	for (const auto& [ids, contact] : contacts) {
 		QFE::GAMESYSTEM::ApplyRicochetPlayerContact(entityManager, ids.first, ids.second);
 		QFE::GAMESYSTEM::ApplyRicochetPlayerContact(entityManager, ids.second, ids.first);
 		if (QFE::FRAMEWORK::HasActiveDeathScreen(*sceneManager)) return true;
-		QFE::FRAMEWORK::NotifyCollisionTrigger(entityManager, ids.first, ids.second, masks.second, parameterCommands);
-		QFE::FRAMEWORK::NotifyCollisionTrigger(entityManager, ids.second, ids.first, masks.first, parameterCommands);
+		QFE::FRAMEWORK::NotifyCollisionTrigger(entityManager, ids.first, ids.second, contact.secondMask, parameterCommands, contact.secondGroups);
+		QFE::FRAMEWORK::NotifyCollisionTrigger(entityManager, ids.second, ids.first, contact.firstMask, parameterCommands, contact.firstGroups);
 	}
 	QFE::FRAMEWORK::EndCollisionTriggerFrame(entityManager, parameterCommands);
 	const auto spawn = [&](const std::string& entityPath, uint32_t target) {

@@ -118,6 +118,24 @@ int main() {
     EndCollisionTriggerFrame(entities, commands);
     assert(commands.size() == 2);
 
+	// 名前付きグループでも相手を絞り込み、タグ条件と合わせて判定する。
+	trigger.previousContacts.clear();
+	trigger.currentContacts.clear();
+	trigger.acceptedMask = 0;
+	trigger.acceptedTags = { "Ally" };
+	trigger.acceptedGroups = { "Friendly", "Enemy" };
+	info.tags = { "Ally" };
+	commands.clear(); BeginCollisionTriggerFrame(entities);
+	NotifyCollisionTrigger(entities, self, other2, 0, commands, { "Wall" });
+	EndCollisionTriggerFrame(entities, commands);
+	assert(commands.empty());
+	BeginCollisionTriggerFrame(entities);
+	NotifyCollisionTrigger(entities, self, other2, 0, commands, { "Enemy" });
+	EndCollisionTriggerFrame(entities, commands);
+	assert(commands.size() == 2);
+	trigger.previousContacts.clear();
+	trigger.acceptedGroups.clear();
+
 	// 接触相手のステータスを減らし、0 未満では巻き戻らず 0 に留める。
 	entities.AddDefaultComponent<QFE::STG::StatusComponent>(other2);
 	trigger.previousContacts.clear();

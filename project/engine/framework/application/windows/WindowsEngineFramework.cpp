@@ -28,6 +28,7 @@
 #include "graphics/dx12/pipeline/rtpso/RaytracingAccelerationStructure.h"
 #include "framework/scene/SplineMovementSystem.h"
 #include "framework/scene/SceneCoreFramework.h"
+#include "framework/scene/CollisionGroupConfig.h"
 #include "framework/scene/DeathScreenTransition.h"
 #include "framework/scene/EventSystem.h"
 #include "framework/animation/AnimationSystem.h"
@@ -682,6 +683,24 @@ void QFE::FRAMEWORK::UpdateWindowsSceneSystems(WindowsQuickForgeEngineSystems& s
 	if (!systems.sceneManager) return;
 	auto& scene = *systems.sceneManager;
 	auto& entities = scene.GetCurrentSceneEntityManager();
+	if (resources.gamePaused) {
+		// タイトルへのフェードだけは実時間で進め、置き換え後は古いサブシーンを破棄する。
+		const auto id = scene.GetCurrentSceneId();
+		const auto revision = scene.GetSceneRevision(id);
+		systems.sceneChangeTransition.Update(scene, deltaTime, id);
+		if (resources.pauseReturningTitle && id == SCENE::MainSceneId && scene.GetSceneRevision(id) != revision) {
+			// 削除したサブシーンに紐づく音声も残さない。
+			if (systems.audioEngine) for (auto& [sceneId, audio] : systems.subSceneAudio) {
+				(void)sceneId;
+				if (audio) audio->Reset(*systems.audioEngine);
+			}
+			systems.subSceneAudio.clear();
+			scene.ClearSubScenes();
+			resources.gamePaused = false;
+			resources.pauseReturningTitle = false;
+		}
+		return;
+	}
 	if (HasActiveDeathScreen(scene)) {
 		// 演出中は遷移や生成を起こさず、見た目の動きを時間倍率に合わせる。
 		UpdateAnimationComponents(entities, deltaTime);
@@ -762,6 +781,8 @@ void QFE::FRAMEWORK::EngineInitialize(WindowsQuickForgeEngineSystems& systems, W
 	const auto projectRoot = QFE::FRAMEWORK::ASSETS::GetProjectRoot();
 	if (!projectRoot.empty() && !QFE::FRAMEWORK::LoadGameInputActions(projectRoot / "project.json", resources.inputActions))
 		QFE_LOG("Failed to load game input actions; using defaults.", QFE::LogLevel::Warning);
+	if (!projectRoot.empty() && !QFE::FRAMEWORK::LoadCollisionGroups(projectRoot / "project.json", resources.collisionGroups))
+		QFE_LOG("Failed to load collision groups; using defaults.", QFE::LogLevel::Warning);
 
 	std::string psDirName = resources.psDirName;
 	std::string vsDirName = resources.vsDirName;
@@ -1084,7 +1105,7 @@ void QFE::FRAMEWORK::EnginePreDraw(WindowsQuickForgeEngineSystems& systems, Wind
 							skeleton->glbAnimationTime = 0.0;
 							skeleton->activeGlbAnimationName = skeleton->glbAnimationName;
 						}
-						if (skeleton->playGlbAnimation && sceneManager.IsSceneUpdating(sceneId)) {
+						if (!resources.gamePaused && skeleton->playGlbAnimation && sceneManager.IsSceneUpdating(sceneId)) {
 							skeleton->glbAnimationTime +=
 								static_cast<double>(fpsCounter->GetDeltaTime() * deathScreen.timeScale) * (std::max)(0.0f, skeleton->glbAnimationSpeed);
 							if (duration > 0.0) {
@@ -1343,7 +1364,7 @@ void QFE::FRAMEWORK::EnginePostDraw(WindowsQuickForgeEngineSystems& systems, Win
 	const bool deathScreenActive = deathScreen.active;
 	// 更新を止めたシーンは GPU 上の粒子状態も進めない。
 	for (const auto sceneId : sceneManager.GetSceneIds()) {
-		if (!deathScreenActive && sceneManager.IsSceneUpdating(sceneId) && sceneManager.SetCurrentScene(sceneId)) UpdateParticleEmitters(systems, resources);
+		if (!deathScreenActive && !resources.gamePaused && sceneManager.IsSceneUpdating(sceneId) && sceneManager.SetCurrentScene(sceneId)) UpdateParticleEmitters(systems, resources);
 	}
 	sceneManager.SetCurrentScene(QFE::SCENE::MainSceneId);
 

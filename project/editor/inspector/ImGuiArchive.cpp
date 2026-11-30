@@ -12,6 +12,8 @@
 #include "components/ParticleEmitterComponent.h"
 #include "components/SkyBoxComponent.h"
 #include "components/EventComponent.h"
+#include "components/CollisionGroupSettings.h"
+#include "components/CollisionTriggerComponent.h"
 #include "components/MovieComponent.h"
 #include "ecs/component/EntityUuid.h"
 #include "components/SceneSpawnComponent.h"
@@ -791,9 +793,9 @@ namespace {
 
 QFE::EDITOR::ImGuiArchive::ImGuiArchive(EntityManager* entityManager, uint32_t entityId, ASSET::ModelLoader* modelLoader,
 	const std::vector<std::string>* gameTags, const ComponentInspectorRegistry* componentInspectorRegistry,
-	const std::vector<QFE::FRAMEWORK::GameInputAction>* gameInputActions) :
+	const std::vector<QFE::FRAMEWORK::GameInputAction>* gameInputActions, const QFE::SCENE::CollisionGroupSettings* collisionGroups) :
 	entityManager_(entityManager), entityId_(entityId), modelLoader_(modelLoader), gameTags_(gameTags),
-	componentInspectorRegistry_(componentInspectorRegistry), gameInputActions_(gameInputActions) {
+	componentInspectorRegistry_(componentInspectorRegistry), gameInputActions_(gameInputActions), collisionGroups_(collisionGroups) {
 }
 
 void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, bool& value) {
@@ -817,6 +819,14 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, int32_t& value)
 }
 
 void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, uint32_t& value) {
+	if ((componentType_ == "SphereColliderComponent" || componentType_ == "AABBColliderComponent" || componentType_ == "OBBColliderComponent") && name == "mask") return;
+	if (componentType_ == "CollisionTriggerComponent" && name == "acceptedMask") {
+		if (value != 0) {
+			ImGui::TextDisabled("Legacy collision filter is active.");
+			if (ImGui::Button("Clear legacy filter")) value = 0;
+		}
+		return;
+	}
 	if (componentType_ == "SceneSpawnComponent" && name == "selectedSceneIndex" && entityManager_) {
 		const auto* spawner = entityManager_->GetComponentPtr<QFE::SCENE::SceneSpawnComponent>(entityId_);
 		if (spawner) {
@@ -836,7 +846,28 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, uint32_t& value
 }
 
 void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, std::string& value) {
-	if (gameInputActions_ && (componentType_ == "MovieComponent" || componentType_ == "TitleMenuComponent") && name.ends_with("ActionName")) {
+	if ((componentType_ == "TreasureChestComponent" && name == "itemAsset") ||
+		(componentType_ == "SceneEntitySpawnerComponent" && name == "entityAsset")) {
+		DrawResourceCombo(MakeLabel(name), value, {}, { ".entity" }, false, "None");
+		return;
+	}
+	if (componentType_ == "ItemComponent" && (name == "healthOperation" || name == "attackOperation")) {
+		if (ImGui::BeginCombo(MakeLabel(name).c_str(), value.c_str())) {
+			for (const char* option : { "None", "Add", "Subtract", "Set" })
+				if (ImGui::Selectable(option, value == option)) value = option;
+			ImGui::EndCombo();
+		}
+		return;
+	}
+	if (collisionGroups_ && (name == "collisionGroup" || (componentType_ == "RicochetCombatComponent" && name == "ballCollisionGroup"))) {
+		const char* preview = value.empty() ? "Legacy (choose a group)" : value.c_str();
+		if (ImGui::BeginCombo(MakeLabel(name).c_str(), preview)) {
+			for (const auto& group : collisionGroups_->groups) if (ImGui::Selectable(group.c_str(), value == group)) value = group;
+			ImGui::EndCombo();
+		}
+		return;
+	}
+	if (gameInputActions_ && (componentType_ == "MovieComponent" || componentType_ == "TitleMenuComponent" || componentType_ == "PauseMenuComponent") && name.ends_with("ActionName")) {
 		if (ImGui::BeginCombo(MakeLabel(name).c_str(), value.empty() ? "None" : value.c_str())) {
 			if (ImGui::Selectable("None", value.empty())) value.clear();
 			for (const auto& action : *gameInputActions_) if (ImGui::Selectable(action.name.c_str(), value == action.name)) value = action.name;
@@ -898,6 +929,21 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, std::string& va
 }
 
 void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, std::vector<std::string>& value) {
+	if (componentType_ == "CollisionTriggerComponent" && name == "acceptedGroups" && collisionGroups_) {
+		ImGui::TextUnformatted("Accepted Groups (empty = all)");
+		ImGui::PushID("acceptedGroups");
+		for (const auto& group : collisionGroups_->groups) {
+			bool enabled = std::find(value.begin(), value.end(), group) != value.end();
+			if (ImGui::Checkbox(group.c_str(), &enabled)) {
+				// 名前による絞り込みへ切り替える際は、見えない旧マスク条件を残さない。
+				if (entityManager_) if (auto* trigger = entityManager_->GetComponentPtr<QFE::SCENE::CollisionTriggerComponent>(entityId_)) trigger->acceptedMask = 0;
+				if (enabled) value.push_back(group);
+				else std::erase(value, group);
+			}
+		}
+		ImGui::PopID();
+		return;
+	}
 	if (gameInputActions_ && componentType_ == "InputControlComponent" && name == "actions") {
 		std::string preview;
 		for (const auto& action : value) { if (!preview.empty()) preview += ", "; preview += action; }
@@ -1206,7 +1252,7 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, EntityReference
 		for (const uint32_t candidateId : entityManager_->GetActiveEntityIds()) {
 			if (candidateId == entityId_ ||
 				!entityManager_->HasComponent<QFE::SCENE::ObjectInfoComponent>(candidateId) ||
-				QFE::SCENE::WouldCreateParentCycle(*entityManager_, entityId_, candidateId)) {
+				(componentType_ == "ParentComponent" && QFE::SCENE::WouldCreateParentCycle(*entityManager_, entityId_, candidateId))) {
 				continue;
 			}
 

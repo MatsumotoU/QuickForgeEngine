@@ -1,5 +1,7 @@
 {
     "game_config": {
+		"collisionGroups": ["All", "FriendlyProjectile", "EnemyProjectile"],
+		"collisionIgnoredPairs": [["FriendlyProjectile", "EnemyProjectile"]],
         "inputActions": [
             { "name": "Right", "keys": ["Right", "D"] },
             { "name": "Left", "keys": ["Left", "A"] },
@@ -7,13 +9,13 @@
             { "name": "Down", "keys": ["Down", "S"] },
             { "name": "Slow", "keys": ["LeftShift"] },
             { "name": "Shot", "keys": ["Space"] },
-            { "name": "Menu", "keys": ["Escape"] },
+            { "name": "Menu", "keys": ["Escape"], "gamepadButton": 64 },
             { "name": "Enter", "keys": ["Enter", "Space"] },
             { "name": "Cancel", "keys": ["Backspace", "Escape"] },
-            { "name": "MenuUp", "keys": ["W"] },
-            { "name": "MenuDown", "keys": ["S"] },
-            { "name": "MenuConfirm", "keys": ["D"] },
-            { "name": "MenuCancel", "keys": ["A"] },
+            { "name": "MenuUp", "keys": ["W"], "gamepadButton": 1 },
+            { "name": "MenuDown", "keys": ["S"], "gamepadButton": 2 },
+            { "name": "MenuConfirm", "keys": ["D"], "gamepadButton": 4096 },
+            { "name": "MenuCancel", "keys": ["A"], "gamepadButton": 8192 },
             { "name": "MovieSkip", "keys": ["D"] }
         ],
         "tags": [

@@ -13,6 +13,7 @@
 #include "EngineConfig.h"
 #include "framework/gui/GuiCoreFramework.h"
 #include "framework/input/InputFrameWork.h"
+#include "components/CollisionGroupSettings.h"
 
 namespace QFE::FRAMEWORK {
 	/// @brief Windows版QuickForgeEngineのアプリケーションに必要なリソースを管理するクラス
@@ -118,5 +119,10 @@ namespace QFE::FRAMEWORK {
 		// 3D で作った補助線を各ビューの ImGui 描画へ渡す。毎フレーム作り直す。
 		std::vector<DebugLine> debugLines;
 		std::vector<GameInputAction> inputActions = DefaultGameInputActions();
+		QFE::SCENE::CollisionGroupSettings collisionGroups;
+		// メニュー中はフレームと描画を維持しつつ、ゲーム時間の更新だけを止める。
+		bool gamePaused = false;
+		bool pauseReturningTitle = false;
+		bool quitRequested = false;
 	};
 }

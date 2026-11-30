@@ -15,6 +15,7 @@ class MovieTestInput final : public QFE::INPUT::InputInterface {
 public:
 	bool skip = false;
 	uint32_t key = UINT32_MAX;
+	uint16_t gamepadButton = 0;
 	void Update() override {} void EndFrame() override {}
 	uint32_t GetKeyCodeTrigger() override { return 0; } bool IsAnyKeyPressed() override { return skip; }
 	bool GetKeyPress(uint32_t code) override { return skip || code == key; } bool GetKeyTrigger(uint32_t code) override { return skip || code == key; }
@@ -26,7 +27,7 @@ public:
 	bool GetMouseRelease(int8_t) override { return false; }
 	QFE::MATH::Vector2 GetMouseMove() override { return {}; } QFE::MATH::Vector2 GetMouseScreenPos() override { return {}; }
 	float GetMouseWheelDir() override { return 0.0f; }
-	bool GetGamePadPress(uint16_t) override { return false; } bool GetGamePadTrigger(uint16_t) override { return false; }
+	bool GetGamePadPress(uint16_t button) override { return button == gamepadButton; } bool GetGamePadTrigger(uint16_t button) override { return button == gamepadButton; }
 	bool GetGamePadRelease(uint16_t) override { return false; }
 	QFE::MATH::Vector2 GetGamePadLeftStickDir() override { return {}; } QFE::MATH::Vector2 GetGamePadRightStickDir() override { return {}; }
 };
@@ -113,4 +114,88 @@ int main() {
 	inputPtr->key = DIK_D;
 	GAME::UpdateGame(systems, resources, 0.016f);
 	assert(entities.GetComponent<SCENE::SceneChangeComponent>(menuId).request);
+
+	// タイトルの 3 番目を選ぶと終了要求を出す。
+	inputPtr->key = DIK_W;
+	GAME::UpdateGame(systems, resources, 0.016f);
+	assert(entities.GetComponent<STG::TitleMenuComponent>(menuId).selected == 2);
+	inputPtr->key = DIK_D;
+	GAME::UpdateGame(systems, resources, 0.016f);
+	assert(resources.quitRequested);
+	resources.quitRequested = false;
+
+	// コントローラーの左スティック押し込みで開き、B で戻れる。
+	assert(systems.sceneManager->ReplaceScene(SCENE::MainSceneId, "game-projects/slime-shot/assets/scenes/MainGameScene.scene"));
+	// 実際の開始ムービーは上空から着地し、終了まで操作を封じる。
+	uint32_t openingPlayer = UINT32_MAX;
+	entities.Each<SCENE::ObjectInfoComponent>([&](uint32_t id, SCENE::ObjectInfoComponent& info) {
+		if (info.name == "Player") openingPlayer = id;
+	});
+	assert(openingPlayer != UINT32_MAX);
+	resources.inputActions = { { "MovieSkip", { "D" } } };
+	inputPtr->key = UINT32_MAX;
+	uint32_t openingMovie = UINT32_MAX;
+	entities.Each<SCENE::ObjectInfoComponent>([&](uint32_t id, SCENE::ObjectInfoComponent& info) {
+		if (info.name == "OpeningMovie") openingMovie = id;
+	});
+	assert(openingMovie != UINT32_MAX);
+	const float openingDuration = entities.GetComponent<SCENE::MovieComponent>(openingMovie).duration;
+	const float landingY = entities.GetComponent<SCENE::TransformComponent>(openingPlayer).transform.translate.y;
+	FRAMEWORK::UpdateMovieComponents(systems, resources, 0.0f);
+	const float startingY = entities.GetComponent<SCENE::TransformComponent>(openingPlayer).transform.translate.y;
+	assert(startingY > landingY);
+	assert(!FRAMEWORK::IsGameActionEnabled(*systems.sceneManager, "Up"));
+	FRAMEWORK::UpdateMovieComponents(systems, resources, openingDuration * 0.5f);
+	assert(entities.GetComponent<SCENE::TransformComponent>(openingPlayer).transform.translate.y < startingY);
+	assert(!FRAMEWORK::IsGameActionEnabled(*systems.sceneManager, "Up"));
+	FRAMEWORK::UpdateMovieComponents(systems, resources, openingDuration);
+	assert(std::abs(entities.GetComponent<SCENE::TransformComponent>(openingPlayer).transform.translate.y - landingY) < 0.0001f);
+	assert(FRAMEWORK::IsGameActionEnabled(*systems.sceneManager, "Up"));
+	// スキップしても途中の高さに残らず、着地点へ移動する。
+	assert(systems.sceneManager->ReplaceScene(SCENE::MainSceneId, "game-projects/slime-shot/assets/scenes/MainGameScene.scene"));
+	inputPtr->key = DIK_D;
+	FRAMEWORK::UpdateMovieComponents(systems, resources, 0.01f);
+	assert(std::abs(entities.GetComponent<SCENE::TransformComponent>(openingPlayer).transform.translate.y - landingY) < 0.0001f);
+	assert(!FRAMEWORK::HasActiveMovie(*systems.sceneManager));
+	resources.inputActions = { { "Menu", { "Escape" }, -1, 0x0040 }, { "MenuUp", { "W" }, -1, 0x0001 },
+		{ "MenuDown", { "S" }, -1, 0x0002 }, { "MenuConfirm", { "D" }, -1, 0x1000 }, { "MenuCancel", { "A" }, -1, 0x2000 } };
+	inputPtr->key = UINT32_MAX; inputPtr->gamepadButton = 0x0040;
+	GAME::UpdateGame(systems, resources, 0.016f);
+	assert(resources.gamePaused);
+	const auto eventId = entities.CreateEntity();
+	entities.AddDefaultComponent<SCENE::EventComponent>(eventId).playOnStart = true;
+	FRAMEWORK::UpdateWindowsSceneSystems(systems, resources, 0.5f);
+	assert(!entities.GetComponent<SCENE::EventComponent>(eventId).initialized);
+	uint32_t pauseId = UINT32_MAX;
+	entities.Each<STG::PauseMenuComponent>([&](uint32_t id, STG::PauseMenuComponent&) { pauseId = id; });
+	assert(pauseId != UINT32_MAX && entities.GetComponent<STG::PauseMenuComponent>(pauseId).open);
+	inputPtr->gamepadButton = 0x0002;
+	GAME::UpdateGame(systems, resources, 0.016f);
+	assert(entities.GetComponent<STG::PauseMenuComponent>(pauseId).selected == 1);
+	inputPtr->gamepadButton = 0x1000;
+	GAME::UpdateGame(systems, resources, 0.016f);
+	assert(entities.GetComponent<STG::PauseMenuComponent>(pauseId).settingsOpen);
+	inputPtr->gamepadButton = 0x2000;
+	GAME::UpdateGame(systems, resources, 0.016f);
+	assert(!entities.GetComponent<STG::PauseMenuComponent>(pauseId).settingsOpen);
+	GAME::UpdateGame(systems, resources, 0.016f);
+	assert(!resources.gamePaused);
+
+	// Escape からも開き、タイトル遷移中は更新を止め、サブシーンを残さない。
+	const auto overlay = systems.sceneManager->LoadSubScene("TestOverlay", "game-projects/slime-shot/assets/scenes/DefaultScene.scene");
+	assert(overlay != SCENE::InvalidSceneId);
+	inputPtr->gamepadButton = 0; inputPtr->key = DIK_ESCAPE;
+	GAME::UpdateGame(systems, resources, 0.016f);
+	assert(resources.gamePaused);
+	inputPtr->key = DIK_S;
+	GAME::UpdateGame(systems, resources, 0.016f);
+	GAME::UpdateGame(systems, resources, 0.016f);
+	inputPtr->key = DIK_D;
+	GAME::UpdateGame(systems, resources, 0.016f);
+	assert(resources.pauseReturningTitle);
+	FRAMEWORK::UpdateWindowsSceneSystems(systems, resources, 0.016f);
+	FRAMEWORK::UpdateWindowsSceneSystems(systems, resources, 0.6f);
+	assert(!resources.gamePaused && !resources.pauseReturningTitle);
+	assert(systems.sceneManager->GetSceneEntityManager(overlay) == nullptr);
+	assert(FRAMEWORK::GetScenePath(*systems.sceneManager).find("TitleScene.scene") != std::string::npos);
 }

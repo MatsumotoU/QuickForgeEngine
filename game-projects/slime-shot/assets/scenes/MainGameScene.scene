@@ -107,16 +107,16 @@
         },
         {
             "components": {
-                "EnemyAttackComponent": {
-                    "enabled": true,
-                    "shotInterval": 2.0,
-                    "bulletAsset": "entities/EnemyBullet.entity"
-                },
                 "DamageMotionComponent": {
+                    "duration": 0.3499999940395355,
                     "enabled": true,
-                    "duration": 0.35,
                     "flashFrequency": 10.0,
                     "recoilAngle": 0.25
+                },
+                "EnemyAttackComponent": {
+                    "bulletAsset": "entities/EnemyBullet.entity",
+                    "enabled": true,
+                    "shotInterval": 2.0
                 },
                 "MaterialComponent": {
                     "albedoColor": {
@@ -162,6 +162,7 @@
                     "receiveShadow": true
                 },
                 "SphereColliderComponent": {
+                    "collisionGroup": "",
                     "mask": 0,
                     "onCollisionEnterScriptFunctionName": "",
                     "radius": 0.5
@@ -195,6 +196,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -275,13 +277,19 @@
                     "transitionDuration": 0.25
                 },
                 "DamageMotionComponent": {
+                    "duration": 0.3499999940395355,
                     "enabled": true,
-                    "duration": 0.35,
                     "flashFrequency": 10.0,
                     "recoilAngle": 0.25
                 },
                 "DeathScreenComponent": {
-                    "enabled": true
+                    "duration": 2.5,
+                    "enabled": true,
+                    "fovRecoveryDuration": 1.0,
+                    "hitFovDegrees": 30.0,
+                    "initialTimeScale": 0.25,
+                    "minimumTimeScale": 0.10000000149011612,
+                    "titleScene": "TitleScene.scene"
                 },
                 "InputControlComponent": {
                     "actions": [],
@@ -342,6 +350,7 @@
                     "textureName": ""
                 },
                 "OBBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -372,11 +381,12 @@
                     }
                 },
                 "RicochetCombatComponent": {
+                    "ballCollisionGroup": "FriendlyProjectile",
                     "ballRadius": 0.30000001192092896,
                     "ballSpeed": 8.0,
                     "contactCooldown": 0.75,
                     "deformationDistance": 3.0,
-                    "deformationDuration": 0.2,
+                    "deformationDuration": 0.20000000298023224,
                     "enabled": true,
                     "hitSpeedDuration": 1.0,
                     "hitSpeedMultiplier": 1.5,
@@ -521,6 +531,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -596,6 +607,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -671,6 +683,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -746,6 +759,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -821,6 +835,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -896,6 +911,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -971,6 +987,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -1046,6 +1063,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -1121,6 +1139,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -1196,6 +1215,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -1271,6 +1291,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -1346,6 +1367,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -1421,6 +1443,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -1496,6 +1519,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -1571,6 +1595,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -1646,6 +1671,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -1721,6 +1747,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -1796,6 +1823,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -1871,6 +1899,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -1946,6 +1975,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -2021,6 +2051,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -2096,6 +2127,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -2171,6 +2203,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -2246,6 +2279,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -2321,6 +2355,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -2396,6 +2431,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -2471,6 +2507,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -2546,6 +2583,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -2621,6 +2659,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -2696,6 +2735,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -2771,6 +2811,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -2846,6 +2887,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -2921,6 +2963,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -2996,6 +3039,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -3071,6 +3115,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -3146,6 +3191,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -3221,6 +3267,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -3296,6 +3343,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -3371,6 +3419,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -3446,6 +3495,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -3521,6 +3571,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -3596,6 +3647,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -3671,6 +3723,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -3746,6 +3799,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -3821,6 +3875,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -3896,6 +3951,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -3971,6 +4027,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -4046,6 +4103,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -4121,6 +4179,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -4196,6 +4255,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -4271,6 +4331,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -4346,6 +4407,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -4421,6 +4483,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -4496,6 +4559,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -4571,6 +4635,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -4646,6 +4711,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -4721,6 +4787,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -4796,6 +4863,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -4871,6 +4939,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -4946,6 +5015,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -5021,6 +5091,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -5096,6 +5167,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -5171,6 +5243,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -5246,6 +5319,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -5321,6 +5395,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -5396,6 +5471,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -5471,6 +5547,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -5546,6 +5623,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -5621,6 +5699,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -5696,6 +5775,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -5771,6 +5851,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -5846,6 +5927,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -5921,6 +6003,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -5996,6 +6079,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -6071,6 +6155,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -6146,6 +6231,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -6221,6 +6307,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -6296,6 +6383,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -6371,6 +6459,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -6446,6 +6535,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -6521,6 +6611,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -6596,6 +6687,7 @@
         {
             "components": {
                 "AABBColliderComponent": {
+                    "collisionGroup": "",
                     "halfExtents": {
                         "x": 0.5,
                         "y": 0.5,
@@ -6791,12 +6883,546 @@
             "id": 172
         },
         {
-            "id": 173,
             "components": {
-                "ObjectInfoComponent": { "name": "OpeningMovie", "uuid": "aa2f6f1b-93a7-48c2-9aac-632610634066", "tags": ["Default"] },
-                "MovieComponent": { "enabled": true, "playOnStart": true, "duration": 1.0, "skipActionName": "MovieSkip", "nextScene": "", "movieCommands": [] },
-                "EventComponent": { "playOnStart": false, "loop": false, "playbackSpeed": 1.0, "requestFlags": 0, "tracks": [] }
-            }
-        }
+                "EventComponent": {
+                    "loop": false,
+                    "playOnStart": false,
+                    "playbackSpeed": 1.0,
+                    "requestFlags": 0,
+                    "tracks": [
+                        {
+                            "component": "TransformComponent",
+                            "interpolation": "Linear",
+                            "keyframes": [
+                                {
+                                    "time": 0.0,
+                                    "value": 40.0
+                                },
+                                {
+                                    "time": 2.0,
+                                    "value": 0.0
+                                }
+                            ],
+                            "property": "transform.translate.y",
+                            "targetUuid": "4774e2ca-1417-4d87-acf8-62acc7ea65b7"
+                        }
+                    ]
+                },
+                "MovieComponent": {
+                    "duration": 2.049999952316284,
+                    "enabled": true,
+                    "movieCommands": [],
+                    "nextScene": "",
+                    "playOnStart": true,
+                    "request": false,
+                    "skipActionName": "MovieSkip"
+                },
+                "ObjectInfoComponent": {
+                    "hierarchyGroup": "",
+                    "name": "OpeningMovie",
+                    "tags": [
+                        "Default"
+                    ],
+                    "uuid": "aa2f6f1b-93a7-48c2-9aac-632610634066"
+                }
+            },
+            "id": 173
+        },
+        {
+            "components": {
+                "ObjectInfoComponent": {
+                    "hierarchyGroup": "Menu",
+                    "name": "PauseMenu",
+                    "tags": [
+                        "Default"
+                    ],
+                    "uuid": "c15a9268-01ca-4b58-a5dc-f6d6fbb34db6"
+                },
+                "PauseMenuComponent": {
+                    "cancelActionName": "MenuCancel",
+                    "confirmActionName": "MenuConfirm",
+                    "downActionName": "MenuDown",
+                    "openActionName": "Menu",
+                    "upActionName": "MenuUp"
+                },
+                "SceneChangeComponent": {
+                    "nextSceneNumber": 0,
+                    "request": false,
+                    "sceneNames": [
+                        "TitleScene.scene"
+                    ]
+                }
+            },
+            "id": 174
+        },
+        {
+            "components": {
+                "MaterialComponent": {
+                    "albedoColor": {
+                        "w": 0.7799999713897705,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "metallic": 0.0,
+                    "smoothness": 0.0,
+                    "uvTransform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        }
+                    }
+                },
+                "ObjectInfoComponent": {
+                    "hierarchyGroup": "Menu",
+                    "name": "PauseBackground",
+                    "tags": [
+                        "Default"
+                    ],
+                    "uuid": "d82f6dbc-fe10-4537-9c14-70ea794b62ed"
+                },
+                "SpriteRenderComponent": {
+                    "drawOrder": 10,
+                    "textureName": "",
+                    "visible": false
+                },
+                "TransformComponent": {
+                    "transform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 1280.0,
+                            "y": 720.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 640.0,
+                            "y": 360.0,
+                            "z": 0.0
+                        }
+                    }
+                }
+            },
+            "id": 175
+        },
+        {
+            "components": {
+                "MaterialComponent": {
+                    "albedoColor": {
+                        "w": 1.0,
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "metallic": 0.0,
+                    "smoothness": 0.0,
+                    "uvTransform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        }
+                    }
+                },
+                "ObjectInfoComponent": {
+                    "hierarchyGroup": "Menu",
+                    "name": "PauseResume",
+                    "tags": [
+                        "Default"
+                    ],
+                    "uuid": "e2e3c70e-0bae-4c89-b27d-5854afc2c31f"
+                },
+                "SpriteRenderComponent": {
+                    "drawOrder": 11,
+                    "textureName": "images/pause-resume.png",
+                    "visible": false
+                },
+                "TransformComponent": {
+                    "transform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 600.0,
+                            "y": 75.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 640.0,
+                            "y": 260.0,
+                            "z": 0.0
+                        }
+                    }
+                }
+            },
+            "id": 176
+        },
+        {
+            "components": {
+                "MaterialComponent": {
+                    "albedoColor": {
+                        "w": 1.0,
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "metallic": 0.0,
+                    "smoothness": 0.0,
+                    "uvTransform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        }
+                    }
+                },
+                "ObjectInfoComponent": {
+                    "hierarchyGroup": "Menu",
+                    "name": "PauseSettings",
+                    "tags": [
+                        "Default"
+                    ],
+                    "uuid": "54259c7f-6759-45b6-b59e-e664846da7e9"
+                },
+                "SpriteRenderComponent": {
+                    "drawOrder": 11,
+                    "textureName": "images/title-settings.png",
+                    "visible": false
+                },
+                "TransformComponent": {
+                    "transform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 600.0,
+                            "y": 75.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 640.0,
+                            "y": 350.0,
+                            "z": 0.0
+                        }
+                    }
+                }
+            },
+            "id": 177
+        },
+        {
+            "components": {
+                "MaterialComponent": {
+                    "albedoColor": {
+                        "w": 1.0,
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "metallic": 0.0,
+                    "smoothness": 0.0,
+                    "uvTransform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        }
+                    }
+                },
+                "ObjectInfoComponent": {
+                    "hierarchyGroup": "Menu",
+                    "name": "PauseTitle",
+                    "tags": [
+                        "Default"
+                    ],
+                    "uuid": "97a384eb-7383-40af-a819-0272d4edc44e"
+                },
+                "SpriteRenderComponent": {
+                    "drawOrder": 11,
+                    "textureName": "images/pause-title.png",
+                    "visible": false
+                },
+                "TransformComponent": {
+                    "transform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 600.0,
+                            "y": 75.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 640.0,
+                            "y": 440.0,
+                            "z": 0.0
+                        }
+                    }
+                }
+            },
+            "id": 178
+        },
+        {
+            "components": {
+                "MaterialComponent": {
+                    "albedoColor": {
+                        "w": 1.0,
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "metallic": 0.0,
+                    "smoothness": 0.0,
+                    "uvTransform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        }
+                    }
+                },
+                "ObjectInfoComponent": {
+                    "hierarchyGroup": "Menu",
+                    "name": "PauseVolume",
+                    "tags": [
+                        "Default"
+                    ],
+                    "uuid": "656a2654-c1bb-4eca-b518-32a62b12ac1c"
+                },
+                "SpriteRenderComponent": {
+                    "drawOrder": 11,
+                    "textureName": "images/title-volume-10.png",
+                    "visible": false
+                },
+                "TransformComponent": {
+                    "transform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 600.0,
+                            "y": 75.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 640.0,
+                            "y": 350.0,
+                            "z": 0.0
+                        }
+                    }
+                }
+            },
+            "id": 179
+        },
+        {
+            "components": {
+                "MaterialComponent": {
+                    "albedoColor": {
+                        "w": 1.0,
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "metallic": 0.0,
+                    "smoothness": 0.0,
+                    "uvTransform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        }
+                    }
+                },
+                "ObjectInfoComponent": {
+                    "hierarchyGroup": "Menu",
+                    "name": "PauseHelp",
+                    "tags": [
+                        "Default"
+                    ],
+                    "uuid": "4da92d2b-a3c7-46b1-9a66-9f20d77143d5"
+                },
+                "SpriteRenderComponent": {
+                    "drawOrder": 11,
+                    "textureName": "images/title-help.png",
+                    "visible": false
+                },
+                "TransformComponent": {
+                    "transform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 720.0,
+                            "y": 57.599998474121094,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 640.0,
+                            "y": 590.0,
+                            "z": 0.0
+                        }
+                    }
+                }
+            },
+            "id": 180
+        },
+        {
+            "components": {
+                "MaterialComponent": {
+                    "albedoColor": {
+                        "w": 1.0,
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "metallic": 0.0,
+                    "smoothness": 0.0,
+                    "uvTransform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        }
+                    }
+                },
+                "ObjectInfoComponent": {
+                    "hierarchyGroup": "Menu",
+                    "name": "PauseVolumeHelp",
+                    "tags": [
+                        "Default"
+                    ],
+                    "uuid": "ead485a7-34a2-445c-9b6d-f0fcaa4ebc96"
+                },
+                "SpriteRenderComponent": {
+                    "drawOrder": 11,
+                    "textureName": "images/title-volume-help.png",
+                    "visible": false
+                },
+                "TransformComponent": {
+                    "transform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 720.0,
+                            "y": 57.599998474121094,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 640.0,
+                            "y": 590.0,
+                            "z": 0.0
+                        }
+                    }
+                }
+            },
+            "id": 181
+        },
+{
+  "components": {
+    "ObjectInfoComponent": {
+      "name": "TreasureChestSpawner",
+      "tags": ["Default"],
+      "uuid": "cfa86773-5d40-4d23-b645-7c399c8baa01"
+    },
+    "TransformComponent": {
+      "transform": {
+        "translate": {"x": 2.0, "y": 0.0, "z": 1.5},
+        "rotate": {"x": 0.0, "y": 0.0, "z": 0.0},
+        "scale": {"x": 1.0, "y": 1.0, "z": 1.0}
+      }
+    },
+    "SceneEntitySpawnerComponent": {
+      "enabled": true,
+      "entityAsset": "entities/TreasureChest.entity"
+    }
+  },
+  "id": 182
+}
     ]
 }

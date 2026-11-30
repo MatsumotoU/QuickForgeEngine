@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <string>
 
 namespace QFE::GAMESYSTEM::CollisionShapes {
 	using MATH::Vector3;
@@ -16,6 +17,7 @@ namespace QFE::GAMESYSTEM::CollisionShapes {
 		float radius;
 		Vector3 axes[3];
 		float extents[3];
+		std::string group;
 	};
 
 	inline float Dot(const Vector3& a, const Vector3& b) {
@@ -25,14 +27,14 @@ namespace QFE::GAMESYSTEM::CollisionShapes {
 		return { a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x };
 	}
 	inline Shape MakeBox(uint32_t id, uint32_t mask, const MATH::EulerTransform& transform,
-		const Vector3& halfExtents, bool oriented) {
+		const Vector3& halfExtents, bool oriented, const std::string& group = {}) {
 		const auto rotation = oriented ? MATH::Matrix4x4::MakeRotateXYZMatrix(transform.rotate)
 			: MATH::Matrix4x4::MakeIdentity4x4();
 		return { id, mask, false, transform.translate, 0.0f,
 			{ { rotation.m[0][0], rotation.m[0][1], rotation.m[0][2] },
 			  { rotation.m[1][0], rotation.m[1][1], rotation.m[1][2] },
 			  { rotation.m[2][0], rotation.m[2][1], rotation.m[2][2] } },
-			{ std::abs(halfExtents.x), std::abs(halfExtents.y), std::abs(halfExtents.z) } };
+			{ std::abs(halfExtents.x), std::abs(halfExtents.y), std::abs(halfExtents.z) }, group };
 	}
 	inline bool SphereBox(const Shape& sphere, const Shape& box) {
 		const Vector3 offset = sphere.center - box.center;

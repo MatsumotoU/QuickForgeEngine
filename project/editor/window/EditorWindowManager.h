@@ -1,4 +1,5 @@
 #pragma once
+#include "components/CollisionGroupSettings.h"
 #include <string>
 #include <memory>
 #include <vector>
@@ -85,6 +86,8 @@ namespace QFE::EDITOR {
 		std::string engineConfigStatus_;
 		// Inspector と同じ一覧を参照し、ゲームごとのタグ選択を即座に反映する。
 		std::vector<std::string> gameTags_{ "Default" };
+		QFE::SCENE::CollisionGroupSettings collisionGroups_;
+		std::string newCollisionGroup_;
 		std::vector<QFE::FRAMEWORK::GameInputAction> gameInputActions_;
 		std::string newInputAction_;
 		std::string newGameTag_;

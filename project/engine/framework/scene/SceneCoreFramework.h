@@ -41,6 +41,8 @@ namespace QFE::FRAMEWORK {
 	std::filesystem::path ResolveSceneSpawnAsset(const std::string& relativePath);
 	// イベント等からの追加要求をまとめて処理する。
 	void UpdateSceneSpawnRequests(SCENE::SceneManager& scene);
+	// 実行時のみ、現在のシーンにあるエンティティスポナーを展開する。
+	void UpdateSceneEntitySpawners(SCENE::SceneManager& scene);
 	// 現在更新中のシーンから、独立シーンの読み込みと状態変更を要求する。
 	void UpdateSceneControlRequests(SCENE::SceneManager& scene);
 	// プレイヤーの部屋を判定し、ゲーム側の移動処理後にカメラを移動する。

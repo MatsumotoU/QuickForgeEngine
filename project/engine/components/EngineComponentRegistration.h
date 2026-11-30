@@ -22,6 +22,7 @@
 #include "PhysicsComponent.h"
 #include "SceneChangeComponent.h"
 #include "SceneSpawnComponent.h"
+#include "SceneEntitySpawnerComponent.h"
 #include "SceneControlComponent.h"
 #include "ScriptComponent.h"
 #include "SEComponent.h"
@@ -75,6 +76,7 @@ namespace QFE {
 			registry.RegisterComponent<SCENE::MovieComponent>("MovieComponent", "Behavior") &&
 			registry.RegisterComponent<SCENE::SceneChangeComponent>("SceneChangeComponent", "Behavior") &&
 			registry.RegisterComponent<SCENE::SceneSpawnComponent>("SceneSpawnComponent", "Behavior") &&
+			registry.RegisterComponent<SCENE::SceneEntitySpawnerComponent>("SceneEntitySpawnerComponent", "Behavior") &&
 			registry.RegisterComponent<SCENE::SceneControlComponent>("SceneControlComponent", "Behavior");
 	}
 }
