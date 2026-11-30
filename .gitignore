@@ -12,6 +12,8 @@ project/docs/latex/
 # Project-generated files
 /PortfoliioCollector/generate/
 /PortfoliioCollector/.work-*/
+/project/tools/portfoliio-collector/generate/
+/project/tools/portfoliio-collector/.work-*/
 project/build/BuildInfo.json
 project/**/[Dd]ebug/
 project/**/[Rr]elease/
