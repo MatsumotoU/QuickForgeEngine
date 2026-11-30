@@ -261,7 +261,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
 			// シーンの生成やイベントはフレームワークが処理する。
 			// このフレームに死亡した場合も、アニメーションには即座にスローを適用する。
 			const float animationDeltaTime = fpsCounter->GetDeltaTime() * QFE::FRAMEWORK::GetDeathScreenTimeScale(sceneManager);
-			QFE::FRAMEWORK::UpdateWindowsSceneSystems(engineSystems, animationDeltaTime);
+			QFE::FRAMEWORK::UpdateWindowsSceneSystems(engineSystems, engineResources, animationDeltaTime);
 		}
 		sceneManager.SetCurrentScene(QFE::SCENE::MainSceneId);
 

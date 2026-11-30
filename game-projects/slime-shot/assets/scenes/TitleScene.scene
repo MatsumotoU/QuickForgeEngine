@@ -138,6 +138,254 @@
           "textureName": "images/title-placeholder.png",
           "visible": true,
           "drawOrder": 0
+        },
+        "TitleMenuComponent": {
+          "upActionName": "MenuUp",
+          "downActionName": "MenuDown",
+          "confirmActionName": "MenuConfirm",
+          "cancelActionName": "MenuCancel"
+        },
+        "SceneChangeComponent": {
+          "request": false,
+          "sceneNames": [
+            "MainGameScene.scene"
+          ],
+          "nextSceneNumber": 0
+        }
+      }
+    },
+    {
+      "components": {
+        "SpriteRenderComponent": {
+          "textureName": "images/title-start.png",
+          "drawOrder": 1,
+          "visible": true
+        },
+        "MaterialComponent": {
+          "albedoColor": {
+            "w": 1.0,
+            "y": 1.0,
+            "x": 1.0,
+            "z": 1.0
+          },
+          "smoothness": 0.0,
+          "metallic": 0.0
+        },
+        "ObjectInfoComponent": {
+          "hierarchyGroup": "",
+          "name": "TitleStart",
+          "uuid": "afc346a1-6d0c-4fff-adcc-1a3083e26e56",
+          "tags": [
+            "Default"
+          ]
+        },
+        "TransformComponent": {
+          "transform": {
+            "scale": {
+              "y": 62.5,
+              "x": 500.0,
+              "z": 1.0
+            },
+            "translate": {
+              "y": 440.0,
+              "x": 640.0,
+              "z": 0.0
+            },
+            "rotate": {
+              "y": 0.0,
+              "x": 0.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      "id": 3
+    },
+    {
+      "components": {
+        "SpriteRenderComponent": {
+          "textureName": "images/title-settings.png",
+          "drawOrder": 1,
+          "visible": true
+        },
+        "MaterialComponent": {
+          "albedoColor": {
+            "w": 1.0,
+            "y": 1.0,
+            "x": 1.0,
+            "z": 1.0
+          },
+          "smoothness": 0.0,
+          "metallic": 0.0
+        },
+        "ObjectInfoComponent": {
+          "hierarchyGroup": "",
+          "name": "TitleSettings",
+          "uuid": "d09c42bc-e5f5-4bfb-adeb-e3e4b7a7039e",
+          "tags": [
+            "Default"
+          ]
+        },
+        "TransformComponent": {
+          "transform": {
+            "scale": {
+              "y": 62.5,
+              "x": 500.0,
+              "z": 1.0
+            },
+            "translate": {
+              "y": 510.0,
+              "x": 640.0,
+              "z": 0.0
+            },
+            "rotate": {
+              "y": 0.0,
+              "x": 0.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      "id": 4
+    },
+    {
+      "components": {
+        "SpriteRenderComponent": {
+          "textureName": "images/title-volume-10.png",
+          "drawOrder": 1,
+          "visible": true
+        },
+        "MaterialComponent": {
+          "albedoColor": {
+            "w": 1.0,
+            "y": 1.0,
+            "x": 1.0,
+            "z": 1.0
+          },
+          "smoothness": 0.0,
+          "metallic": 0.0
+        },
+        "ObjectInfoComponent": {
+          "hierarchyGroup": "",
+          "name": "TitleVolume",
+          "uuid": "3634345c-a909-4995-bb1d-d518c6cac990",
+          "tags": [
+            "Default"
+          ]
+        },
+        "TransformComponent": {
+          "transform": {
+            "scale": {
+              "y": 62.5,
+              "x": 500.0,
+              "z": 1.0
+            },
+            "translate": {
+              "y": 465.0,
+              "x": 640.0,
+              "z": 0.0
+            },
+            "rotate": {
+              "y": 0.0,
+              "x": 0.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      "id": 5
+    },
+    {
+      "id": 6,
+      "components": {
+        "TransformComponent": {
+          "transform": {
+            "scale": {
+              "x": 720.0,
+              "z": 1.0,
+              "y": 57.6
+            },
+            "rotate": {
+              "x": 0.0,
+              "z": 0.0,
+              "y": 0.0
+            },
+            "translate": {
+              "x": 640.0,
+              "z": 0.0,
+              "y": 610.0
+            }
+          }
+        },
+        "MaterialComponent": {
+          "metallic": 0.0,
+          "smoothness": 0.0,
+          "albedoColor": {
+            "x": 1.0,
+            "z": 1.0,
+            "w": 1.0,
+            "y": 1.0
+          }
+        },
+        "SpriteRenderComponent": {
+          "drawOrder": 1,
+          "visible": true,
+          "textureName": "images/title-help.png"
+        },
+        "ObjectInfoComponent": {
+          "tags": [
+            "Default"
+          ],
+          "hierarchyGroup": "",
+          "name": "TitleHelp",
+          "uuid": "6bc13e6e-7070-4b40-9171-a0fd80dcc9e8"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "components": {
+        "TransformComponent": {
+          "transform": {
+            "scale": {
+              "x": 720.0,
+              "z": 1.0,
+              "y": 57.6
+            },
+            "rotate": {
+              "x": 0.0,
+              "z": 0.0,
+              "y": 0.0
+            },
+            "translate": {
+              "x": 640.0,
+              "z": 0.0,
+              "y": 610.0
+            }
+          }
+        },
+        "MaterialComponent": {
+          "metallic": 0.0,
+          "smoothness": 0.0,
+          "albedoColor": {
+            "x": 1.0,
+            "z": 1.0,
+            "w": 1.0,
+            "y": 1.0
+          }
+        },
+        "SpriteRenderComponent": {
+          "drawOrder": 1,
+          "visible": true,
+          "textureName": "images/title-volume-help.png"
+        },
+        "ObjectInfoComponent": {
+          "tags": [
+            "Default"
+          ],
+          "hierarchyGroup": "",
+          "name": "TitleVolumeHelp",
+          "uuid": "ac1bf30d-3099-448a-82e3-5829da7a378f"
         }
       }
     }

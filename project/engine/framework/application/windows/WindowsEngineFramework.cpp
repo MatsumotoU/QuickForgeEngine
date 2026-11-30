@@ -18,6 +18,8 @@
 #include "components/EngineComponentRegistration.h"
 #include "components/ParticleEmitterComponent.h"
 #include "components/CinematicBarsComponent.h"
+#include "components/MovieComponent.h"
+#include "components/SceneChangeComponent.h"
 #include "ecs/component/StaticComponentRegistry.h"
 #include "components/TransformHierarchy.h"
 #include "assetfactory/model/PrimitiveFactoryFuncs.h"
@@ -589,7 +591,94 @@ bool QFE::FRAMEWORK::BeginWindowsEngineFrame(WindowsQuickForgeEngineSystems& sys
 	return true;
 }
 
-void QFE::FRAMEWORK::UpdateWindowsSceneSystems(WindowsQuickForgeEngineSystems& systems, float deltaTime) {
+void QFE::FRAMEWORK::UpdateMovieComponents(WindowsQuickForgeEngineSystems& systems, WindowsEngineResources& resources, float deltaTime) {
+	if (!systems.sceneManager) return;
+	auto& scene = *systems.sceneManager;
+	auto& entities = scene.GetCurrentSceneEntityManager();
+	std::vector<uint32_t> ids;
+	entities.Each<SCENE::MovieComponent>([&](uint32_t id, SCENE::MovieComponent&) { ids.push_back(id); });
+	for (const auto id : ids) {
+		auto* movie = entities.GetComponentPtr<SCENE::MovieComponent>(id);
+		if (!movie || !movie->enabled) continue;
+		if (!movie->initialized || movie->request) {
+			const bool start = movie->request || (!movie->initialized && movie->playOnStart);
+			movie->initialized = true;
+			movie->request = false;
+			movie->playing = start;
+			movie->completed = false;
+			movie->elapsed = 0.0f;
+			movie->spawnedUuids.clear();
+			movie->executed.assign(movie->movieCommands.is_array() ? movie->movieCommands.size() : 0, false);
+			if (movie->playing) SeekEvent(entities, id, 0.0f);
+		}
+		if (!movie->playing) continue;
+		const float duration = std::isfinite(movie->duration) ? (std::max)(0.0f, movie->duration) : 0.0f;
+		const bool skip = GetActionTrigger(systems.inputInterface.get(), resources.inputActions, movie->skipActionName);
+		const float endTime = skip ? duration : (std::min)(duration, movie->elapsed + (std::max)(0.0f, deltaTime));
+		// 一度の更新で複数の時刻を越えても順番を保ち、スキップ時も同じ処理を通す。
+		std::vector<std::pair<float, size_t>> due;
+		for (size_t i = 0; i < movie->executed.size(); ++i) {
+			const auto& command = movie->movieCommands[i];
+			if (!command.is_object() || !command.contains("time") || !command["time"].is_number()) continue;
+			const float time = command["time"].get<float>();
+			if (!movie->executed[i] && std::isfinite(time) && time >= 0.0f && time <= endTime) due.emplace_back(time, i);
+		}
+		std::stable_sort(due.begin(), due.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+		for (const auto& [time, index] : due) {
+			movie = entities.GetComponentPtr<SCENE::MovieComponent>(id);
+			if (!movie || index >= movie->executed.size()) break;
+			const auto command = movie->movieCommands[index];
+			movie->executed[index] = true;
+			SeekEvent(entities, id, time, &movie->spawnedUuids);
+			const std::string type = command.value("type", std::string{});
+			if (type == "Destroy") {
+				uint32_t target = UINT32_MAX;
+				std::string uuid = command.value("targetUuid", std::string{});
+				if (const auto found = movie->spawnedUuids.find(uuid); found != movie->spawnedUuids.end()) uuid = found->second;
+				if (SCENE::TryGetEntityIdByUuid(entities, uuid, target) && target != id)
+					entities.RemoveEntity(target);
+			} else if (type == "Spawn") {
+				const std::string name = command.value("entityPath", std::string{});
+				const std::filesystem::path relative(std::u8string(reinterpret_cast<const char8_t*>(name.data()), name.size()));
+				const auto base = ASSETS::GetProjectAssets();
+				const auto path = base / relative;
+				if (relative.empty() || relative.is_absolute() || relative.extension() != ".entity" || !ASSETS::IsPathWithin(path, base)) {
+					QFE_LOG("Invalid movie entity asset: " + name, QFE::LogLevel::Error);
+					continue;
+				}
+				const auto utf8 = path.u8string();
+				const uint32_t spawned = LoadSceneEntity(scene, std::string(reinterpret_cast<const char*>(utf8.data()), utf8.size()));
+				movie = entities.GetComponentPtr<SCENE::MovieComponent>(id);
+				const std::string alias = command.value("spawnUuid", std::string{});
+				// 情報コンポーネントのないアセットにも、後続トラック用の識別子を付ける。
+				if (!alias.empty() && entities.IsActiveEntity(spawned) && !entities.HasComponent<SCENE::ObjectInfoComponent>(spawned) &&
+					entities.HasComponentStorage<SCENE::ObjectInfoComponent>()) entities.AddDefaultComponent<SCENE::ObjectInfoComponent>(spawned);
+				const auto* info = entities.GetComponentPtr<SCENE::ObjectInfoComponent>(spawned);
+				if (movie && info && !alias.empty()) movie->spawnedUuids[alias] = info->uuid;
+				if (auto* transform = entities.GetComponentPtr<SCENE::TransformComponent>(spawned)) {
+					const auto position = command.value("position", nlohmann::json::object());
+					if (position.is_object()) transform->transform.translate = { position.value("x", 0.0f), position.value("y", 0.0f), position.value("z", 0.0f) };
+				}
+			}
+		}
+		movie = entities.GetComponentPtr<SCENE::MovieComponent>(id);
+		if (!movie) continue;
+		SeekEvent(entities, id, endTime, &movie->spawnedUuids);
+		movie->elapsed = endTime;
+		if (endTime >= duration) {
+			movie->playing = false;
+			movie->completed = true;
+			const std::string next = movie->nextScene;
+			if (!next.empty() && entities.HasComponentStorage<SCENE::SceneChangeComponent>()) {
+				auto* change = entities.GetComponentPtr<SCENE::SceneChangeComponent>(id);
+				if (!change) change = &entities.AddDefaultComponent<SCENE::SceneChangeComponent>(id);
+				change->sceneNames = { next }; change->nextSceneNumber = 0; change->request = true;
+			}
+		}
+	}
+}
+
+void QFE::FRAMEWORK::UpdateWindowsSceneSystems(WindowsQuickForgeEngineSystems& systems, WindowsEngineResources& resources, float deltaTime) {
 	if (!systems.sceneManager) return;
 	auto& scene = *systems.sceneManager;
 	auto& entities = scene.GetCurrentSceneEntityManager();
@@ -598,6 +687,14 @@ void QFE::FRAMEWORK::UpdateWindowsSceneSystems(WindowsQuickForgeEngineSystems& s
 		UpdateAnimationComponents(entities, deltaTime);
 		UpdateSplineMovement(entities, deltaTime);
 		UpdateRoomCameras(entities, deltaTime);
+		return;
+	}
+	const bool movieWasActive = HasActiveMovie(scene);
+	UpdateMovieComponents(systems, resources, deltaTime);
+	if (movieWasActive) {
+		// ムービーの位置を他のイベントやカメラ追跡で上書きしない。
+		UpdateAnimationComponents(entities, deltaTime);
+		systems.sceneChangeTransition.Update(scene, deltaTime, scene.GetCurrentSceneId());
 		return;
 	}
 	// ゲーム固有の更新で出たイベント要求を受け、エンジン共通処理を本体側で実行する。

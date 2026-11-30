@@ -16,6 +16,7 @@
 #include "CameraRoomComponent.h"
 #include "CinematicBarsComponent.h"
 #include "DeathScreenComponent.h"
+#include "MovieComponent.h"
 #include "RoomCameraComponent.h"
 #include "DirectionalLightComponent.h"
 #include "SphereColliderComponent.h"

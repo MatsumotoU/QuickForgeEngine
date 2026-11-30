@@ -39,6 +39,7 @@ project/externals/assimp/source/
 Dumps/
 
 # User-specific files
+/game-projects/*/user-settings.json
 *.rsuser
 *.suo
 *.user

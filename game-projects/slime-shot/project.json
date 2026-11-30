@@ -1,5 +1,21 @@
 {
     "game_config": {
+        "inputActions": [
+            { "name": "Right", "keys": ["Right", "D"] },
+            { "name": "Left", "keys": ["Left", "A"] },
+            { "name": "Up", "keys": ["Up", "W"] },
+            { "name": "Down", "keys": ["Down", "S"] },
+            { "name": "Slow", "keys": ["LeftShift"] },
+            { "name": "Shot", "keys": ["Space"] },
+            { "name": "Menu", "keys": ["Escape"] },
+            { "name": "Enter", "keys": ["Enter", "Space"] },
+            { "name": "Cancel", "keys": ["Backspace", "Escape"] },
+            { "name": "MenuUp", "keys": ["W"] },
+            { "name": "MenuDown", "keys": ["S"] },
+            { "name": "MenuConfirm", "keys": ["D"] },
+            { "name": "MenuCancel", "keys": ["A"] },
+            { "name": "MovieSkip", "keys": ["D"] }
+        ],
         "tags": [
             "Default",
             "Player",
@@ -7,6 +23,6 @@
         ]
     },
     "name": "slime-shot",
-    "start_scene": "MainGameScene.scene",
+    "start_scene": "TitleScene.scene",
     "version": 1
 }

@@ -2,6 +2,7 @@
 #include "components/CameraRoomComponent.h"
 #include "components/InputControlComponent.h"
 #include "components/DeathScreenComponent.h"
+#include "components/MovieComponent.h"
 #include "framework/scene/DeathScreenTransition.h"
 #include "core/logger/MyDebugLog.h"
 #include "components/RoomCameraComponent.h"
@@ -25,6 +26,9 @@ bool QFE::FRAMEWORK::IsGameActionEnabled(SCENE::SceneManager& scene, const std::
 		entities->Each<QFE::COMPONENTS::InputControlComponent>([&](uint32_t, QFE::COMPONENTS::InputControlComponent& control) {
 			if (control.BlocksAction(action)) permitted = false;
 		});
+		entities->Each<SCENE::MovieComponent>([&](uint32_t, SCENE::MovieComponent& movie) {
+			if (scene.IsSceneUpdating(sceneId) && movie.enabled && ((!movie.initialized && movie.playOnStart) || movie.request || movie.playing)) permitted = false;
+		});
 	}
 	return permitted;
 }
@@ -37,8 +41,25 @@ bool QFE::FRAMEWORK::HasBlockedGameInput(SCENE::SceneManager& scene) {
 		entities->Each<QFE::COMPONENTS::InputControlComponent>([&](uint32_t, QFE::COMPONENTS::InputControlComponent& control) {
 			if (control.BlocksAnyAction()) blocked = true;
 		});
+		entities->Each<SCENE::MovieComponent>([&](uint32_t, SCENE::MovieComponent& movie) {
+			if (scene.IsSceneUpdating(sceneId) && movie.enabled && ((!movie.initialized && movie.playOnStart) || movie.request || movie.playing)) blocked = true;
+		});
 	}
 	return blocked;
+}
+
+bool QFE::FRAMEWORK::HasActiveMovie(SCENE::SceneManager& scene) {
+	bool active = false;
+	// 停止中のサブシーンは再生を進められないため、他シーンの操作を封じない。
+	for (const auto sceneId : scene.GetSceneIds()) {
+		if (!scene.IsSceneUpdating(sceneId)) continue;
+		auto* entities = scene.GetSceneEntityManager(sceneId);
+		if (!entities) continue;
+		entities->Each<SCENE::MovieComponent>([&](uint32_t, SCENE::MovieComponent& movie) {
+			if (movie.enabled && ((!movie.initialized && movie.playOnStart) || movie.request || movie.playing)) active = true;
+		});
+	}
+	return active;
 }
 
 bool QFE::FRAMEWORK::HasActiveDeathScreen(SCENE::SceneManager& scene) {

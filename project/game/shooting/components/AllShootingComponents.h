@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AutoScrollComponent.h"
+#include "TitleMenuComponent.h"
 #include "BulletComponent.h"
 #include "RicochetCombatComponent.h"
 #include "DamageMotionComponent.h"

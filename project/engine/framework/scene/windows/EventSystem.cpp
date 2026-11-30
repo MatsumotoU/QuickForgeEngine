@@ -3,6 +3,7 @@
 
 #include "ecs/entity/EntityManager.h"
 #include "components/EventComponent.h"
+#include "components/MovieComponent.h"
 #include "components/TransformHierarchy.h"
 
 #include <algorithm>
@@ -149,6 +150,23 @@ bool QFE::FRAMEWORK::IsEventPlaying(const EntityManager& entityManager, uint32_t
 	return eventComponent != nullptr && eventComponent->playing;
 }
 
+void QFE::FRAMEWORK::SeekEvent(EntityManager& entityManager, uint32_t eventEntityId, float time,
+	const std::unordered_map<std::string, std::string>* remappedTargets) {
+	const auto* event = entityManager.GetComponentPtr<SCENE::EventComponent>(eventEntityId);
+	if (event) {
+		// 個別トラック再生状態に依存せず全トラックを評価する。
+		for (const auto& track : event->tracks) {
+			if (!track.is_object()) continue;
+			auto resolved = track;
+			if (remappedTargets) {
+				const auto found = remappedTargets->find(track.value("targetUuid", std::string{}));
+				if (found != remappedTargets->end()) resolved["targetUuid"] = found->second;
+			}
+			ApplyTrack(entityManager, eventEntityId, resolved, (std::max)(0.0f, time));
+		}
+	}
+}
+
 bool QFE::FRAMEWORK::PlayEventTrack(EntityManager& entityManager, uint32_t entityId, size_t trackIndex) {
 	auto* event = entityManager.GetComponentPtr<SCENE::EventComponent>(entityId);
 	if (!event || !event->tracks.is_array() || trackIndex >= event->tracks.size()) return false;
@@ -173,6 +191,9 @@ bool QFE::FRAMEWORK::ToggleEventTrack(EntityManager& entityManager, uint32_t ent
 void QFE::FRAMEWORK::UpdateEventComponents(EntityManager& entityManager, float deltaTime) {
 	entityManager.Each<SCENE::EventComponent>(
 		[&](uint32_t entityId, SCENE::EventComponent& eventComponent) {
+			// MovieComponent が所有するタイムラインは二重に進めない。
+			const auto* movie = entityManager.GetComponentPtr<SCENE::MovieComponent>(entityId);
+			if (movie && movie->enabled) return;
 			if (!eventComponent.initialized) {
 				eventComponent.initialized = true;
 				if (eventComponent.playOnStart) {

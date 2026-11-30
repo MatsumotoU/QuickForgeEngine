@@ -12,7 +12,8 @@
       "excludeFiles": "除外するファイル名の配列です。例 [\"README.md\"]。除外なしなら []。",
       "excludeExtensions": "除外する拡張子の配列です。例 [\".obj\", \".pdb\"]。除外なしなら []。",
       "programSlidesUrl": "この作品のプログラム説明資料にする Google スライドの共有 URL です。未設定なら空文字にします。",
-      "videoUrl": "この作品の紹介動画ファイルの Google Drive 共有 URL です。ログインせずダウンロードできるファイルを指定します。未設定なら空文字にします。"
+      "videoUrl": "この作品の紹介動画ファイルの Google Drive 共有 URL です。ログインせずダウンロードできるファイルを指定します。未設定なら空文字にします。",
+      "includeSourcePaths": "含めるソースファイルのリポジトリからの相対パスの配列です。省略または [] なら全ファイルを対象にします。"
     }
   },
   "slidesUrl": "https://docs.google.com/presentation/d/12xIe-hLUB4AR5p0jEJGAKYcc9RgJmABKX3_06qjQjZg/edit?usp=sharing",
@@ -27,6 +28,53 @@
       "programSlidesUrl": "https://docs.google.com/presentation/d/1qI1EZvRz3TlJOder15lUnCSziRYhSt1EaF4nj55Jwqc/edit?usp=sharing",
       "teamSize": 1,
       "productionDays": 30,
+      "videoUrl": ""
+    },
+    {
+      "name": "KashipanEngine",
+      "sourceUrl": "https://github.com/suzuki-ion/KashipanEngine/commit/7cf34cb242a6dda63f28a31c42c00b76de838e6c",
+      "includeSourcePaths": [
+        "Project/Application/AppInitialize.h",
+        "Project/Application/Objects/Components/GravityGroundDefined.h",
+        "Project/Application/Objects/Components/GroundDefined.h",
+        "Project/Application/Objects/Components/PlayerCollisionBehavior.h",
+        "Project/Application/Objects/Components/PlayerForwardMoveBehavior.h",
+        "Project/Application/Objects/Components/PlayerMovementController.h",
+        "Project/Application/Objects/Components/RotateGroundDefined.h",
+        "Project/Application/Objects/Components/SlowGroundDefined.h",
+        "Project/Application/Scenes/Components/DustGenerator.h",
+        "Project/Application/Scenes/Components/GameSceneAudioPlayer.h",
+        "Project/Application/Scenes/Components/GameSceneUIController.h",
+        "Project/Application/Scenes/Components/PauseUIController.h",
+        "Project/Application/Scenes/Components/PlayerClearController.h",
+        "Project/Application/Scenes/Components/PlayerLogCollector.h",
+        "Project/Application/Scenes/Components/StageGoalPlaneController.h",
+        "Project/Application/Scenes/Components/StageGroundGenerator.h",
+        "Project/Application/Scenes/Components/StageSelectUIController.h",
+        "Project/Application/Scenes/Components/TitleSceneAudioPlayer.h",
+        "Project/Application/Scenes/GameScene.cpp",
+        "Project/Application/Scenes/TitleScene.cpp",
+        "Project/KashipanEngine/Assets/TextureManager.cpp",
+        "Project/KashipanEngine/Assets/TextureManager.h",
+        "Project/KashipanEngine/KashipanEngine.cpp",
+        "Project/KashipanEngine/Objects/GameObjects/2D/SpriteProressBar.cpp",
+        "Project/KashipanEngine/Objects/GameObjects/2D/SpriteProressBar.h",
+        "Project/KashipanEngine/Utilities/Plugin/Plugins.h",
+        "Project/KashipanEngine/Utilities/Plugin/Texture/MipMapContainer.cpp",
+        "Project/KashipanEngine/Utilities/Plugin/Texture/MipMapContainer.h",
+        "Project/KashipanEngine/Utilities/Plugin/Thread/PriorityTaskDispatcher.cpp",
+        "Project/KashipanEngine/Utilities/Plugin/Thread/PriorityTaskDispatcher.h",
+        "Project/KashipanEngine/Utilities/Plugin/Thread/ThreadPool.cpp",
+        "Project/KashipanEngine/Utilities/Plugin/Thread/ThreadPool.h",
+        "Project/KashipanEngine/Utilities/Plugin/Thread/ThreadWorker.cpp",
+        "Project/KashipanEngine/Utilities/Plugin/Thread/ThreadWorker.h"
+      ],
+      "excludeDirectories": [],
+      "excludeFiles": [],
+      "excludeExtensions": [],
+      "programSlidesUrl": "",
+      "teamSize": null,
+      "productionDays": null,
       "videoUrl": ""
     }
   ]

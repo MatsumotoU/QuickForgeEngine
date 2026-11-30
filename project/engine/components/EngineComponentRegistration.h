@@ -6,6 +6,7 @@
 #include "CameraRoomComponent.h"
 #include "CinematicBarsComponent.h"
 #include "DeathScreenComponent.h"
+#include "MovieComponent.h"
 #include "RoomCameraComponent.h"
 #include "DirectionalLightComponent.h"
 #include "CollisionTriggerComponent.h"
@@ -71,6 +72,7 @@ namespace QFE {
 			registry.RegisterComponent<SCENE::SplineMovementComponent>("SplineMovementComponent", "Behavior") &&
 			registry.RegisterComponent<SCENE::SplineMoveToPointComponent>("SplineMoveToPointComponent", "Behavior") &&
 			registry.RegisterComponent<SCENE::EventComponent>("EventComponent", "Behavior") &&
+			registry.RegisterComponent<SCENE::MovieComponent>("MovieComponent", "Behavior") &&
 			registry.RegisterComponent<SCENE::SceneChangeComponent>("SceneChangeComponent", "Behavior") &&
 			registry.RegisterComponent<SCENE::SceneSpawnComponent>("SceneSpawnComponent", "Behavior") &&
 			registry.RegisterComponent<SCENE::SceneControlComponent>("SceneControlComponent", "Behavior");

@@ -146,11 +146,26 @@ function Get-ExclusionNames($Entries, [string]$Field) {
     return ,$names
 }
 
+function Get-IncludedPaths($Entries) {
+    if ($null -ne $Entries -and $Entries -isnot [array]) { throw 'includeSourcePaths は配列で指定してください。' }
+    $paths = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($path in $Entries) {
+        if ($path -isnot [string] -or [string]::IsNullOrWhiteSpace($path) -or
+            $path.Contains('\') -or $path.Contains(':') -or $path.StartsWith('/') -or $path.EndsWith('/') -or
+            @($path.Split('/') | Where-Object { $_ -in '', '.', '..' }).Count -gt 0) {
+            throw 'includeSourcePaths にはリポジトリからの相対ファイルパスを / 区切りで指定してください。'
+        }
+        if (-not $paths.Add($path)) { throw "includeSourcePaths に重複があります: $path" }
+    }
+    return ,$paths
+}
+
 function Add-WorkSource($Archive, [string]$SourceZipPath, $Work) {
     $sourceArchive = [IO.Compression.ZipFile]::OpenRead($SourceZipPath)
     $activity = "$($Work.Name) のソースコードを ZIP に格納"
     try {
         $sourceFileCount = 0
+        $remainingPaths = [Collections.Generic.HashSet[string]]::new($Work.IncludedPaths, [StringComparer]::Ordinal)
         $totalEntries = $sourceArchive.Entries.Count
         $checkedEntries = 0
         $updateInterval = [math]::Max(1, [math]::Ceiling($totalEntries / 100))
@@ -187,6 +202,10 @@ function Add-WorkSource($Archive, [string]$SourceZipPath, $Work) {
             if ($skip) { continue }
 
             $relativePath = $entry.FullName.Substring($entry.FullName.IndexOf('/') + 1)
+            if ($Work.IncludedPaths.Count -gt 0) {
+                if ($isDirectory -or -not $Work.IncludedPaths.Contains($relativePath)) { continue }
+                [void]$remainingPaths.Remove($relativePath)
+            }
             $destinationEntry = $Archive.CreateEntry("$($Work.Name)/Source/$relativePath")
             if ($isDirectory) { continue }
 
@@ -204,6 +223,7 @@ function Add-WorkSource($Archive, [string]$SourceZipPath, $Work) {
             }
             $sourceFileCount++
         }
+        if ($remainingPaths.Count -gt 0) { throw ('指定したソースが見つからないか除外されています: ' + ($remainingPaths -join ', ')) }
         if ($sourceFileCount -eq 0) {
             throw 'ZIP に含めるソースファイルがありません。除外設定を確認してください。'
         }
@@ -290,6 +310,7 @@ try {
             CommitUrl = $commitUrl
             ProgramPdfUrl = $programPdfUrl
             VideoDownloadUrl = $videoDownloadUrl
+            IncludedPaths = (Get-IncludedPaths $item.includeSourcePaths)
             Directories = (Get-ExclusionNames $item.excludeDirectories 'excludeDirectories')
             Files = (Get-ExclusionNames $item.excludeFiles 'excludeFiles')
             Extensions = (Get-ExclusionNames $item.excludeExtensions 'excludeExtensions')

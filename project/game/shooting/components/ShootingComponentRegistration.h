@@ -7,6 +7,7 @@ namespace QFE::GAME {
 	/// @brief Shootingゲーム固有のコンポーネントを登録する。
 	inline bool RegisterShootingGameComponents(StaticComponentRegistry& registry) {
 		return
+			registry.RegisterComponent<STG::TitleMenuComponent>("TitleMenuComponent", "Gameplay") &&
 			registry.RegisterComponent<STG::BulletEmitterComponent>("BulletEmitterComponent", "Gameplay") &&
 			registry.RegisterComponent<STG::InputBulletEmitterTriggerComponent>("InputBulletEmitterTriggerComponent", "Gameplay") &&
 			registry.RegisterComponent<STG::PeriodicBulletEmitterTriggerComponent>("PeriodicBulletEmitterTriggerComponent", "Gameplay") &&

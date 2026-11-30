@@ -6789,6 +6789,14 @@
                 }
             },
             "id": 172
+        },
+        {
+            "id": 173,
+            "components": {
+                "ObjectInfoComponent": { "name": "OpeningMovie", "uuid": "aa2f6f1b-93a7-48c2-9aac-632610634066", "tags": ["Default"] },
+                "MovieComponent": { "enabled": true, "playOnStart": true, "duration": 1.0, "skipActionName": "MovieSkip", "nextScene": "", "movieCommands": [] },
+                "EventComponent": { "playOnStart": false, "loop": false, "playbackSpeed": 1.0, "requestFlags": 0, "tracks": [] }
+            }
         }
     ]
 }
