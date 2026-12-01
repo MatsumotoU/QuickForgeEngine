@@ -16,6 +16,6 @@ Collision Trigger や Event の Parameter で `InputControlComponent` の `input
 
 操作禁止中に画面上下へ黒帯を表示したい場合は、シーン内のエンティティに `CinematicBarsComponent` を付けます。現在のメインシーンでは Player に付いています。`InputControlComponent` で全操作または一部の操作を禁止した場合と、遭遇部屋でプレイヤーを自動移動している間に表示し、解除後は消えます。既存の `ShootingPlayerComponent` の入力禁止にも対応します。
 
-黒帯の `heightRatio` は画面の高さに対する各帯の割合、`transitionDuration` は表示・非表示にかける秒数です。`enabled` をオフにすると黒帯を表示しません。黒帯はゲーム映像の一部としてフレームワークから DirectX のスプライト描画を使用します。
+黒帯の `heightRatio` は画面の高さに対する各帯の割合、`transitionDuration` は表示・非表示にかける秒数です。`enabled` をオフにすると黒帯を表示しません。黒帯はゲーム実行時に DirectX のスプライトで描画します。
 
 エディターのカメラ操作とショートカットは ImGui の入力を使います。Scene Viewer では従来どおり中ボタンを押しながら WASD／矢印キーで移動、マウスで回転します。

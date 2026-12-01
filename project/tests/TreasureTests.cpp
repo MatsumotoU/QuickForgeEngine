@@ -1,6 +1,6 @@
 #include "game/shooting/systems/ShootingSystem.h"
-#include "game/shooting/ShootingGame.h"
-#include "game/shooting/components/ShootingComponentRegistration.h"
+#include "game/shooting/ShootingGameModule.h"
+#include "game/shooting/ShootingComponentRegistration.h"
 #include "components/EngineComponentRegistration.h"
 #include "components/AllComponent.h"
 #include "components/TransformHierarchy.h"

@@ -30,11 +30,19 @@ namespace QFE::STG {
 		void Reflect(QFE::Archive& ar) { ar.Process("entityPath", entityPath); ar.Process("offset", offset); }
 	};
 
-	/// 入室後に対象の敵がいなくなるまで扉を閉じる。
-	struct EncounterRoomComponent {
-		bool enabled = true;
+	/// シューティングゲームの部屋ごとに、カメラの切り替えと戦闘を設定する。
+	struct RoomComponent {
+		std::string roomType = "Empty";
+		// 部屋の中心からの半分の大きさ。カメラ切り替えと戦闘開始はこの境界を共有する。
+		QFE::MATH::Vector3 halfExtents{ 10.0f, 100.0f, 10.0f };
+		bool cameraEnabled = true;
+		QFE::MATH::Vector3 cameraOffset{ 0.0f, 16.8f, -11.7f };
+		bool encounterEnabled = true;
 		QFE::EntityReference player;
-		QFE::MATH::Vector3 halfExtents{ 5.0f, 5.0f, 5.0f };
+		QFE::EntityReference clearMovie; ///< ボス部屋の全滅時に再生を要求する同一シーンのムービー。
+		// 落下範囲の中心は部屋からのワールド軸上の差分。Y は床の高さを指定する。
+		QFE::MATH::Vector3 ballLandingOffset{ 0.0f, 0.0f, 0.0f };
+		QFE::MATH::Vector2 ballLandingHalfExtents{ 3.0f, 3.0f }; ///< 落下範囲の X・Z 方向の半分の大きさ。
 		float doorCloseDelay = 0.0f; ///< 入室してから扉が閉じ始めるまでの秒数。0 以下なら待たない。
 		float doorCloseDuration = 0.5f; ///< 閉じるまでの秒数。0 以下なら即座に閉じる。
 		float doorOpenDuration = 0.5f; ///< クリア後に開くまでの秒数。0 以下なら即座に開く。
@@ -67,10 +75,29 @@ namespace QFE::STG {
 		std::vector<QFE::MATH::Vector3> openingDoorPositions; ///< 閉鎖途中でクリアしても現在位置から開く。
 		std::vector<uint32_t> enemyIds;
 
-		QFE_REFLECT_BEGIN(EncounterRoomComponent)
-			QFE_REFLECT_MEMBER(enabled)
+		[[nodiscard]] bool IsEncounterEnabled() const {
+			return encounterEnabled && (roomType == "Enemy" || roomType == "Boss");
+		}
+
+		QFE_REFLECT_BEGIN(RoomComponent)
+			QFE_REFLECT_MEMBER(roomType)
+			QFE_REFLECT_MEMBER(cameraEnabled)
+			// 統合直後の保存データは、実際にカメラで使っていた範囲を部屋の範囲にする。
+			if (ar.IsLoading() && !ar.HasField("halfExtents")) {
+				if (cameraEnabled && ar.HasField("cameraHalfExtents")) {
+					ar.Process("cameraHalfExtents", halfExtents);
+				} else if (ar.HasField("encounterHalfExtents")) {
+					ar.Process("encounterHalfExtents", halfExtents);
+				}
+			} else {
+				QFE_REFLECT_MEMBER(halfExtents)
+			}
+			QFE_REFLECT_MEMBER(cameraOffset)
+			QFE_REFLECT_MEMBER(encounterEnabled)
 			QFE_REFLECT_MEMBER(player)
-			QFE_REFLECT_MEMBER(halfExtents)
+			QFE_REFLECT_MEMBER(clearMovie)
+			QFE_REFLECT_MEMBER(ballLandingOffset)
+			QFE_REFLECT_MEMBER(ballLandingHalfExtents)
 			QFE_REFLECT_MEMBER(doorCloseDelay)
 			QFE_REFLECT_MEMBER(doorCloseDuration)
 			QFE_REFLECT_MEMBER(doorOpenDuration)

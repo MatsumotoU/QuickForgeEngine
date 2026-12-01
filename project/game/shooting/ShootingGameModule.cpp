@@ -1,10 +1,11 @@
-#include "game/shooting/ShootingGame.h"
+#include "game/shooting/ShootingGameModule.h"
 #include "framework/scene/SceneCoreFramework.h"
 
-#include "game/shooting/components/ShootingComponentRegistration.h"
+#include "game/shooting/ShootingComponentRegistration.h"
 #include "game/shooting/systems/ShootingSystem.h"
 #include "components/ObjectInfoComponent.h"
 #include "components/TransformComponent.h"
+#include "components/TransformHierarchy.h"
 #include "components/SpriteRenderComponent.h"
 #include "components/MaterialComponent.h"
 #include "components/SceneChangeComponent.h"
@@ -143,6 +144,18 @@ bool QFE::GAME::RegisterGameComponents(QFE::StaticComponentRegistry& registry) {
 	return QFE::GAME::RegisterShootingGameComponents(registry);
 }
 
+std::vector<QFE::FRAMEWORK::RoomRegion> QFE::GAME::CollectRoomRegions(const EntityManager& entities) {
+	std::vector<FRAMEWORK::RoomRegion> regions;
+	entities.Each<STG::RoomComponent, SCENE::TransformComponent>(
+		[&](uint32_t id, const STG::RoomComponent& room, const SCENE::TransformComponent&) {
+			// 部屋の範囲はワールド軸に沿い、中心の位置だけに親の変換を適用する。
+			const auto world = SCENE::GetWorldMatrix(entities, id);
+			regions.push_back({ id, { world.m[3][0], world.m[3][1], world.m[3][2] },
+				room.halfExtents, room.cameraOffset, room.cameraEnabled });
+		});
+	return regions;
+}
+
 void QFE::GAME::UpdateGame(
 	QFE::FRAMEWORK::WindowsQuickForgeEngineSystems& systems,
 	QFE::FRAMEWORK::WindowsEngineResources& resources,
@@ -174,6 +187,8 @@ void QFE::GAME::UpdateGame(
 	// ゲーム固有の処理だけを更新し、シーン共通処理はフレームワーク側に任せる。
 	QFE::GAMESYSTEM::AutoScrollSystem(systems, resources, deltaTime);
 	QFE::GAMESYSTEM::EncounterRoomSystem(systems, resources, deltaTime);
+	// 全滅でムービーが要求されたフレームから、戦闘と入力の更新を止める。
+	if (QFE::FRAMEWORK::HasActiveMovie(*systems.sceneManager)) return;
 	// シーンをまたぐ操作禁止を、画面演出のコンポーネントへ伝える。
 	QFE::GAMESYSTEM::UpdateCinematicInputLocks(*systems.sceneManager);
 	// 球を見ている間は入力による向きの変更より優先する。

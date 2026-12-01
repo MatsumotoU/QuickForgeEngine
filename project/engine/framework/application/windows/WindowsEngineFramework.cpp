@@ -677,7 +677,8 @@ void QFE::FRAMEWORK::UpdateMovieComponents(WindowsQuickForgeEngineSystems& syste
 	}
 }
 
-void QFE::FRAMEWORK::UpdateWindowsSceneSystems(WindowsQuickForgeEngineSystems& systems, WindowsEngineResources& resources, float deltaTime) {
+void QFE::FRAMEWORK::UpdateWindowsSceneSystems(WindowsQuickForgeEngineSystems& systems, WindowsEngineResources& resources, float deltaTime,
+	RoomRegionProvider collectRoomRegions) {
 	if (!systems.sceneManager) return;
 	auto& scene = *systems.sceneManager;
 	auto& entities = scene.GetCurrentSceneEntityManager();
@@ -703,7 +704,7 @@ void QFE::FRAMEWORK::UpdateWindowsSceneSystems(WindowsQuickForgeEngineSystems& s
 		// 演出中は遷移や生成を起こさず、見た目の動きを時間倍率に合わせる。
 		UpdateAnimationComponents(entities, deltaTime);
 		UpdateSplineMovement(entities, deltaTime);
-		UpdateRoomCameras(entities, deltaTime);
+		if (collectRoomRegions) UpdateRoomCameras(entities, deltaTime, collectRoomRegions(entities));
 		return;
 	}
 	const bool movieWasActive = HasActiveMovie(scene);
@@ -720,7 +721,7 @@ void QFE::FRAMEWORK::UpdateWindowsSceneSystems(WindowsQuickForgeEngineSystems& s
 	UpdateSceneSpawnRequests(scene);
 	UpdateAnimationComponents(entities, deltaTime);
 	UpdateSplineMovement(entities, deltaTime);
-	UpdateRoomCameras(entities, deltaTime);
+	if (collectRoomRegions) UpdateRoomCameras(entities, deltaTime, collectRoomRegions(entities));
 	// 置き換えによって EntityManager が無効になり得るため、遷移は最後に行う。
 	systems.sceneChangeTransition.Update(scene, deltaTime, scene.GetCurrentSceneId());
 }
@@ -864,7 +865,8 @@ void QFE::FRAMEWORK::EngineInitialize(WindowsQuickForgeEngineSystems& systems, W
 	}
 }
 
-void QFE::FRAMEWORK::EnginePreDraw(WindowsQuickForgeEngineSystems& systems, WindowsEngineResources& resources) {
+void QFE::FRAMEWORK::EnginePreDraw(WindowsQuickForgeEngineSystems& systems, WindowsEngineResources& resources,
+	[[maybe_unused]] RoomRegionProvider collectRoomRegions) {
 	auto& graphicEngine = systems.graphicEngine;
 	auto& guiManager = systems.guiManager;
 	auto& fpsCounter = systems.fpsCounter;
@@ -876,15 +878,17 @@ void QFE::FRAMEWORK::EnginePreDraw(WindowsQuickForgeEngineSystems& systems, Wind
 	QFE::SCENE::SceneManager& sceneManager = *systems.sceneManager;
 	QFE::EntityManager& entityManager = sceneManager.GetCurrentSceneEntityManager();
 	const DeathScreenView deathScreen = FindDeathScreen(sceneManager);
-	// 全操作禁止だけでなく、登録された操作の一部だけが禁止された場合も黒帯を表示する。
-	const bool inputBlocked = QFE::FRAMEWORK::HasBlockedGameInput(sceneManager);
-	const float deltaTime = systems.fpsCounter ? systems.fpsCounter->GetDeltaTime() : 0.0f;
-	for (const auto sceneId : sceneManager.GetSceneIds()) {
-		auto* sceneEntities = sceneManager.GetSceneEntityManager(sceneId);
-		if (!sceneEntities) continue;
-		sceneEntities->Each<QFE::SCENE::CinematicBarsComponent>([&](uint32_t, QFE::SCENE::CinematicBarsComponent& bars) {
-			QFE::FRAMEWORK::UpdateCinematicBars(bars, inputBlocked || bars.gameInputLocked, deltaTime);
-		});
+	if (resources.showCinematicBars) {
+		// ゲーム実行中は一部の操作だけが禁止された場合も黒帯を進める。
+		const bool inputBlocked = QFE::FRAMEWORK::HasBlockedGameInput(sceneManager);
+		const float deltaTime = systems.fpsCounter ? systems.fpsCounter->GetDeltaTime() : 0.0f;
+		for (const auto sceneId : sceneManager.GetSceneIds()) {
+			auto* sceneEntities = sceneManager.GetSceneEntityManager(sceneId);
+			if (!sceneEntities) continue;
+			sceneEntities->Each<QFE::SCENE::CinematicBarsComponent>([&](uint32_t, QFE::SCENE::CinematicBarsComponent& bars) {
+				QFE::FRAMEWORK::UpdateCinematicBars(bars, inputBlocked || bars.gameInputLocked, deltaTime);
+			});
+		}
 	}
 	resources.debugLines.clear();
 
@@ -898,19 +902,16 @@ void QFE::FRAMEWORK::EnginePreDraw(WindowsQuickForgeEngineSystems& systems, Wind
 		});
 
 #if defined(QFE_MODE_DEBUG) || defined(QFE_MODE_DEVELOPMENT)
-	if (resources.showCameraRooms && sceneManager.IsSceneVisible(QFE::SCENE::MainSceneId)) {
-		// 部屋判定と同じワールド座標の中心と軸に合わせ、親子関係も反映する。
-		entityManager.Each<QFE::SCENE::CameraRoomComponent, QFE::SCENE::TransformComponent>(
-			[&](uint32_t id, const QFE::SCENE::CameraRoomComponent& room,
-				const QFE::SCENE::TransformComponent& transform) {
-				auto boxTransform = transform.transform;
-				const auto world = QFE::SCENE::GetWorldMatrix(entityManager, id);
-				boxTransform.translate = { world.m[3][0], world.m[3][1], world.m[3][2] };
-				QFE::FRAMEWORK::ColliderDebugDraw::Box(boxTransform, room.halfExtents, false,
-					[&resources](const QFE::MATH::Vector3& start, const QFE::MATH::Vector3& end) {
-						resources.debugLines.push_back({ start, end, { 1.0f, 0.75f, 0.1f, 1.0f } });
-					});
-			});
+	if (resources.showRoomBounds && collectRoomRegions && sceneManager.IsSceneVisible(QFE::SCENE::MainSceneId)) {
+		// カメラ切り替えと同じ中心・範囲を使い、デバッグ表示の境界を一致させる。
+		for (const auto& room : collectRoomRegions(entityManager)) {
+			QFE::MATH::EulerTransform boxTransform{};
+			boxTransform.translate = room.center;
+			QFE::FRAMEWORK::ColliderDebugDraw::Box(boxTransform, room.halfExtents, false,
+				[&resources](const QFE::MATH::Vector3& start, const QFE::MATH::Vector3& end) {
+					resources.debugLines.push_back({ start, end, { 1.0f, 0.75f, 0.1f, 1.0f } });
+				});
+		}
 	}
 	if (resources.showColliders && sceneManager.IsSceneVisible(QFE::SCENE::MainSceneId)) {
 	// Use the same local Transform and unscaled dimensions as CollisionSystem.
@@ -1318,18 +1319,20 @@ void QFE::FRAMEWORK::EnginePostDraw(WindowsQuickForgeEngineSystems& systems, Win
 			resources.spriteVertexBufferHandle, resources.finalRenderTargetHandle);
 	}
 	sceneManager.SetCurrentScene(QFE::SCENE::MainSceneId);
-	// 黒帯はゲームの映像として、既存の DirectX スプライト描画で全シーンの上に重ねる。
-	for (const auto sceneId : sceneManager.GetSceneIds()) {
-		if (deathScreenActive || !sceneManager.IsSceneVisible(sceneId)) continue;
-		auto* sceneEntities = sceneManager.GetSceneEntityManager(sceneId);
-		if (!sceneEntities) continue;
-		sceneEntities->Each<QFE::SCENE::CinematicBarsComponent>([&](uint32_t, QFE::SCENE::CinematicBarsComponent& bars) {
-			const float height = static_cast<float>(resources.windowHeight) * QFE::FRAMEWORK::GetCinematicBarHeightRatio(bars);
-			const float width = static_cast<float>(resources.windowWidth);
-			DrawScreenRectangle(systems, resources, spritePsoHandle, 0.0f, 0.0f, width, height, { 0.0f, 0.0f, 0.0f, 1.0f });
-			DrawScreenRectangle(systems, resources, spritePsoHandle, 0.0f,
-				static_cast<float>(resources.windowHeight) - height, width, height, { 0.0f, 0.0f, 0.0f, 1.0f });
-		});
+	if (resources.showCinematicBars && !deathScreenActive) {
+		// 黒帯はゲーム実行時の演出として、全シーンのスプライトの上に重ねる。
+		for (const auto sceneId : sceneManager.GetSceneIds()) {
+			if (!sceneManager.IsSceneVisible(sceneId)) continue;
+			auto* sceneEntities = sceneManager.GetSceneEntityManager(sceneId);
+			if (!sceneEntities) continue;
+			sceneEntities->Each<QFE::SCENE::CinematicBarsComponent>([&](uint32_t, QFE::SCENE::CinematicBarsComponent& bars) {
+				const float height = static_cast<float>(resources.windowHeight) * QFE::FRAMEWORK::GetCinematicBarHeightRatio(bars);
+				const float width = static_cast<float>(resources.windowWidth);
+				DrawScreenRectangle(systems, resources, spritePsoHandle, 0.0f, 0.0f, width, height, { 0.0f, 0.0f, 0.0f, 1.0f });
+				DrawScreenRectangle(systems, resources, spritePsoHandle, 0.0f,
+					static_cast<float>(resources.windowHeight) - height, width, height, { 0.0f, 0.0f, 0.0f, 1.0f });
+			});
+		}
 	}
 	if (!deathScreenActive && resources.finalRenderTargetHandle == QFE::GRAPHIC::RenderTargetHandle::SwapChain) {
 		// 実行画面では ImGui の foreground に重ね、エディターでは各ビューがそれぞれ描画する。

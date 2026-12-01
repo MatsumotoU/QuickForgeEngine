@@ -5,7 +5,7 @@
 #include "game/shooting/components/BulletEmitterComponent.h"
 #include "game/shooting/components/InputBulletEmitterTriggerComponent.h"
 #include "game/shooting/components/PeriodicBulletEmitterTriggerComponent.h"
-#include "game/shooting/components/EncounterRoomComponent.h"
+#include "game/shooting/components/RoomComponent.h"
 #include "components/TransformHierarchy.h"
 #include "components/AABBColliderComponent.h"
 #include "components/OBBColliderComponent.h"
@@ -60,15 +60,12 @@ namespace {
 			ImVec2 p;
 			if (project(position, p)) draw->AddText(p, color, text);
 		};
-		entities.Each<STG::EncounterRoomComponent>([&](uint32_t id, STG::EncounterRoomComponent& room) {
-			if (!entities.HasComponent<SCENE::TransformComponent>(id)) return;
+		entities.Each<STG::RoomComponent>([&](uint32_t id, STG::RoomComponent& room) {
+			if (!room.IsEncounterEnabled() || !entities.HasComponent<SCENE::TransformComponent>(id)) return;
 			const auto world = SCENE::GetWorldMatrix(entities, id);
 			MATH::EulerTransform bounds{};
 			bounds.translate = { world.m[3][0], world.m[3][1], world.m[3][2] };
-			const ImU32 roomColor = IM_COL32(255, 100, 230, 255);
-			FRAMEWORK::ColliderDebugDraw::Box(bounds, room.halfExtents, false,
-				[&](const auto& a, const auto& b) { line(a, b, roomColor); });
-			label(bounds.translate, "Encounter entry area", roomColor);
+			// 部屋の枠は共通の範囲表示で描き、ここでは戦闘時の移動先と扉を表示する。
 			if (room.movePlayerOnEntry) {
 				// 部屋中心からのオフセットを可視化し、停止位置をシーン上で確認できるようにする。
 				const auto target = bounds.translate + room.playerEntryTargetOffset;

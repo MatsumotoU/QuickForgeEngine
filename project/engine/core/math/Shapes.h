@@ -10,7 +10,7 @@ namespace QFE::MATH {
 		float radius;
 		int subdivision;
 	};
-	/// @brief 軸並行境界ボックス
+	/// @brief 軸平行境界ボックス
 	struct AABB
 	{
 		Vector3 center;
@@ -35,23 +35,23 @@ namespace QFE::MATH {
 	struct Triangle {
 		Vector3 vertices[3];
 	};
-	/// 直緁E
+	/// @brief 直線
 	struct Line
 	{
-		Vector3 origin; // 始点
-		Vector3 diff; // 終点への差刁Eクトル
+		Vector3 origin; // 直線上の基準点
+		Vector3 diff; // 方向ベクトル
 	};
-	/// 半直緁E
+	/// @brief 半直線
 	struct Ray
 	{
 		Vector3 origin; //!< 始点
-		Vector3 diff; //!< 終点への差刁Eクトル
+		Vector3 diff; //!< 方向ベクトル
 	};
-	/// 線E
+	/// @brief 線分
 	struct Segment
 	{
 		Vector3 origin; //!< 始点
-		Vector3 diff; //!< 終点への差刁Eクトル
+		Vector3 diff; //!< 始点から終点への差分ベクトル
 	};
 	/// カプセル
 	struct Capsule

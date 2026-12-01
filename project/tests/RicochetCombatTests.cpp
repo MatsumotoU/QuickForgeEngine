@@ -1,4 +1,5 @@
 #include "game/shooting/systems/ShootingSystem.h"
+#include "game/shooting/ShootingGameModule.h"
 #include "game/shooting/components/AllShootingComponents.h"
 #include "components/AllComponent.h"
 #include "ecs/entity/EntityManager.h"
@@ -25,9 +26,10 @@ int main() {
 	registry->RegisterComponent<SCENE::CollisionTriggerComponent>("CollisionTriggerComponent");
 	registry->RegisterComponent<COMPONENTS::PhysicsComponent>("PhysicsComponent");
 	registry->RegisterComponent<STG::StatusComponent>("StatusComponent");
-	registry->RegisterComponent<STG::EncounterRoomComponent>("EncounterRoomComponent");
+	registry->RegisterComponent<STG::RoomComponent>("RoomComponent");
 	registry->RegisterComponent<STG::RicochetCombatComponent>("RicochetCombatComponent");
 	registry->RegisterComponent<STG::RicochetBallComponent>("RicochetBallComponent");
+	registry->RegisterComponent<STG::RicochetLandingMarkerComponent>("RicochetLandingMarkerComponent");
 	registry->RegisterComponent<STG::EnemyBulletComponent>("EnemyBulletComponent");
 	registry->RegisterComponent<STG::DamageMotionComponent>("DamageMotionComponent");
 	registry->Freeze();
@@ -52,6 +54,16 @@ int main() {
 	legacy.Reflect(saveArchive);
 	assert(savedLegacy["collisionGroup"] == "" && savedLegacy["mask"] == 1);
 	assert(SCENE::SphereColliderComponent{}.collisionGroup == "All");
+	// 旧データに上昇時間が残っていても、保存し直すと全体時間だけになる。
+	STG::RicochetCombatComponent legacyCombat;
+	nlohmann::json oldCombatData = { { "landingDuration", 1.6f }, { "landingRiseDuration", 1.4f } };
+	QFE::JsonArchive oldCombatArchive(oldCombatData, true);
+	legacyCombat.Reflect(oldCombatArchive);
+	nlohmann::json savedCombat = nlohmann::json::object();
+	QFE::JsonArchive saveCombatArchive(savedCombat, false);
+	legacyCombat.Reflect(saveCombatArchive);
+	assert(std::abs(savedCombat["landingDuration"].get<float>() - 1.6f) < 1.0e-4f);
+	assert(!savedCombat.contains("landingRiseDuration"));
 
 	const uint32_t player = entities.CreateEntity();
 	const auto playerUuid = entities.AddDefaultComponent<SCENE::ObjectInfoComponent>(player).uuid;
@@ -63,7 +75,9 @@ int main() {
 	entities.AddDefaultComponent<COMPONENTS::PhysicsComponent>(player);
 	auto& playerStatus = entities.AddDefaultComponent<STG::StatusComponent>(player);
 	playerStatus.health = 10; playerStatus.attackPower = 1;
-	entities.AddDefaultComponent<STG::RicochetCombatComponent>(player).ballCollisionGroup = "FriendlyProjectile";
+	auto& combat = entities.AddDefaultComponent<STG::RicochetCombatComponent>(player);
+	combat.ballCollisionGroup = "FriendlyProjectile";
+	combat.landingDuration = 0.8f;
 	const uint32_t enemy = entities.CreateEntity();
 	entities.AddDefaultComponent<SCENE::ObjectInfoComponent>(enemy).tags = { "Enemy" };
 	entities.AddDefaultComponent<SCENE::TransformComponent>(enemy).transform.translate = { 4.0f, 0.0f, 0.0f };
@@ -78,119 +92,145 @@ int main() {
 	fartherCollider.radius = 0.5f; fartherCollider.mask = 0;
 	entities.AddDefaultComponent<STG::StatusComponent>(fartherEnemy);
 	const uint32_t roomId = entities.CreateEntity();
-	auto& room = entities.AddDefaultComponent<STG::EncounterRoomComponent>(roomId);
+	auto& room = entities.AddDefaultComponent<STG::RoomComponent>(roomId);
+	room.roomType = "Enemy";
+	room.ballLandingOffset.x = 1.0f;
+	room.ballLandingHalfExtents = {};
 	room.player.uuid = playerUuid; room.combatStarted = true;
 	room.enemyIds.push_back(fartherEnemy); room.enemyIds.push_back(enemy);
 
-	// 球はプレイヤーから敵へ飛び、敵の HP を減らして反射する。
+	// 最初の命中は通常ダメージ。球は部屋に設定した着地点へ跳ね上がる。
 	GAMESYSTEM::RicochetCombatSystem(systems, 0.5f, groups);
 	uint32_t ballId = UINT32_MAX;
 	entities.Each<STG::RicochetBallComponent>([&](uint32_t id, STG::RicochetBallComponent&) { ballId = id; });
 	assert(ballId != UINT32_MAX);
+	auto& ball = entities.GetComponent<STG::RicochetBallComponent>(ballId);
+	auto& ballTransform = entities.GetComponent<SCENE::TransformComponent>(ballId).transform;
 	assert(entities.GetComponent<STG::StatusComponent>(enemy).health == 2);
-	assert(entities.GetComponent<STG::RicochetBallComponent>(ballId).direction.x < 0.0f);
+	assert(ball.phase == STG::RicochetBallPhase::Landing && !ball.empowered);
+	assert(std::abs(ball.landingPosition.x - 1.0f) < 1.0e-4f);
+	assert(ballTransform.translate.y > ball.landingPosition.y);
+	// 全体時間 0.8 秒の半分で最高点に達してから下り始める。
+	const float peakHeight = ball.landingPosition.y + combat.landingArcHeight;
+	assert(ballTransform.translate.y < peakHeight);
+	GAMESYSTEM::RicochetCombatSystem(systems, 0.4f - ball.landingElapsed, groups);
+	assert(std::abs(ballTransform.translate.y - peakHeight) < 1.0e-4f);
+	GAMESYSTEM::RicochetCombatSystem(systems, 0.125f, groups);
+	assert(ball.phase == STG::RicochetBallPhase::Landing && ballTransform.translate.y < peakHeight);
 
-	// 実際の敵弾アセットと生成された味方球が交差しても、球は反射しない。
+	const auto savedBall = ball;
+	const auto savedTransform = ballTransform;
+	FRAMEWORK::WindowsEngineResources resources;
+	GAME::UpdateRicochetLandingMarkers(systems, resources);
+	GAME::UpdateRicochetLandingMarkers(systems, resources);
+	uint32_t markerId = UINT32_MAX;
+	entities.Each<STG::RicochetLandingMarkerComponent>([&](uint32_t id, STG::RicochetLandingMarkerComponent& marker) {
+		assert(markerId == UINT32_MAX && marker.ballId == ballId);
+		markerId = id;
+	});
+	assert(markerId != UINT32_MAX && resources.debugLines.empty());
+	assert(entities.GetComponent<SCENE::ModelRenderComponent>(markerId).modelName == "Primitive/Ring");
+	const auto& ringTransform = entities.GetComponent<SCENE::TransformComponent>(markerId).transform;
+	assert(std::abs(ringTransform.translate.x - savedBall.landingPosition.x) < 1.0e-4f);
+	assert(std::abs(ringTransform.translate.y - 0.02f) < 1.0e-4f);
+	assert(std::abs(ringTransform.scale.x - combat.returnDistance) < 1.0e-4f);
+	assert(std::abs(ringTransform.scale.y - combat.returnDistance) < 1.0e-4f);
+	assert(!entities.HasComponent<SCENE::SphereColliderComponent>(markerId));
+
+	// 発射中の味方球は、既存の衝突設定に従って敵弾を通過する。
 	const uint32_t hostile = FRAMEWORK::LoadSceneEntity(*systems.sceneManager, "game-projects/slime-shot/assets/entities/EnemyBullet.entity");
 	assert(hostile != UINT32_MAX);
 	const auto& enemyBallCollider = entities.GetComponent<SCENE::SphereColliderComponent>(hostile);
 	const auto& friendlyBallCollider = entities.GetComponent<SCENE::SphereColliderComponent>(ballId);
 	assert(!groups.Allows(friendlyBallCollider.collisionGroup, friendlyBallCollider.mask, enemyBallCollider.collisionGroup, enemyBallCollider.mask));
-	const auto savedTransform = entities.GetComponent<SCENE::TransformComponent>(ballId).transform;
-	const auto savedBall = entities.GetComponent<STG::RicochetBallComponent>(ballId);
-	entities.GetComponent<SCENE::TransformComponent>(ballId).transform.translate = { 0.0f, 0.0f, 10.0f };
-	entities.GetComponent<STG::RicochetBallComponent>(ballId).direction = { 0.0f, 0.0f, 1.0f };
+	auto& activeBall = entities.GetComponent<STG::RicochetBallComponent>(ballId);
+	auto& activeTransform = entities.GetComponent<SCENE::TransformComponent>(ballId).transform;
+	activeBall.phase = STG::RicochetBallPhase::Flying;
+	activeBall.direction = { 0.0f, 0.0f, 1.0f };
+	activeTransform.translate = { 0.0f, 0.0f, 10.0f };
 	entities.GetComponent<SCENE::TransformComponent>(hostile).transform.translate = { 0.0f, 0.0f, 12.0f };
 	GAMESYSTEM::RicochetCombatSystem(systems, 0.5f, groups);
-	assert(std::abs(entities.GetComponent<SCENE::TransformComponent>(ballId).transform.translate.z - 14.0f) < 1.0e-4f);
-	assert(entities.GetComponent<STG::RicochetBallComponent>(ballId).direction.z > 0.0f);
+	assert(std::abs(activeTransform.translate.z - 14.0f) < 1.0e-4f);
 	assert(entities.IsActiveEntity(hostile));
 	entities.RemoveEntity(hostile);
 	entities.EndFrame();
-	entities.GetComponent<SCENE::TransformComponent>(ballId).transform = savedTransform;
-	entities.GetComponent<STG::RicochetBallComponent>(ballId) = savedBall;
+	activeTransform = savedTransform;
+	activeBall = savedBall;
 
-	// 球を正面に見ながら、見た目と当たり判定をイージングで広げる。
-	entities.GetComponent<STG::RicochetBallComponent>(ballId).canReturn = false;
+	// 球の近くで向きを合わせ、幅とコライダーを滑らかに広げる。
+	activeTransform.translate = { 2.4f, 0.0f, 0.0f };
 	GAMESYSTEM::PrepareRicochetPlayers(systems, 0.05f);
 	assert(entities.GetComponent<STG::RicochetCombatComponent>(player).preparing);
-	entities.GetComponent<STG::RicochetBallComponent>(ballId).canReturn = true;
-	assert(std::abs(entities.GetComponent<SCENE::TransformComponent>(player).transform.scale.x - 1.125f) < 1.0e-4f);
 	assert(std::abs(entities.GetComponent<SCENE::OBBColliderComponent>(player).halfExtents.x - 0.5625f) < 1.0e-4f);
 	assert(std::abs(entities.GetComponent<SCENE::TransformComponent>(player).transform.rotate.y - 1.5707963f) < 1.0e-4f);
-	// 球が境界を出入りしても、途中の幅から滑らかに反転する。
-	entities.GetComponent<SCENE::TransformComponent>(ballId).transform.translate = { 10.0f, 0.0f, 0.0f };
-	GAMESYSTEM::PrepareRicochetPlayers(systems, 0.025f);
-	assert(std::abs(entities.GetComponent<SCENE::TransformComponent>(player).transform.scale.x - 1.03125f) < 1.0e-4f);
-	entities.GetComponent<SCENE::TransformComponent>(ballId).transform.translate = { 2.4f, 0.0f, 0.0f };
-	GAMESYSTEM::PrepareRicochetPlayers(systems, 0.025f);
-	assert(std::abs(entities.GetComponent<SCENE::TransformComponent>(player).transform.scale.x - 1.125f) < 1.0e-4f);
-	entities.GetComponent<SCENE::TransformComponent>(ballId).transform.translate = { 0.0f, 0.0f, 2.4f };
-	GAMESYSTEM::PrepareRicochetPlayers(systems, 0.05f);
-	assert(std::abs(entities.GetComponent<SCENE::TransformComponent>(player).transform.scale.x - 1.5f) < 1.0e-4f);
-	assert(std::abs(entities.GetComponent<SCENE::TransformComponent>(player).transform.rotate.y) < 1.0e-4f);
-	entities.GetComponent<SCENE::TransformComponent>(ballId).transform.translate = { 2.4f, 0.0f, 0.0f };
-	GAMESYSTEM::PrepareRicochetPlayers(systems, 0.1f);
+	activeTransform = savedTransform;
 
-	// 帰ってきた球は自動で打ち返され、幅とコライダーが 2 倍になる。
-	GAMESYSTEM::RicochetCombatSystem(systems, 0.2f, groups);
-	assert(entities.GetComponent<STG::RicochetBallComponent>(ballId).direction.x > 0.0f);
+	// 着地した瞬間に範囲内なら最も近い敵へ飛び、同じフレームの残り時間から加速する。
+	const float timeUntilLanding = entities.GetComponent<STG::RicochetCombatComponent>(player).landingDuration - activeBall.landingElapsed;
+	GAMESYSTEM::RicochetCombatSystem(systems, timeUntilLanding + 0.06f, groups);
+	assert(activeBall.phase == STG::RicochetBallPhase::Flying && activeBall.empowered);
+	assert(activeBall.direction.x > 0.0f && activeTransform.translate.x > activeBall.landingPosition.x);
 	assert(entities.GetComponent<STG::RicochetCombatComponent>(player).spinning);
-	assert(entities.GetComponent<SCENE::TransformComponent>(player).transform.scale.x == 2.0f);
-	assert(entities.GetComponent<SCENE::OBBColliderComponent>(player).halfExtents.x == 1.0f);
-	// フレーム途中で打ち返した後の残り時間から加速を適用する。
-	assert(std::abs(entities.GetComponent<SCENE::TransformComponent>(ballId).transform.translate.x - 2.55f) < 1.0e-4f);
-	assert(std::abs(entities.GetComponent<STG::RicochetBallComponent>(ballId).hitSpeedRemaining - 0.9125f) < 1.0e-4f);
-	// 加速中の再打ち返しは倍率を重ねず、持続時間を更新する。
-	entities.GetComponent<SCENE::TransformComponent>(ballId).transform.translate = { 2.4f, 0.0f, 0.0f };
-	entities.GetComponent<STG::RicochetBallComponent>(ballId).direction = { -1.0f, 0.0f, 0.0f };
-	entities.GetComponent<STG::RicochetBallComponent>(ballId).canReturn = true;
-	entities.GetComponent<STG::RicochetBallComponent>(ballId).hitSpeedRemaining = 0.1f;
+	assert(std::abs(activeBall.hitSpeedRemaining - 0.94f) < 1.0e-4f);
+	GAME::UpdateRicochetLandingMarkers(systems, resources);
+	assert(!entities.HasComponent<SCENE::ModelRenderComponent>(markerId));
+	entities.EndFrame();
+	assert(!entities.IsActiveEntity(markerId));
+
+	// 強化した球が次に当たると通常の 2 倍のダメージを与え、再び跳ね上がる。
+	room.ballLandingOffset = { 40.0f, 0.0f, -40.0f };
+	GAMESYSTEM::RicochetCombatSystem(systems, 0.3f, groups);
+	assert(entities.GetComponent<STG::StatusComponent>(enemy).health == 0);
+	assert(activeBall.phase == STG::RicochetBallPhase::Landing && !activeBall.empowered);
+	const auto landingPosition = activeBall.landingPosition;
+	assert(std::abs(landingPosition.x - 9.7f) < 1.0e-4f && std::abs(landingPosition.z + 9.7f) < 1.0e-4f);
+
+	// 落下中に円へ入っても打ち返さず、着地前に円を出ると球は停止する。
+	auto& movedPlayer = entities.GetComponent<SCENE::TransformComponent>(player).transform;
+	movedPlayer.translate = landingPosition;
 	GAMESYSTEM::RicochetCombatSystem(systems, 0.1f, groups);
-	assert(std::abs(entities.GetComponent<STG::RicochetBallComponent>(ballId).hitSpeedRemaining - 0.975f) < 1.0e-4f);
-	// 加速の終了がフレーム途中でも、残りの時間は通常速度で進む。
-	entities.GetComponent<SCENE::TransformComponent>(ballId).transform.translate = { 0.0f, 0.0f, 10.0f };
-	entities.GetComponent<STG::RicochetBallComponent>(ballId).direction = { 0.0f, 0.0f, 1.0f };
-	entities.GetComponent<STG::RicochetBallComponent>(ballId).hitSpeedRemaining = 0.5f;
+	assert(activeBall.phase == STG::RicochetBallPhase::Landing);
+	movedPlayer.translate = {};
+	GAMESYSTEM::RicochetCombatSystem(systems, 1.0f, groups);
+	assert(activeBall.phase == STG::RicochetBallPhase::Grounded);
+	assert((activeTransform.translate - landingPosition).LengthSq() == 0.0f);
+	// 近づくまではその場に残り、クリア済みの部屋では再発射しない。
+	GAMESYSTEM::RicochetCombatSystem(systems, 2.0f, groups);
+	assert(activeBall.phase == STG::RicochetBallPhase::Grounded);
+	assert((activeTransform.translate - landingPosition).LengthSq() == 0.0f);
+	room.cleared = true;
+	movedPlayer.translate = landingPosition;
+	GAMESYSTEM::PrepareRicochetPlayers(systems, 0.2f);
+	assert(!entities.GetComponent<STG::RicochetCombatComponent>(player).preparing);
+	GAMESYSTEM::RicochetCombatSystem(systems, 1.0f, groups);
+	entities.EndFrame();
+	assert(entities.IsActiveEntity(ballId) && activeBall.phase == STG::RicochetBallPhase::Grounded);
+
+	// 戦闘中に止まった球へ近づくと、通常速度で最寄りの敵へ飛び、等倍のダメージを与える。
+	room.cleared = false;
+	movedPlayer.translate = landingPosition + MATH::Vector3{ -1.0f, 0.0f, 0.0f };
+	auto& enemyTransform = entities.GetComponent<SCENE::TransformComponent>(enemy).transform;
+	enemyTransform.translate = landingPosition + MATH::Vector3{ -2.0f, 0.0f, 0.0f };
+	entities.GetComponent<STG::StatusComponent>(enemy).health = 2;
+	GAMESYSTEM::RicochetCombatSystem(systems, 0.0625f, groups);
+	assert(activeBall.phase == STG::RicochetBallPhase::Flying && !activeBall.empowered);
+	assert(activeBall.hitSpeedRemaining == 0.0f && activeBall.direction.x < 0.0f);
+	assert(std::abs(activeTransform.translate.x - (landingPosition.x - 0.5f)) < 1.0e-4f);
+	GAMESYSTEM::RicochetCombatSystem(systems, 0.15f, groups);
+	assert(entities.GetComponent<STG::StatusComponent>(enemy).health == 1);
+	assert(activeBall.phase == STG::RicochetBallPhase::Landing);
+	enemyTransform.translate = { 4.0f, 0.0f, 0.0f };
+	entities.GetComponent<STG::StatusComponent>(enemy).health = 2;
+	movedPlayer.translate = {};
+
+	// 加速がフレーム途中で切れた場合は、残り時間を通常速度で進む。
+	activeBall.phase = STG::RicochetBallPhase::Flying;
+	activeBall.direction = { 0.0f, 0.0f, 1.0f };
+	activeBall.hitSpeedRemaining = 0.5f;
+	activeTransform.translate = { 0.0f, 0.0f, 10.0f };
 	GAMESYSTEM::RicochetCombatSystem(systems, 1.25f, groups);
-	assert(std::abs(entities.GetComponent<SCENE::TransformComponent>(ballId).transform.translate.z - 22.0f) < 1.0e-4f);
-	assert(entities.GetComponent<STG::RicochetBallComponent>(ballId).hitSpeedRemaining == 0.0f);
-	// 連続の打ち返しが回転終了の確認と重ならないよう、この間だけ球を止める。
-	entities.GetComponent<STG::RicochetCombatComponent>(player).ballSpeed = 0.0f;
-	entities.GetComponent<SCENE::TransformComponent>(ballId).transform.translate = { 10.0f, 0.0f, 0.0f };
-	GAMESYSTEM::PrepareRicochetPlayers(systems, 0.1f);
-	assert(std::abs(entities.GetComponent<SCENE::TransformComponent>(player).transform.scale.x - 1.5f) < 1.0e-4f);
-	GAMESYSTEM::PrepareRicochetPlayers(systems, 0.1f);
-	GAMESYSTEM::RicochetCombatSystem(systems, 0.4f, groups);
-	assert(!entities.GetComponent<STG::RicochetCombatComponent>(player).spinning);
-	assert(entities.GetComponent<SCENE::TransformComponent>(player).transform.scale.x == 1.0f);
-	assert(entities.GetComponent<SCENE::OBBColliderComponent>(player).halfExtents.x == 0.5f);
-
-	// 変形と打ち返しの距離は独立し、打点が左右逆なら回転方向も逆になる。
-	entities.GetComponent<STG::RicochetCombatComponent>(player).deformationDistance = 0.5f;
-	entities.GetComponent<STG::RicochetCombatComponent>(player).ballSpeed = 8.0f;
-	entities.GetComponent<SCENE::TransformComponent>(enemy).transform.translate = { 0.0f, 0.0f, 4.0f };
-	entities.GetComponent<SCENE::TransformComponent>(ballId).transform.translate = { 2.5f, 0.0f, 0.0f };
-	entities.GetComponent<STG::RicochetBallComponent>(ballId).direction = { -1.0f, 0.0f, 0.0f };
-	entities.GetComponent<STG::RicochetBallComponent>(ballId).canReturn = true;
-	GAMESYSTEM::PrepareRicochetPlayers(systems, 0.1f);
-	assert(!entities.GetComponent<STG::RicochetCombatComponent>(player).deformed);
-	GAMESYSTEM::RicochetCombatSystem(systems, 0.2f, groups);
-	assert(entities.GetComponent<STG::RicochetCombatComponent>(player).spinning);
-	assert(entities.GetComponent<STG::RicochetCombatComponent>(player).spinDirection == -1.0f);
-	assert(!entities.GetComponent<STG::RicochetCombatComponent>(player).deformed);
-	entities.GetComponent<STG::RicochetCombatComponent>(player).ballSpeed = 0.0f;
-	GAMESYSTEM::RicochetCombatSystem(systems, 0.4f, groups);
-	entities.GetComponent<STG::RicochetCombatComponent>(player).ballSpeed = 8.0f;
-	entities.GetComponent<SCENE::TransformComponent>(ballId).transform.translate = { -2.5f, 0.0f, 0.0f };
-	entities.GetComponent<STG::RicochetBallComponent>(ballId).direction = { 1.0f, 0.0f, 0.0f };
-	entities.GetComponent<STG::RicochetBallComponent>(ballId).canReturn = true;
-	GAMESYSTEM::RicochetCombatSystem(systems, 0.2f, groups);
-	assert(entities.GetComponent<STG::RicochetCombatComponent>(player).spinDirection == 1.0f);
-	entities.GetComponent<STG::RicochetCombatComponent>(player).ballSpeed = 0.0f;
-	GAMESYSTEM::RicochetCombatSystem(systems, 0.4f, groups);
-	entities.GetComponent<SCENE::TransformComponent>(enemy).transform.translate = { 4.0f, 0.0f, 0.0f };
-
+	assert(std::abs(activeTransform.translate.z - 22.0f) < 1.0e-4f);
+	assert(activeBall.hitSpeedRemaining == 0.0f);
 	// 高速の球が壁を通り抜けず、跳ね返ることを確認する。
 	const uint32_t wall = entities.CreateEntity();
 	entities.AddDefaultComponent<SCENE::TransformComponent>(wall).transform.translate = { -2.2f, 0.0f, 0.0f };
@@ -199,7 +239,6 @@ int main() {
 	entities.GetComponent<STG::RicochetCombatComponent>(player).returnDistance = 0.1f;
 	entities.GetComponent<SCENE::TransformComponent>(ballId).transform.translate = { -1.0f, 0.0f, 0.0f };
 	entities.GetComponent<STG::RicochetBallComponent>(ballId).direction = { -1.0f, 0.0f, 0.0f };
-	entities.GetComponent<STG::RicochetBallComponent>(ballId).canReturn = false;
 	entities.GetComponent<STG::RicochetBallComponent>(ballId).hitSpeedRemaining = 0.0f;
 	GAMESYSTEM::RicochetCombatSystem(systems, 0.4f, groups);
 	assert(entities.GetComponent<STG::RicochetBallComponent>(ballId).direction.x > 0.0f);
@@ -221,7 +260,6 @@ int main() {
 	// 実際の衝突処理からも、接触を検出して同じダメージ処理が呼ばれる。
 	entities.GetComponent<STG::RicochetCombatComponent>(player).cooldownRemaining = 0.0f;
 	entities.GetComponent<SCENE::TransformComponent>(enemy).transform.translate = { 0.4f, 0.0f, 0.0f };
-	FRAMEWORK::WindowsEngineResources resources;
 	entities.GetComponent<SCENE::OBBColliderComponent>(player).collisionGroup = "Player";
 	entities.GetComponent<SCENE::SphereColliderComponent>(enemy).collisionGroup = "Enemy";
 	resources.collisionGroups.ignoredPairs = { { "Player", "Enemy" } };
@@ -242,7 +280,7 @@ int main() {
 		entities.GetComponent<SCENE::TransformComponent>(player).transform.translate + MATH::Vector3{ 0.25f, 0.0f, 0.0f };
 	GAMESYSTEM::PrepareRicochetPlayers(systems, 0.2f);
 	assert(entities.GetComponent<STG::RicochetCombatComponent>(player).deformed);
-	entities.GetComponent<STG::EncounterRoomComponent>(roomId).cleared = true;
+	entities.GetComponent<STG::RoomComponent>(roomId).cleared = true;
 	GAMESYSTEM::PrepareRicochetPlayers(systems, 0.1f);
 	assert(entities.GetComponent<STG::RicochetCombatComponent>(player).deformed);
 	GAMESYSTEM::PrepareRicochetPlayers(systems, 0.1f);
@@ -274,4 +312,26 @@ int main() {
 	GAMESYSTEM::CollisionSystem(systems, resources, 0.016f);
 	const auto& triggerDeath = entities.GetComponent<SCENE::DeathScreenComponent>(player);
 	assert(triggerDeath.active && triggerDeath.causeId == enemy && triggerDeath.attackerId == enemy);
+
+	// 球が着地前に削除された場合も、目印のリングを回収する。
+	entities.GetComponent<SCENE::DeathScreenComponent>(player).active = false;
+	entities.GetComponent<STG::RicochetCombatComponent>(player).enabled = true;
+	auto& markerRoom = entities.GetComponent<STG::RoomComponent>(roomId);
+	markerRoom.cleared = false;
+	const uint32_t markerOwner = entities.CreateEntity();
+	entities.AddDefaultComponent<SCENE::SphereColliderComponent>(markerOwner);
+	auto& landingBall = entities.AddDefaultComponent<STG::RicochetBallComponent>(markerOwner);
+	landingBall.ownerId = player;
+	landingBall.roomId = roomId;
+	landingBall.phase = STG::RicochetBallPhase::Landing;
+	GAME::UpdateRicochetLandingMarkers(systems, resources);
+	markerId = UINT32_MAX;
+	entities.Each<STG::RicochetLandingMarkerComponent>([&](uint32_t id, STG::RicochetLandingMarkerComponent&) { markerId = id; });
+	assert(markerId != UINT32_MAX);
+	assert(entities.GetComponent<SCENE::ModelRenderComponent>(markerId).modelName == "Primitive/Ring");
+	entities.RemoveEntity(markerOwner);
+	entities.EndFrame();
+	GAME::UpdateRicochetLandingMarkers(systems, resources);
+	entities.EndFrame();
+	assert(!entities.IsActiveEntity(markerId));
 }

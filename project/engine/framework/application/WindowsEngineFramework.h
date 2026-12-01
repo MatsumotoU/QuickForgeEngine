@@ -20,6 +20,7 @@ namespace QFE::GRAPHIC {
 }
 
 namespace QFE {
+	class EntityManager;
 	class StaticComponentRegistry;
 }
 
@@ -32,6 +33,9 @@ namespace QFE::FRAMEWORK {
 	std::vector<std::wstring> GetApplicationArguments();
 
 	using ComponentRegistrationCallback = bool (*)(QFE::StaticComponentRegistry& registry);
+	struct RoomRegion;
+	// 部屋を使うゲームが、共通の更新と描画にカメラの範囲を渡す。
+	using RoomRegionProvider = std::vector<RoomRegion> (*)(const EntityManager&);
 
 	/// @brief Windowsアプリケーション用のQuickForgeエンジンシステムを作成する関数。
 	bool CreateWindowsQuickForgeEngineSystems(
@@ -45,7 +49,8 @@ namespace QFE::FRAMEWORK {
 	/// @brief 入力とフレーム計測を開始する。
 	bool BeginWindowsEngineFrame(WindowsQuickForgeEngineSystems& systems);
 	/// @brief 現在のシーンのエンジン共通イベント・生成・アニメーション・遷移を更新する。
-	void UpdateWindowsSceneSystems(WindowsQuickForgeEngineSystems& systems, WindowsEngineResources& resources, float deltaTime);
+	void UpdateWindowsSceneSystems(WindowsQuickForgeEngineSystems& systems, WindowsEngineResources& resources, float deltaTime,
+		RoomRegionProvider collectRoomRegions = nullptr);
 	/// ムービーの時刻を進め、スキップ時も予定された処理を順に実行する。
 	void UpdateMovieComponents(WindowsQuickForgeEngineSystems& systems, WindowsEngineResources& resources, float deltaTime);
 	/// @brief シーン、入力、描画、フレーム計測の終了処理を行う。
@@ -55,7 +60,8 @@ namespace QFE::FRAMEWORK {
 	/// @brief Windowsアプリケーション用のQuickForgeエンジンを初期化する関数。
 	void EngineInitialize(WindowsQuickForgeEngineSystems& systems, WindowsEngineResources& resources);
 	/// @brief Windowsアプリケーション用のQuickForgeエンジンの描画前処理を行う関数。
-	void EnginePreDraw(WindowsQuickForgeEngineSystems& systems, WindowsEngineResources& resources);
+	void EnginePreDraw(WindowsQuickForgeEngineSystems& systems, WindowsEngineResources& resources,
+		RoomRegionProvider collectRoomRegions = nullptr);
 	/// @brief Windowsアプリケーション用のQuickForgeエンジンの描画後処理を行う関数。
 	void EnginePostDraw(WindowsQuickForgeEngineSystems& systems, WindowsEngineResources& resources);
 

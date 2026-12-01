@@ -1,7 +1,8 @@
 {
     "entities": [
         {
-            "CameraRoomComponent": {
+            "RoomComponent": {
+                "roomType": "Empty",
                 "cameraOffset": {
                     "x": 0.0,
                     "y": 16.799999237060547,

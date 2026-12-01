@@ -3,7 +3,6 @@
 #include "components/AnimationComponent.h"
 #include "BGMComponent.h"
 #include "CameraComponent.h"
-#include "CameraRoomComponent.h"
 #include "CinematicBarsComponent.h"
 #include "DeathScreenComponent.h"
 #include "MovieComponent.h"
@@ -54,7 +53,6 @@ namespace QFE {
 			registry.RegisterComponent<SCENE::CinematicBarsComponent>("CinematicBarsComponent", "Rendering") &&
 			registry.RegisterComponent<SCENE::DeathScreenComponent>("DeathScreenComponent", "Rendering") &&
 			registry.RegisterComponent<SCENE::CameraComponent>("CameraComponent", "Rendering") &&
-			registry.RegisterComponent<SCENE::CameraRoomComponent>("CameraRoomComponent", "Behavior") &&
 			registry.RegisterComponent<SCENE::RoomCameraComponent>("RoomCameraComponent", "Behavior") &&
 			registry.RegisterComponent<SCENE::DirectionalLightComponent>("DirectionalLightComponent", "Rendering") &&
 			registry.RegisterComponent<SCENE::AnimationComponent>("AnimationComponent", "Rendering") &&

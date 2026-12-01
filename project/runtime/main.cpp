@@ -2,7 +2,7 @@
 #include <Windows.h>
 
 #include "framework/application/WindowsEngineFramework.h"
-#include "game/shooting/ShootingGame.h"
+#include "game/shooting/ShootingGameModule.h"
 #include "framework/window/WindowCoreFrameWork.h"
 #include "framework/window/WindowDialogFramework.h"
 #include "framework/application/WindowsEngineResources.h"
@@ -71,7 +71,7 @@ namespace {
 		std::optional<std::string> scene;
 		std::filesystem::path project;
 		std::optional<bool> showColliders;
-		std::optional<bool> showCameraRooms;
+		std::optional<bool> showRoomBounds;
 		std::optional<bool> showSplinePaths;
 		std::string logHost;
 		std::string logPort;
@@ -85,8 +85,9 @@ namespace {
 			else if (arg == L"--scene" && i + 1 < args.size()) result.scene = QFE::ConvertString(args[++i]);
 			else if (arg == L"--colliders=on") result.showColliders = true;
 			else if (arg == L"--colliders=off") result.showColliders = false;
-			else if (arg == L"--camera-rooms=on") result.showCameraRooms = true;
-			else if (arg == L"--camera-rooms=off") result.showCameraRooms = false;
+			// 以前のエディターから渡される引数も同じ範囲表示として扱う。
+			else if (arg == L"--room-bounds=on" || arg == L"--camera-rooms=on") result.showRoomBounds = true;
+			else if (arg == L"--room-bounds=off" || arg == L"--camera-rooms=off") result.showRoomBounds = false;
 			else if (arg == L"--spline-paths=on") result.showSplinePaths = true;
 			else if (arg == L"--spline-paths=off") result.showSplinePaths = false;
 			else if (arg == L"--log-host" && i + 1 < args.size()) result.logHost = QFE::ConvertString(args[++i]);
@@ -170,7 +171,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
 	engineResources.ApplyConfig(false);
 	if (arguments.showColliders.has_value()) engineResources.showColliders = *arguments.showColliders;
 	// エディターから起動した実行画面にも表示設定を引き継ぐ。
-	if (arguments.showCameraRooms.has_value()) engineResources.showCameraRooms = *arguments.showCameraRooms;
+	if (arguments.showRoomBounds.has_value()) engineResources.showRoomBounds = *arguments.showRoomBounds;
 	if (arguments.showSplinePaths.has_value()) engineResources.showSplinePaths = *arguments.showSplinePaths;
 	if (!QFE::FRAMEWORK::ASSETS::GetProjectRoot().empty()) {
 		engineResources.assetDir = QFE::ConvertString(QFE::FRAMEWORK::ASSETS::GetProjectAssets().wstring()) + "/";
@@ -265,7 +266,8 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
 			// シーンの生成やイベントはフレームワークが処理する。
 			// このフレームに死亡した場合も、アニメーションには即座にスローを適用する。
 			const float animationDeltaTime = fpsCounter->GetDeltaTime() * QFE::FRAMEWORK::GetDeathScreenTimeScale(sceneManager);
-			QFE::FRAMEWORK::UpdateWindowsSceneSystems(engineSystems, engineResources, animationDeltaTime);
+			QFE::FRAMEWORK::UpdateWindowsSceneSystems(engineSystems, engineResources, animationDeltaTime,
+				QFE::GAME::CollectRoomRegions);
 		}
 		sceneManager.SetCurrentScene(QFE::SCENE::MainSceneId);
 		// 更新中に読み込まれたサブシーンも最初の描画前に展開する。
@@ -278,7 +280,8 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
 		engineResources.viewProj = QFE::FRAMEWORK::UpdateMainCamera(sceneManager, &engineResources.cameraPosition);
 
 		// エンジンの描画前処理（フレーム開始時の共通処理）
-		QFE::FRAMEWORK::EnginePreDraw(engineSystems, engineResources);
+		QFE::GAME::UpdateRicochetLandingMarkers(engineSystems, engineResources);
+		QFE::FRAMEWORK::EnginePreDraw(engineSystems, engineResources, QFE::GAME::CollectRoomRegions);
 
 		// エンジンの描画後処理（フレーム終了時の共通処理）
 		QFE::FRAMEWORK::EnginePostDraw(engineSystems, engineResources);

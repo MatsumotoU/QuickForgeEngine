@@ -1,6 +1,7 @@
 #pragma once
 #include "scene/SceneManager.h"
 #include <functional>
+#include <span>
 
 namespace QFE::FRAMEWORK {
 	// NetworkFramework と同様、データ型を共有し、操作をフレームワークに集約する。
@@ -45,8 +46,17 @@ namespace QFE::FRAMEWORK {
 	void UpdateSceneEntitySpawners(SCENE::SceneManager& scene);
 	// 現在更新中のシーンから、独立シーンの読み込みと状態変更を要求する。
 	void UpdateSceneControlRequests(SCENE::SceneManager& scene);
-	// プレイヤーの部屋を判定し、ゲーム側の移動処理後にカメラを移動する。
-	void UpdateRoomCameras(EntityManager& entities, float deltaTime);
+	// ゲーム側の部屋を、ワールド座標の範囲と任意のカメラ設定で表す。
+	struct RoomRegion {
+		uint32_t entityId;
+		MATH::Vector3 center;
+		MATH::Vector3 halfExtents;
+		MATH::Vector3 cameraOffset;
+		bool cameraEnabled;
+	};
+	// 範囲はワールド軸に沿い、境界上の点も部屋に含める。
+	bool IsInsideRoomBounds(const MATH::Vector3& position, const MATH::Vector3& center, const MATH::Vector3& halfExtents);
+	void UpdateRoomCameras(EntityManager& entities, float deltaTime, std::span<const RoomRegion> regions);
 }
 
 

@@ -13,7 +13,6 @@
 #include "SpriteRenderComponent.h"
 #include "ScriptComponent.h"
 #include "CameraComponent.h"
-#include "CameraRoomComponent.h"
 #include "CinematicBarsComponent.h"
 #include "DeathScreenComponent.h"
 #include "MovieComponent.h"

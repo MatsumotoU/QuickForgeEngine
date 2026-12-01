@@ -3,8 +3,8 @@
 #include "framework/scene/SceneCoreFramework.h"
 #include "components/AllComponent.h"
 #include "components/EngineComponentRegistration.h"
-#include "game/shooting/ShootingGame.h"
-#include "game/shooting/components/ShootingComponentRegistration.h"
+#include "game/shooting/ShootingGameModule.h"
+#include "game/shooting/ShootingComponentRegistration.h"
 #include <dinput.h>
 #include "ecs/component/StaticComponentRegistry.h"
 #include <cassert>
@@ -36,7 +36,10 @@ int main() {
 	using namespace QFE;
 	auto registry = std::make_shared<StaticComponentRegistry>();
 	assert(RegisterEngineComponents(*registry));
+	// ルームコンポーネントは、エンジン共通の登録だけでは追加されない。
+	assert(registry->GetComponentStorageIndex("RoomComponent") == StaticComponentRegistry::InvalidStorageIndex);
 	assert(GAME::RegisterShootingGameComponents(*registry));
+	assert(registry->GetComponentStorageIndex("RoomComponent") != StaticComponentRegistry::InvalidStorageIndex);
 	registry->Freeze();
 	FRAMEWORK::WindowsQuickForgeEngineSystems systems;
 	systems.componentRegistry = registry;

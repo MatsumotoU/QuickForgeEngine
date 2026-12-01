@@ -4,8 +4,9 @@
 
 namespace QFE::EDITOR {
     struct EditorConfig {
-        // 相対パスは起動時の作業ディレクトリを基準にする。
         std::string projectRoot;
+        // 基準の指定がない旧設定では、相対パスを作業ディレクトリから解決する。
+        bool projectRootRelativeToExecutable = false;
         bool Load(const std::filesystem::path& path);
     };
 }

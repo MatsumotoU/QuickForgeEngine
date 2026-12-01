@@ -121,6 +121,20 @@ void QFE::EntityManager::DeserializeEntityComponents(uint32_t entityId, const nl
 		storage->ReflectComponent(entityId, archive);
 	}
 
+	// 新形式の読み込みを優先し、残りは各コンポーネントの登録元が用意した変換に任せる。
+	if (componentsJson.is_object()) {
+		for (const auto& descriptor : registry->GetComponentDescriptors()) {
+			if (!descriptor.readLegacyComponent || componentsJson.contains(descriptor.key)) continue;
+			auto& storage = componentStorages[descriptor.storageIndex];
+			if (storage->HasComponent(entityId)) continue;
+			auto legacy = descriptor.readLegacyComponent(componentsJson);
+			if (legacy.is_null()) continue;
+			storage->AddDefaultComponent(entityId);
+			JsonArchive archive(legacy, true);
+			storage->ReflectComponent(entityId, archive);
+		}
+	}
+
 	// 旧シーン・EntityではGLBの再生設定がModelRenderComponentに保存されていた。
 	// 新しいコンポーネントが明示されている場合は、そちらの設定を優先する。
 	if (componentsJson.is_object() && !componentsJson.contains("SkeletonAnimationComponent") &&

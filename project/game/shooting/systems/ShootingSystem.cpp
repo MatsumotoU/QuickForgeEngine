@@ -163,8 +163,8 @@ namespace {
 		const auto* info = entities.GetComponentPtr<QFE::SCENE::ObjectInfoComponent>(id);
 		if (!info) return false;
 		bool locked = false;
-		entities.Each<QFE::STG::EncounterRoomComponent>([&](uint32_t, QFE::STG::EncounterRoomComponent& room) {
-			if (room.enabled && room.entryInputLocked && room.player.uuid == info->uuid) locked = true;
+		entities.Each<QFE::STG::RoomComponent>([&](uint32_t, QFE::STG::RoomComponent& room) {
+			if (room.IsEncounterEnabled() && room.entryInputLocked && room.player.uuid == info->uuid) locked = true;
 		});
 		return locked;
 	}
@@ -172,8 +172,8 @@ namespace {
 	bool IsEncounterEnemyWaiting(QFE::EntityManager& entities, uint32_t id) {
 		const auto* info = entities.GetComponentPtr<QFE::SCENE::ObjectInfoComponent>(id);
 		bool waiting = false;
-		entities.Each<QFE::STG::EncounterRoomComponent>([&](uint32_t, QFE::STG::EncounterRoomComponent& room) {
-			if (!room.enabled || !room.movePlayerOnEntry || room.combatStarted || room.cleared) return;
+		entities.Each<QFE::STG::RoomComponent>([&](uint32_t, QFE::STG::RoomComponent& room) {
+			if (!room.IsEncounterEnabled() || !room.movePlayerOnEntry || room.combatStarted || room.cleared) return;
 			if (std::find(room.enemyIds.begin(), room.enemyIds.end(), id) != room.enemyIds.end()) waiting = true;
 			if (info && std::any_of(room.enemies.begin(), room.enemies.end(), [&](const auto& enemy) {
 				return !enemy.entity.uuid.empty() && enemy.entity.uuid == info->uuid;
@@ -198,8 +198,8 @@ void QFE::GAMESYSTEM::RemoveDefeatedEnemies(QFE::EntityManager& entityManager) {
 
 bool QFE::GAMESYSTEM::HasGameSpecificInputLock(QFE::EntityManager& entityManager) {
 	bool locked = false;
-	entityManager.Each<QFE::STG::EncounterRoomComponent>([&](uint32_t, QFE::STG::EncounterRoomComponent& room) {
-		if (room.enabled && room.entryInputLocked) locked = true;
+	entityManager.Each<QFE::STG::RoomComponent>([&](uint32_t, QFE::STG::RoomComponent& room) {
+		if (room.IsEncounterEnabled() && room.entryInputLocked) locked = true;
 	});
 	entityManager.Each<QFE::STG::ShootingPlayerComponent>([&](uint32_t, QFE::STG::ShootingPlayerComponent& player) {
 		if (!player.inputEnabled) locked = true;
@@ -225,10 +225,10 @@ bool QFE::GAMESYSTEM::EncounterRoomSystem(
 	QFE::FRAMEWORK::WindowsEngineResources& resources, float deltaTime) {
 	auto& entities = QFE::FRAMEWORK::GetSceneEntities(*systems.sceneManager);
 	std::vector<uint32_t> roomIds;
-	entities.Each<QFE::STG::EncounterRoomComponent>([&](uint32_t id, QFE::STG::EncounterRoomComponent&) {
+	entities.Each<QFE::STG::RoomComponent>([&](uint32_t id, QFE::STG::RoomComponent&) {
 		roomIds.push_back(id);
 	});
-	const auto updateOpening = [&](QFE::STG::EncounterRoomComponent& room, float dt) {
+	const auto updateOpening = [&](QFE::STG::RoomComponent& room, float dt) {
 		if (room.doorOpeningFinished) return;
 		// 開き始めの位置を保持し、閉じきる前に敵が全滅しても扉が飛ばないようにする。
 		room.doorOpenElapsed += std::isfinite(dt) ? (std::max)(dt, 0.0f) : 0.0f;
@@ -245,17 +245,17 @@ bool QFE::GAMESYSTEM::EncounterRoomSystem(
 	};
 	// 生成中はコンポーネントの格納領域が変わり得るため、部屋の列挙を先に終える。
 	for (const uint32_t roomId : roomIds) {
-		auto* room = entities.GetComponentPtr<QFE::STG::EncounterRoomComponent>(roomId);
-		if (!room || !room->enabled) continue;
-		if (room->cleared) {
-			// プレイヤーが消えた後でも、開始済みの開放動作は最後まで進める。
-			updateOpening(*room, deltaTime);
-			continue;
-		}
+		auto* room = entities.GetComponentPtr<QFE::STG::RoomComponent>(roomId);
+		if (!room || !room->IsEncounterEnabled()) continue;
 		if (room->releaseEntryInputNextFrame) {
 			// 到着したフレームの残りの入力処理まで無効にし、次のフレームから操作を戻す。
 			room->entryInputLocked = false;
 			room->releaseEntryInputNextFrame = false;
+		}
+		if (room->cleared) {
+			// 到着とクリアが重なっても入力を戻し、開始済みの開放動作は最後まで進める。
+			updateOpening(*room, deltaTime);
+			continue;
 		}
 		const auto* roomTransform = entities.GetComponentPtr<QFE::SCENE::TransformComponent>(roomId);
 		uint32_t playerId = UINT32_MAX;
@@ -292,15 +292,14 @@ bool QFE::GAMESYSTEM::EncounterRoomSystem(
 			}
 		}
 		if (!room->started) {
-			const auto relative = GetWorldPosition(entities, playerId) - center;
-			if (std::abs(relative.x) > std::abs(room->halfExtents.x) ||
-				std::abs(relative.y) > std::abs(room->halfExtents.y) ||
-				std::abs(relative.z) > std::abs(room->halfExtents.z)) continue;
+			// カメラと同じ境界の上でも入室として扱う。
+			const auto playerPosition = GetWorldPosition(entities, playerId);
+			if (!QFE::FRAMEWORK::IsInsideRoomBounds(playerPosition, center, room->halfExtents)) continue;
 			room->started = true;
 			room->doorCloseElapsed = 0.0f;
 			room->entryInputLocked = room->movePlayerOnEntry;
 			room->combatStarted = !room->movePlayerOnEntry;
-			room->playerEntryStartPosition = GetWorldPosition(entities, playerId);
+			room->playerEntryStartPosition = playerPosition;
 			room->playerEntryTargetPosition = center + room->playerEntryTargetOffset;
 			room->playerEntryElapsed = 0.0f;
 		}
@@ -363,7 +362,7 @@ bool QFE::GAMESYSTEM::EncounterRoomSystem(
 					spawnedId = QFE::FRAMEWORK::LoadSceneEntity(*systems.sceneManager,
 						std::string(reinterpret_cast<const char*>(utf8.data()), utf8.size()));
 				}
-				room = entities.GetComponentPtr<QFE::STG::EncounterRoomComponent>(roomId);
+				room = entities.GetComponentPtr<QFE::STG::RoomComponent>(roomId);
 				if (!room) break;
 				if (spawnedId == UINT32_MAX) {
 					// 生成失敗を全滅と誤認して扉を開かない。
@@ -392,6 +391,17 @@ bool QFE::GAMESYSTEM::EncounterRoomSystem(
 			}
 			// 0 秒設定だけはクリアしたフレームに即座に開く。
 			updateOpening(*room, 0.0f);
+			// 全滅を確定したときだけ要求し、未設定や敵のいないボス部屋では再生しない。
+			if (room->roomType == "Boss" && !room->enemyIds.empty() && !room->clearMovie.IsEmpty()) {
+				uint32_t movieId = UINT32_MAX;
+				if (QFE::SCENE::TryGetEntityIdByUuid(entities, room->clearMovie.uuid, movieId)) {
+					auto* movie = entities.GetComponentPtr<QFE::SCENE::MovieComponent>(movieId);
+					if (movie && movie->enabled) {
+						movie->request = true;
+						return true;
+					}
+				}
+			}
 		}
 	}
 	return true;

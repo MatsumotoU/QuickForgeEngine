@@ -1,5 +1,9 @@
 #include "game/shooting/systems/ShootingSystem.h"
-#include "game/shooting/components/EncounterRoomComponent.h"
+#include "game/shooting/components/RoomComponent.h"
+#include "game/shooting/ShootingComponentRegistration.h"
+#include "game/shooting/ShootingGameModule.h"
+#include "components/RoomCameraComponent.h"
+#include "components/MovieComponent.h"
 #include "game/shooting/components/EnemyAIComponent.h"
 #include "game/shooting/components/ShootingPlayerComponent.h"
 #include "components/ObjectInfoComponent.h"
@@ -10,6 +14,7 @@
 #include "components/SphereColliderComponent.h"
 #include "components/AABBColliderComponent.h"
 #include "ecs/entity/EntityManager.h"
+#include "framework/application/WindowsEngineFramework.h"
 #include "framework/scene/SceneCoreFramework.h"
 
 #include <cassert>
@@ -26,7 +31,9 @@ int main() {
 	registry->RegisterComponent<SCENE::CinematicBarsComponent>("CinematicBarsComponent");
 	registry->RegisterComponent<SCENE::SphereColliderComponent>("SphereColliderComponent");
 	registry->RegisterComponent<SCENE::AABBColliderComponent>("AABBColliderComponent");
-	registry->RegisterComponent<STG::EncounterRoomComponent>("EncounterRoomComponent");
+	GAME::RegisterRoomComponent(*registry);
+	registry->RegisterComponent<SCENE::RoomCameraComponent>("RoomCameraComponent");
+	registry->RegisterComponent<SCENE::MovieComponent>("MovieComponent");
 	registry->RegisterComponent<STG::EnemyAIComponent>("EnemyAIComponent");
 	registry->RegisterComponent<STG::ShootingPlayerComponent>("ShootingPlayerComponent");
 	registry->Freeze();
@@ -56,7 +63,8 @@ int main() {
 	entities.AddDefaultComponent<SCENE::TransformComponent>(doorId);
 	const auto roomId = entities.CreateEntity();
 	entities.AddDefaultComponent<SCENE::TransformComponent>(roomId);
-	auto& room = entities.AddDefaultComponent<STG::EncounterRoomComponent>(roomId);
+	auto& room = entities.AddDefaultComponent<STG::RoomComponent>(roomId);
+	room.roomType = "Enemy";
 	room.player.uuid = playerUuid;
 	room.enemies.push_back({ { enemyUuid } });
 	room.doors.push_back({ { doorUuid }, { 0.0f, 4.0f, 0.0f } });
@@ -130,7 +138,8 @@ int main() {
 	entities.AddDefaultComponent<SCENE::AABBColliderComponent>(wall).collisionGroup = "Wall";
 	const auto secondRoomId = entities.CreateEntity();
 	entities.AddDefaultComponent<SCENE::TransformComponent>(secondRoomId).transform.translate = { 10.0f, 0.0f, 0.0f };
-	auto& secondRoom = entities.AddDefaultComponent<STG::EncounterRoomComponent>(secondRoomId);
+	auto& secondRoom = entities.AddDefaultComponent<STG::RoomComponent>(secondRoomId);
+	secondRoom.roomType = "Enemy";
 	secondRoom.player.uuid = secondPlayerUuid;
 	secondRoom.movePlayerOnEntry = true;
 	secondRoom.playerEntryTargetOffset = { 4.0f, 0.0f, 0.0f };
@@ -160,7 +169,8 @@ int main() {
 	entities.AddDefaultComponent<SCENE::TransformComponent>(legacyPlayer).transform.translate = { -20.0f, 0.0f, 0.0f };
 	const auto legacyRoomId = entities.CreateEntity();
 	entities.AddDefaultComponent<SCENE::TransformComponent>(legacyRoomId).transform.translate = { -20.0f, 0.0f, 0.0f };
-	auto& legacy = entities.AddDefaultComponent<STG::EncounterRoomComponent>(legacyRoomId);
+	auto& legacy = entities.AddDefaultComponent<STG::RoomComponent>(legacyRoomId);
+	legacy.roomType = "Enemy";
 	legacy.player.uuid = legacyUuid;
 	GAMESYSTEM::EncounterRoomSystem(systems, resources, 0.25f);
 	assert(legacy.started && legacy.combatStarted && legacy.cleared && !legacy.entryInputLocked);
@@ -177,7 +187,8 @@ int main() {
 	entities.AddDefaultComponent<SCENE::TransformComponent>(instantDoor);
 	const auto instantRoomId = entities.CreateEntity();
 	entities.AddDefaultComponent<SCENE::TransformComponent>(instantRoomId).transform.translate = { -40.0f, 0.0f, 0.0f };
-	auto& instantRoom = entities.AddDefaultComponent<STG::EncounterRoomComponent>(instantRoomId);
+	auto& instantRoom = entities.AddDefaultComponent<STG::RoomComponent>(instantRoomId);
+	instantRoom.roomType = "Enemy";
 	instantRoom.player.uuid = instantPlayerUuid;
 	instantRoom.enemies.push_back({ { instantEnemyUuid } });
 	instantRoom.doors.push_back({ { instantDoorUuid }, { 0.0f, 4.0f, 0.0f } });
@@ -208,7 +219,8 @@ int main() {
 	entities.AddDefaultComponent<SCENE::TransformComponent>(earlyDoor);
 	const auto earlyRoomId = entities.CreateEntity();
 	entities.AddDefaultComponent<SCENE::TransformComponent>(earlyRoomId).transform.translate = { -60.0f, 0.0f, 0.0f };
-	auto& earlyRoom = entities.AddDefaultComponent<STG::EncounterRoomComponent>(earlyRoomId);
+	auto& earlyRoom = entities.AddDefaultComponent<STG::RoomComponent>(earlyRoomId);
+	earlyRoom.roomType = "Enemy";
 	earlyRoom.player.uuid = earlyPlayerUuid;
 	earlyRoom.enemies.push_back({ { earlyEnemyUuid } });
 	earlyRoom.doors.push_back({ { earlyDoorUuid }, { 0.0f, 4.0f, 0.0f } });
@@ -223,4 +235,94 @@ int main() {
 	assert(std::abs(entities.GetComponent<SCENE::TransformComponent>(earlyDoor).transform.translate.y - 3.75f) < 1.0e-4f);
 	GAMESYSTEM::EncounterRoomSystem(systems, resources, 0.25f);
 	assert(entities.GetComponent<SCENE::TransformComponent>(earlyDoor).transform.translate.y == 4.0f);
+
+	// 旧形式の範囲が両方あれば旧カメラ範囲を使い、新形式では一つの範囲だけを保存する。
+	const auto migratedId = entities.CreateEntity();
+	entities.DeserializeEntityComponents(migratedId, {
+		{ "CameraRoomComponent", { { "halfExtents", { { "x", 10.0f }, { "y", 11.0f }, { "z", 12.0f } } } } },
+		{ "EncounterRoomComponent", { { "halfExtents", { { "x", 3.0f }, { "y", 4.0f }, { "z", 5.0f } } } } },
+	});
+	const auto& migrated = entities.GetComponent<STG::RoomComponent>(migratedId);
+	assert(migrated.roomType == "Enemy" && migrated.cameraEnabled && migrated.IsEncounterEnabled());
+	assert(migrated.halfExtents.x == 10.0f);
+	const auto saved = entities.SerializeEntityComponents(migratedId);
+	assert(saved.size() == 1 && saved.contains("RoomComponent"));
+	assert(saved["RoomComponent"].contains("halfExtents"));
+	assert(!saved["RoomComponent"].contains("cameraHalfExtents") && !saved["RoomComponent"].contains("encounterHalfExtents"));
+
+	const auto splitRoomId = entities.CreateEntity();
+	entities.DeserializeEntityComponents(splitRoomId, {
+		{ "RoomComponent", {
+			{ "cameraEnabled", false },
+			{ "cameraHalfExtents", { { "x", 10.0f }, { "y", 11.0f }, { "z", 12.0f } } },
+			{ "encounterHalfExtents", { { "x", 3.0f }, { "y", 4.0f }, { "z", 5.0f } } },
+		} },
+	});
+	assert(entities.GetComponent<STG::RoomComponent>(splitRoomId).halfExtents.x == 3.0f);
+
+	// カメラ設定だけの旧形式は空部屋になり、追従カメラの切り替えに引き続き使える。
+	const auto emptyRoomId = entities.CreateEntity();
+	entities.AddDefaultComponent<SCENE::TransformComponent>(emptyRoomId).transform.translate.x = 100.0f;
+	entities.DeserializeEntityComponents(emptyRoomId, {
+		{ "CameraRoomComponent", { { "cameraOffset", { { "x", 2.0f }, { "y", 8.0f }, { "z", -4.0f } } } } },
+	});
+	const auto& emptyRoom = entities.GetComponent<STG::RoomComponent>(emptyRoomId);
+	assert(emptyRoom.roomType == "Empty" && emptyRoom.cameraEnabled && !emptyRoom.IsEncounterEnabled());
+	const auto cameraTargetId = entities.CreateEntity();
+	const auto cameraTargetUuid = entities.AddDefaultComponent<SCENE::ObjectInfoComponent>(cameraTargetId).uuid;
+	entities.AddDefaultComponent<SCENE::TransformComponent>(cameraTargetId).transform.translate.x = 100.0f;
+	const auto cameraId = entities.CreateEntity();
+	entities.AddDefaultComponent<SCENE::TransformComponent>(cameraId);
+	auto& camera = entities.AddDefaultComponent<SCENE::RoomCameraComponent>(cameraId);
+	camera.target.uuid = cameraTargetUuid;
+	FRAMEWORK::UpdateRoomCameras(entities, 10.0f, GAME::CollectRoomRegions(entities));
+	assert(camera.currentRoom == emptyRoomId);
+	assert(std::abs(entities.GetComponent<SCENE::TransformComponent>(cameraId).transform.translate.x - 102.0f) < 1.0e-4f);
+
+	const auto bossRoomId = entities.CreateEntity();
+	entities.AddDefaultComponent<SCENE::TransformComponent>(bossRoomId).transform.translate.x = 300.0f;
+	const auto bossEnemy = entities.CreateEntity();
+	const auto otherEnemy = entities.CreateEntity();
+	const auto movieId = entities.CreateEntity();
+	auto& movie = entities.AddDefaultComponent<SCENE::MovieComponent>(movieId);
+	movie.playOnStart = false;
+	auto& bossRoom = entities.AddDefaultComponent<STG::RoomComponent>(bossRoomId);
+	bossRoom.enemies = {
+		{ { entities.AddDefaultComponent<SCENE::ObjectInfoComponent>(bossEnemy).uuid } },
+		{ { entities.AddDefaultComponent<SCENE::ObjectInfoComponent>(otherEnemy).uuid } },
+	};
+	bossRoom.halfExtents = { 1.0f, 2.0f, 3.0f };
+	bossRoom.player.uuid = cameraTargetUuid;
+	entities.GetComponent<SCENE::TransformComponent>(cameraTargetId).transform.translate.x = 301.0f;
+	bossRoom.clearMovie.uuid = entities.AddDefaultComponent<SCENE::ObjectInfoComponent>(movieId).uuid;
+	// 参照を設定しても、空部屋では戦闘・ムービーを開始しない。
+	GAMESYSTEM::EncounterRoomSystem(systems, resources, 0.25f);
+	assert(!bossRoom.started && !movie.request);
+
+	bossRoom.roomType = "Boss";
+	// 同じプレイヤーが境界を越えたフレームに、カメラと戦闘の両方が切り替わる。
+	auto& playerPosition = entities.GetComponent<SCENE::TransformComponent>(cameraTargetId).transform.translate;
+	playerPosition.x = 301.5f;
+	FRAMEWORK::UpdateRoomCameras(entities, 0.25f, GAME::CollectRoomRegions(entities));
+	GAMESYSTEM::EncounterRoomSystem(systems, resources, 0.25f);
+	assert(camera.currentRoom == emptyRoomId && !bossRoom.started);
+	playerPosition.x = 301.0f;
+	FRAMEWORK::UpdateRoomCameras(entities, 0.25f, GAME::CollectRoomRegions(entities));
+	GAMESYSTEM::EncounterRoomSystem(systems, resources, 0.25f);
+	assert(camera.currentRoom == bossRoomId && bossRoom.started && !movie.request);
+	entities.RemoveEntity(bossEnemy);
+	entities.EndFrame();
+	GAMESYSTEM::EncounterRoomSystem(systems, resources, 0.25f);
+	assert(!bossRoom.cleared && !movie.request);
+	entities.RemoveEntity(otherEnemy);
+	entities.EndFrame();
+	GAMESYSTEM::EncounterRoomSystem(systems, resources, 0.25f);
+	assert(bossRoom.cleared && movie.request);
+	// 既存のムービー更新が要求を消費し、終了後に同じ部屋から再送しない。
+	FRAMEWORK::UpdateMovieComponents(systems, resources, 0.25f);
+	assert(movie.playing && !movie.request);
+	FRAMEWORK::UpdateMovieComponents(systems, resources, movie.duration);
+	assert(movie.completed && !movie.playing);
+	GAMESYSTEM::EncounterRoomSystem(systems, resources, 0.25f);
+	assert(!movie.request);
 }

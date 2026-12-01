@@ -33,7 +33,7 @@ namespace QFE::STG {
 ## コンポーネントの型を登録する
 
 1. [AllShootingComponents.h](../project/game/shooting/components/AllShootingComponents.h) に `#include "TimedAdvanceComponent.h"` を追加します。
-2. [ShootingComponentRegistration.h](../project/game/shooting/components/ShootingComponentRegistration.h) の `RegisterShootingGameComponents()` で、`&&` でつないだ登録列の最後の項目の前に次を追加します。
+2. [ShootingComponentRegistration.h](../project/game/shooting/ShootingComponentRegistration.h) の `RegisterShootingGameComponents()` で、`&&` でつないだ登録列の最後の項目の前に次を追加します。
 
    ```cpp
    registry.RegisterComponent<STG::TimedAdvanceComponent>("TimedAdvanceComponent", "Gameplay") &&

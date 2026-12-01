@@ -4,28 +4,31 @@
 #include "components/AllComponent.h"
 #include "components/TransformHierarchy.h"
 #include "game/shooting/components/AllShootingComponents.h"
+#include "game/shooting/ShootingGameModule.h"
 #include "framework/scene/SceneCoreFramework.h"
 #include "ecs/entity/EntityManager.h"
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <unordered_set>
 #include <vector>
 
 namespace {
 	using namespace QFE;
 	using namespace QFE::GAMESYSTEM::CollisionShapes;
 	using MATH::Vector3;
+	using STG::RicochetBallPhase;
 
 	bool HasTag(const EntityManager& entities, uint32_t id, const char* tag) {
 		const auto* info = entities.GetComponentPtr<SCENE::ObjectInfoComponent>(id);
 		return info && std::find(info->tags.begin(), info->tags.end(), tag) != info->tags.end();
 	}
 
-	Vector3 DirectionToNearestEnemy(EntityManager& entities, const STG::EncounterRoomComponent& room,
-		const Vector3& origin, const Vector3& fallback) {
+	const SCENE::TransformComponent* FindNearestEnemy(const EntityManager& entities,
+		const STG::RoomComponent& room, const Vector3& origin) {
 		float bestDistance = (std::numeric_limits<float>::max)();
-		Vector3 result = fallback;
+		const SCENE::TransformComponent* nearest = nullptr;
 		for (uint32_t id : room.enemyIds) {
 			if (!entities.IsActiveEntity(id)) continue;
 			const auto* status = entities.GetComponentPtr<STG::StatusComponent>(id);
@@ -34,12 +37,85 @@ namespace {
 			Vector3 difference = transform->transform.translate - origin;
 			difference.y = 0.0f; // 床に沿って移動し、上下へ飛び出さない。
 			const float distance = difference.LengthSq();
-			if (distance > 1.0e-8f && distance < bestDistance) {
+			if (distance < bestDistance) {
 				bestDistance = distance;
-				result = difference * (1.0f / std::sqrt(distance));
+				nearest = transform;
 			}
 		}
-		return result;
+		return nearest;
+	}
+
+	float LandingAxis(float roomHalfExtent, float offset, float landingHalfExtent, float ballRadius) {
+		// 指定範囲を部屋の内側に切り詰め、球の半径分も端から離す。
+		const float limit = (std::max)(std::abs(roomHalfExtent) - ballRadius, 0.0f);
+		const float half = std::abs(landingHalfExtent);
+		const float minimum = std::clamp(offset - half, -limit, limit);
+		const float maximum = std::clamp(offset + half, -limit, limit);
+		return minimum == maximum ? minimum : MATH::Rand(minimum, maximum);
+	}
+
+	void StartLanding(const EntityManager& entities, const STG::RoomComponent& room, STG::RicochetBallComponent& ball,
+		const Vector3& position, float radius) {
+		const auto world = SCENE::GetWorldMatrix(entities, ball.roomId);
+		const Vector3 center{ world.m[3][0], world.m[3][1], world.m[3][2] };
+		const float halfHeight = std::abs(room.halfExtents.y);
+		ball.landingPosition = center + Vector3{
+			LandingAxis(room.halfExtents.x, room.ballLandingOffset.x, room.ballLandingHalfExtents.x, radius),
+			std::clamp(room.ballLandingOffset.y + radius, -halfHeight, halfHeight),
+			LandingAxis(room.halfExtents.z, room.ballLandingOffset.z, room.ballLandingHalfExtents.y, radius)
+		};
+		ball.landingStart = position;
+		ball.landingElapsed = 0.0f;
+		ball.phase = RicochetBallPhase::Landing;
+		++ball.landingSequence;
+		ball.hitSpeedRemaining = 0.0f;
+		ball.empowered = false;
+	}
+
+	float LandingReturnRadius(const STG::RicochetCombatComponent& combat, const SCENE::SphereColliderComponent& sphere) {
+		return (std::max)(combat.returnDistance, sphere.radius);
+	}
+
+	void SpawnLandingRing(EntityManager& entities, uint32_t ballId) {
+		const auto& ball = entities.GetComponent<STG::RicochetBallComponent>(ballId);
+		const auto* combat = entities.GetComponentPtr<STG::RicochetCombatComponent>(ball.ownerId);
+		const auto* sphere = entities.GetComponentPtr<SCENE::SphereColliderComponent>(ballId);
+		if (!combat || !sphere) return;
+
+		const uint32_t id = entities.CreateEntity();
+		entities.AddDefaultComponent<SCENE::ObjectInfoComponent>(id).name = "RicochetLandingRing";
+		auto& transform = entities.AddDefaultComponent<SCENE::TransformComponent>(id).transform;
+		// XY 平面のリングを上向きに寝かせ、床との重なりを避けて少し浮かせる。
+		transform.translate = ball.landingPosition + Vector3{ 0.0f, 0.02f - sphere->radius, 0.0f };
+		transform.rotate.x = MATH::DegreesToRadians(90.0f);
+		// 外周を打ち返し判定の半径に合わせ、表示と実際の距離を揃える。
+		const float radius = LandingReturnRadius(*combat, *sphere);
+		transform.scale = { radius, radius, 1.0f };
+		entities.AddDefaultComponent<SCENE::ModelRenderComponent>(id).modelName = "Primitive/Ring";
+		entities.AddDefaultComponent<SCENE::MaterialComponent>(id).albedoColor = { 0.2f, 0.95f, 1.0f, 1.0f };
+		auto& shader = entities.AddDefaultComponent<SCENE::ShaderComponent>(id);
+		shader.castShadow = false;
+		shader.receiveShadow = false;
+		auto& marker = entities.AddDefaultComponent<STG::RicochetLandingMarkerComponent>(id);
+		marker.ballId = ballId;
+		marker.landingSequence = ball.landingSequence;
+	}
+
+	bool CanReturnBall(const EntityManager& entities, uint32_t playerId,
+		const STG::RicochetCombatComponent& combat, const SCENE::SphereColliderComponent& sphere,
+		const Vector3& offset, const SCENE::CollisionGroupSettings& groups) {
+		const float radius = LandingReturnRadius(combat, sphere);
+		// 着地時と着地後で同じ距離を使い、別の高さにいるプレイヤーは打ち返さない。
+		if (!combat.enabled || std::abs(offset.y) > radius || offset.x * offset.x + offset.z * offset.z > radius * radius) return false;
+		const auto* status = entities.GetComponentPtr<STG::StatusComponent>(playerId);
+		if (status && status->health == 0) return false;
+		if (const auto* playerSphere = entities.GetComponentPtr<SCENE::SphereColliderComponent>(playerId))
+			return groups.Allows(sphere.collisionGroup, sphere.mask, playerSphere->collisionGroup, playerSphere->mask);
+		if (const auto* playerBox = entities.GetComponentPtr<SCENE::OBBColliderComponent>(playerId))
+			return groups.Allows(sphere.collisionGroup, sphere.mask, playerBox->collisionGroup, playerBox->mask);
+		if (const auto* playerAabb = entities.GetComponentPtr<SCENE::AABBColliderComponent>(playerId))
+			return groups.Allows(sphere.collisionGroup, sphere.mask, playerAabb->collisionGroup, playerAabb->mask);
+		return true;
 	}
 
 	// 移動区間と球の交点を使い、高速の球でも小さな敵を通り抜けないようにする。
@@ -217,10 +293,10 @@ void QFE::GAMESYSTEM::PrepareRicochetPlayers(FRAMEWORK::WindowsQuickForgeEngineS
 		Vector3 offset{};
 		if (combat.enabled && player) {
 			entities.Each<STG::RicochetBallComponent>([&](uint32_t ballId, STG::RicochetBallComponent& ball) {
-				const auto* room = entities.GetComponentPtr<STG::EncounterRoomComponent>(ball.roomId);
+				const auto* room = entities.GetComponentPtr<STG::RoomComponent>(ball.roomId);
 				const auto* ballTransform = entities.GetComponentPtr<SCENE::TransformComponent>(ballId);
-				// クリア後に戻る球には反応せず、戦闘中は球が近い間ずっと向きを合わせる。
-				if (ball.ownerId != playerId || !room || room->cleared || !ballTransform) return;
+				// 戦闘中に動いている球にだけ向きを合わせる。
+				if (ball.ownerId != playerId || ball.phase == RicochetBallPhase::Grounded || !room || room->cleared || !ballTransform) return;
 				const Vector3 difference = ballTransform->transform.translate - player->transform.translate;
 				const float distance = difference.LengthSq();
 				if (distance < nearest) { nearest = distance; offset = difference; }
@@ -262,18 +338,22 @@ void QFE::GAMESYSTEM::RicochetCombatSystem(FRAMEWORK::WindowsQuickForgeEngineSys
 	});
 
 	std::vector<uint32_t> rooms;
-	entities.Each<STG::EncounterRoomComponent>([&](uint32_t id, STG::EncounterRoomComponent& room) {
-		if (room.enabled && room.combatStarted && !room.cleared && !room.combatBallLaunched) rooms.push_back(id);
+	entities.Each<STG::RoomComponent>([&](uint32_t id, STG::RoomComponent& room) {
+		if (room.IsEncounterEnabled() && room.combatStarted && !room.cleared && !room.combatBallLaunched) rooms.push_back(id);
 	});
 	for (uint32_t roomId : rooms) {
-		auto* room = entities.GetComponentPtr<STG::EncounterRoomComponent>(roomId);
+		auto* room = entities.GetComponentPtr<STG::RoomComponent>(roomId);
 		uint32_t playerId = UINT32_MAX;
 		if (!room || !SCENE::TryGetEntityIdByUuid(entities, room->player.uuid, playerId)) continue;
 		const auto* combat = entities.GetComponentPtr<STG::RicochetCombatComponent>(playerId);
 		const auto* player = entities.GetComponentPtr<SCENE::TransformComponent>(playerId);
 		if (!combat || !combat->enabled || !player || room->enemyIds.empty()) continue;
 		const Vector3 position = player->transform.translate;
-		const Vector3 direction = DirectionToNearestEnemy(entities, *room, position, { 0.0f, 0.0f, 1.0f });
+		const auto* enemy = FindNearestEnemy(entities, *room, position);
+		if (!enemy) continue;
+		Vector3 direction = enemy->transform.translate - position;
+		direction.y = 0.0f;
+		direction = direction.LengthSq() > 1.0e-8f ? direction.Normalize() : Vector3{ 0.0f, 0.0f, 1.0f };
 		const float radius = (std::max)(combat->ballRadius, 0.01f);
 		const std::string ballGroup = combat->ballCollisionGroup;
 		// 新しいエンティティの追加で各ストレージが移動し得るため、必要な値を先に退避する。
@@ -294,7 +374,7 @@ void QFE::GAMESYSTEM::RicochetCombatSystem(FRAMEWORK::WindowsQuickForgeEngineSys
 	}
 
 	entities.Each<STG::RicochetBallComponent>([&](uint32_t ballId, STG::RicochetBallComponent& ball) {
-		auto* room = entities.GetComponentPtr<STG::EncounterRoomComponent>(ball.roomId);
+		auto* room = entities.GetComponentPtr<STG::RoomComponent>(ball.roomId);
 		auto* player = entities.GetComponentPtr<SCENE::TransformComponent>(ball.ownerId);
 		auto* transform = entities.GetComponentPtr<SCENE::TransformComponent>(ballId);
 		auto* combat = entities.GetComponentPtr<STG::RicochetCombatComponent>(ball.ownerId);
@@ -304,7 +384,8 @@ void QFE::GAMESYSTEM::RicochetCombatSystem(FRAMEWORK::WindowsQuickForgeEngineSys
 		}
 		Vector3& position = transform->transform.translate;
 		if (room->cleared) {
-			// クリア後は敵や壁との反射を終え、プレイヤーに戻ってから消える。
+			// クリア後は地面にある球を残し、動いている球だけをプレイヤーへ戻す。
+			if (ball.phase == RicochetBallPhase::Grounded) return;
 			const Vector3 toPlayer = player->transform.translate - position;
 			const float distance = toPlayer.Length();
 			const float step = (std::max)(combat->returnSpeed, 0.01f) * dt;
@@ -314,6 +395,40 @@ void QFE::GAMESYSTEM::RicochetCombatSystem(FRAMEWORK::WindowsQuickForgeEngineSys
 		}
 		float remainingTime = dt;
 		for (int iteration = 0; iteration < 16 && remainingTime > 1.0e-7f; ++iteration) {
+			if (ball.phase != RicochetBallPhase::Flying) {
+				const bool landingNow = ball.phase == RicochetBallPhase::Landing;
+				if (landingNow) {
+					const float duration = (std::max)(combat->landingDuration, 0.01f);
+					const float elapsed = (std::min)(remainingTime, (std::max)(duration - ball.landingElapsed, 0.0f));
+					ball.landingElapsed += elapsed;
+					remainingTime -= elapsed;
+					const float progress = std::clamp(ball.landingElapsed / duration, 0.0f, 1.0f);
+					// 指定した時間の半分で最高点に達し、残りの半分で着地点まで落ちる。
+					position = ball.landingStart + (ball.landingPosition - ball.landingStart) * progress;
+					const float peakHeight = (std::max)(ball.landingStart.y, ball.landingPosition.y) + (std::max)(combat->landingArcHeight, 0.0f);
+					position.y = progress < 0.5f
+						? MATH::EaseOut(ball.landingStart.y, peakHeight, progress * 2.0f)
+						: MATH::EaseIn(peakHeight, ball.landingPosition.y, progress * 2.0f - 1.0f);
+					if (progress < 1.0f) break;
+					position = ball.landingPosition;
+				}
+				const auto offset = position - player->transform.translate;
+				const auto* enemy = CanReturnBall(entities, ball.ownerId, *combat, *sphere, offset, groups)
+					? FindNearestEnemy(entities, *room, player->transform.translate) : nullptr;
+				if (!enemy) {
+					ball.phase = RicochetBallPhase::Grounded;
+					break;
+				}
+				// 敵はプレイヤーを基準に選び、球は着地点から選んだ敵へ飛ばす。
+				const auto aim = enemy->transform.translate - position;
+				ball.direction = aim.LengthSq() > 1.0e-8f ? aim.Normalize() : ball.direction;
+				ball.phase = RicochetBallPhase::Flying;
+				// 着地と同時に打ち返せた場合だけ、次の命中と飛び出し速度を強化する。
+				ball.empowered = landingNow;
+				ball.hitSpeedRemaining = landingNow ? (std::max)(combat->hitSpeedDuration, 0.0f) : 0.0f;
+				BeginSpin(entities, ball.ownerId, *combat, offset, ball.direction);
+				continue;
+			}
 			const float baseSpeed = (std::max)(combat->ballSpeed, 0.0f);
 			if (baseSpeed <= 0.0f) {
 				ball.hitSpeedRemaining = (std::max)(0.0f, ball.hitSpeedRemaining - remainingTime);
@@ -370,28 +485,6 @@ void QFE::GAMESYSTEM::RicochetCombatSystem(FRAMEWORK::WindowsQuickForgeEngineSys
 					hitTime = time; hitNormal = normal; hitEnemy = UINT32_MAX; hit = true;
 				}
 			});
-			const float returnRadius = (std::max)(combat->returnDistance, sphere->radius);
-			if ((position - player->transform.translate).LengthSq() > returnRadius * returnRadius) ball.canReturn = true;
-			float returnTime = 0.0f; Vector3 returnNormal{};
-			bool returnAllowed = true;
-			if (const auto* playerSphere = entities.GetComponentPtr<SCENE::SphereColliderComponent>(ball.ownerId))
-				returnAllowed = groups.Allows(sphere->collisionGroup, sphere->mask, playerSphere->collisionGroup, playerSphere->mask);
-			else if (const auto* playerBox = entities.GetComponentPtr<SCENE::OBBColliderComponent>(ball.ownerId))
-				returnAllowed = groups.Allows(sphere->collisionGroup, sphere->mask, playerBox->collisionGroup, playerBox->mask);
-			else if (const auto* playerAabb = entities.GetComponentPtr<SCENE::AABBColliderComponent>(ball.ownerId))
-				returnAllowed = groups.Allows(sphere->collisionGroup, sphere->mask, playerAabb->collisionGroup, playerAabb->mask);
-			if (returnAllowed && ball.canReturn && SweepSphere(position, movement, player->transform.translate, returnRadius, returnTime, returnNormal) && returnTime <= hitTime) {
-				position += movement * returnTime;
-				const float elapsed = segmentTime * returnTime;
-				remainingTime -= elapsed;
-				const Vector3 impactOffset = position - player->transform.translate;
-				ball.direction = DirectionToNearestEnemy(entities, *room, player->transform.translate, returnNormal);
-				ball.canReturn = false;
-				BeginSpin(entities, ball.ownerId, *combat, impactOffset, ball.direction);
-				// 連続して打ち返した場合も速度を重ねず、残り時間だけ更新する。
-				ball.hitSpeedRemaining = (std::max)(combat->hitSpeedDuration, 0.0f);
-				continue;
-			}
 			position += movement * hitTime;
 			const float elapsed = segmentTime * hitTime;
 			remainingTime = (std::max)(0.0f, remainingTime - elapsed);
@@ -402,12 +495,51 @@ void QFE::GAMESYSTEM::RicochetCombatSystem(FRAMEWORK::WindowsQuickForgeEngineSys
 				const auto* owner = entities.GetComponentPtr<STG::StatusComponent>(ball.ownerId);
 				if (enemy && owner) {
 					const uint32_t previousHealth = enemy->health;
-					enemy->health = owner->attackPower >= enemy->health ? 0 : enemy->health - owner->attackPower;
+					// 2 倍してから HP と比較し、大きな攻撃力でも桁あふれを起こさない。
+					const uint64_t damage = static_cast<uint64_t>(owner->attackPower) * (ball.empowered ? 2u : 1u);
+					enemy->health = damage >= enemy->health ? 0 : enemy->health - static_cast<uint32_t>(damage);
 					if (enemy->health < previousHealth) TriggerDamageMotion(entities, hitEnemy);
 				}
+				StartLanding(entities, *room, ball, position, sphere->radius);
+				continue;
 			}
 			ball.direction = ball.direction - hitNormal * (2.0f * Dot(ball.direction, hitNormal));
 			position += hitNormal * 1.0e-4f;
 		}
 	});
+}
+
+void QFE::GAME::UpdateRicochetLandingMarkers(FRAMEWORK::WindowsQuickForgeEngineSystems& systems,
+	const FRAMEWORK::WindowsEngineResources& resources) {
+	if (!systems.sceneManager) return;
+	auto& scene = *systems.sceneManager;
+	const bool showMarkers = !resources.gamePaused && !FRAMEWORK::HasActiveMovie(scene) && !FRAMEWORK::HasActiveDeathScreen(scene);
+	for (const auto sceneId : scene.GetSceneIds()) {
+		auto* entities = scene.GetSceneEntityManager(sceneId);
+		if (!entities || !entities->HasComponentStorage<STG::RicochetLandingMarkerComponent>()) continue;
+		const bool showInScene = showMarkers && scene.IsSceneVisible(sceneId);
+		const auto canShow = [&](const STG::RicochetBallComponent* ball) {
+			if (!showInScene || !ball || ball->phase != RicochetBallPhase::Landing) return false;
+			const auto* room = entities->GetComponentPtr<STG::RoomComponent>(ball->roomId);
+			const auto* combat = entities->GetComponentPtr<STG::RicochetCombatComponent>(ball->ownerId);
+			return room && !room->cleared && combat && combat->enabled;
+		};
+		std::unordered_set<uint32_t> markedBalls;
+		entities->Each<STG::RicochetLandingMarkerComponent>([&](uint32_t id, const STG::RicochetLandingMarkerComponent& marker) {
+			const auto* ball = entities->GetComponentPtr<STG::RicochetBallComponent>(marker.ballId);
+			if (canShow(ball) && ball->landingSequence == marker.landingSequence) {
+				markedBalls.insert(marker.ballId);
+				return;
+			}
+			// エンティティ削除はフレーム終了時なので、着地したフレームから描画対象を外す。
+			entities->RemoveComponent<SCENE::ModelRenderComponent>(id);
+			entities->RemoveEntity(id);
+		});
+		std::vector<uint32_t> pending;
+		entities->Each<STG::RicochetBallComponent>([&](uint32_t ballId, const STG::RicochetBallComponent& ball) {
+			if (canShow(&ball) && !markedBalls.contains(ballId)) pending.push_back(ballId);
+		});
+		// 球の列挙が済んでから描画用エンティティを追加する。
+		for (uint32_t ballId : pending) SpawnLandingRing(*entities, ballId);
+	}
 }

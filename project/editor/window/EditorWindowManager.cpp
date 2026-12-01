@@ -310,7 +310,7 @@ void QFE::EDITOR::EditorWindowManager::Draw(EditorCommandList& commandList, QFE:
 		if (ImGui::BeginMenu("View")) {
 			#if defined(QFE_MODE_DEBUG) || defined(QFE_MODE_DEVELOPMENT)
 			ImGui::MenuItem("Show Colliders", nullptr, &resources.showColliders);
-			ImGui::MenuItem("Show Camera Rooms", nullptr, &resources.showCameraRooms);
+			ImGui::MenuItem("Show Room Bounds", nullptr, &resources.showRoomBounds);
 			#endif
 			ImGui::MenuItem("Show Spline Paths", nullptr, &resources.showSplinePaths);
 			ImGui::EndMenu();
@@ -338,7 +338,7 @@ void QFE::EDITOR::EditorWindowManager::Draw(EditorCommandList& commandList, QFE:
 					if (!runtimeNetwork_ || !QFE::FRAMEWORK::NETWORK::ListenLocal(runtimeNetwork_.get(), port)) {
 						QFE_LOG("Failed to listen for the runtime connection.", QFE::LogLevel::Error);
 						runtimeNetwork_.reset();
-					} else if (!QFE::ProcessUtil::LaunchExe(L"Runtime.exe", L"--project \"" + QFE::FRAMEWORK::ASSETS::GetProjectRoot().wstring() + L"\" --scene \"" + selectedFilePath + L"\"" + (resources.showColliders ? L" --colliders=on" : L" --colliders=off") + (resources.showCameraRooms ? L" --camera-rooms=on" : L" --camera-rooms=off") + (resources.showSplinePaths ? L" --spline-paths=on" : L" --spline-paths=off") + L" --log-host 127.0.0.1 --log-port " + std::to_wstring(port))) {
+					} else if (!QFE::ProcessUtil::LaunchExe(L"Runtime.exe", L"--project \"" + QFE::FRAMEWORK::ASSETS::GetProjectRoot().wstring() + L"\" --scene \"" + selectedFilePath + L"\"" + (resources.showColliders ? L" --colliders=on" : L" --colliders=off") + (resources.showRoomBounds ? L" --room-bounds=on" : L" --room-bounds=off") + (resources.showSplinePaths ? L" --spline-paths=on" : L" --spline-paths=off") + L" --log-host 127.0.0.1 --log-port " + std::to_wstring(port))) {
 						QFE_LOG("Failed to launch the runtime.", QFE::LogLevel::Error);
 						runtimeNetwork_.reset();
 					} else {

@@ -1,5 +1,5 @@
 #include "game/shooting/systems/ShootingSystem.h"
-#include "game/shooting/ShootingGame.h"
+#include "game/shooting/ShootingGameModule.h"
 #include "game/shooting/components/AllShootingComponents.h"
 #include "components/AllComponent.h"
 #include "ecs/entity/EntityManager.h"
@@ -27,7 +27,7 @@ int main() {
 	registry->RegisterComponent<STG::DamageMotionComponent>("DamageMotionComponent");
 	registry->RegisterComponent<STG::EnemyAttackComponent>("EnemyAttackComponent");
 	registry->RegisterComponent<STG::EnemyBulletComponent>("EnemyBulletComponent");
-	registry->RegisterComponent<STG::EncounterRoomComponent>("EncounterRoomComponent");
+	registry->RegisterComponent<STG::RoomComponent>("RoomComponent");
 	registry->Freeze();
 	FRAMEWORK::WindowsQuickForgeEngineSystems systems;
 	systems.componentRegistry = registry;
@@ -50,7 +50,8 @@ int main() {
 	entities.AddDefaultComponent<STG::StatusComponent>(enemy).attackPower = 9;
 	entities.AddDefaultComponent<STG::EnemyAttackComponent>(enemy).shotInterval = 0.5f;
 	const uint32_t roomId = entities.CreateEntity();
-	auto& room = entities.AddDefaultComponent<STG::EncounterRoomComponent>(roomId);
+	auto& room = entities.AddDefaultComponent<STG::RoomComponent>(roomId);
+	room.roomType = "Enemy";
 	room.enemyIds.push_back(enemy);
 
 	// 戦闘開始前は発射せず、開始後は指定間隔でプレイヤーへ発射する。

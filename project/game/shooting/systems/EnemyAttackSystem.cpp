@@ -98,8 +98,8 @@ void QFE::GAMESYSTEM::EnemyAttackSystem(FRAMEWORK::WindowsQuickForgeEngineSystem
 		const auto* status = entities.GetComponentPtr<STG::StatusComponent>(id);
 		if (status && status->health == 0) return;
 		bool inActiveRoom = false;
-		entities.Each<STG::EncounterRoomComponent>([&](uint32_t, STG::EncounterRoomComponent& room) {
-			if (room.enabled && room.combatStarted && !room.cleared &&
+		entities.Each<STG::RoomComponent>([&](uint32_t, STG::RoomComponent& room) {
+			if (room.IsEncounterEnabled() && room.combatStarted && !room.cleared &&
 				std::find(room.enemyIds.begin(), room.enemyIds.end(), id) != room.enemyIds.end()) inActiveRoom = true;
 		});
 		if (!inActiveRoom) return;

@@ -23,6 +23,8 @@ namespace QFE::FRAMEWORK {
 		EngineConfig config;
 		void ApplyConfig(bool editor) {
 			windowName = editor ? config.editorWindowName : config.runtimeWindowName;
+			// 編集中はムービーの自動再生待ちでもシーン全体を確認できるようにする。
+			showCinematicBars = !editor;
 			windowWidth = config.windowWidth; windowHeight = config.windowHeight;
 			assetDir = config.assetDir; modelDir = config.modelDir;
 			psDirName = config.psDirName; vsDirName = config.vsDirName;
@@ -103,9 +105,10 @@ namespace QFE::FRAMEWORK {
 		QFE::GRAPHIC::RenderTargetHandle finalRenderTargetHandle = QFE::GRAPHIC::RenderTargetHandle::SwapChain;
 
 		QFE::MATH::Matrix4x4 viewProj = QFE::MATH::Matrix4x4::MakeIdentity4x4();
+		bool showCinematicBars = true;
 		bool showColliders = true;
 		// 編集時に表示する補助線は種類ごとに切り替える。
-		bool showCameraRooms = true;
+		bool showRoomBounds = true;
 		bool showSplinePaths = true;
 		// 3D で作った補助線を各ビューの ImGui 描画へ渡す。毎フレーム作り直す。
 		std::vector<DebugLine> debugLines;

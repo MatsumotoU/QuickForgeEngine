@@ -15,6 +15,7 @@
 #include "components/CollisionGroupSettings.h"
 #include "components/CollisionTriggerComponent.h"
 #include "components/MovieComponent.h"
+#include "game/shooting/components/RoomComponent.h"
 #include "ecs/component/EntityUuid.h"
 #include "components/SceneSpawnComponent.h"
 
@@ -846,6 +847,15 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, uint32_t& value
 }
 
 void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, std::string& value) {
+	// 保存する部屋の種類を、戦闘側が扱う三つの値に限定する。
+	if (componentType_ == "RoomComponent" && name == "roomType") {
+		if (ImGui::BeginCombo("Room Type", value.c_str())) {
+			for (const char* option : { "Empty", "Enemy", "Boss" })
+				if (ImGui::Selectable(option, value == option)) value = option;
+			ImGui::EndCombo();
+		}
+		return;
+	}
 	if ((componentType_ == "TreasureChestComponent" && name == "itemAsset") ||
 		(componentType_ == "SceneEntitySpawnerComponent" && name == "entityAsset")) {
 		DrawResourceCombo(MakeLabel(name), value, {}, { ".entity" }, false, "None");
@@ -1039,6 +1049,11 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, MATH::Vector2& 
 }
 
 void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, MATH::Vector3& value) {
+	// 部屋の範囲は、中心から各辺までの距離を入力する。
+	if (componentType_ == "RoomComponent" && name == "halfExtents") {
+		ImGui::DragFloat3("Room Half Extents", &value.x, kDragSpeed);
+		return;
+	}
 	ImGui::DragFloat3(MakeLabel(name).c_str(), &value.x, kDragSpeed);
 }
 
@@ -1222,6 +1237,12 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, MATH::Bit32& va
 }
 
 void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, EntityReference& value) {
+	// ボス部屋の再生先は、同じシーンにあるムービーのみに絞る。
+	const bool isRoomMovie = componentType_ == "RoomComponent" && name == "clearMovie";
+	if (isRoomMovie && entityManager_) {
+		const auto* room = entityManager_->GetComponentPtr<QFE::STG::RoomComponent>(entityId_);
+		if (room && room->roomType != "Boss") return;
+	}
 	std::string preview = "None";
 	bool referenceResolved = value.IsEmpty();
 
@@ -1250,8 +1271,9 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, EntityReference
 
 	if (entityManager_ != nullptr) {
 		for (const uint32_t candidateId : entityManager_->GetActiveEntityIds()) {
-			if (candidateId == entityId_ ||
+			if ((candidateId == entityId_ && !isRoomMovie) ||
 				!entityManager_->HasComponent<QFE::SCENE::ObjectInfoComponent>(candidateId) ||
+				(isRoomMovie && !entityManager_->HasComponent<QFE::SCENE::MovieComponent>(candidateId)) ||
 				(componentType_ == "ParentComponent" && QFE::SCENE::WouldCreateParentCycle(*entityManager_, entityId_, candidateId))) {
 				continue;
 			}

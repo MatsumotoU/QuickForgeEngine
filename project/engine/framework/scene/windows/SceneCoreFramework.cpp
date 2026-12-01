@@ -1,5 +1,4 @@
 #include "framework/scene/SceneCoreFramework.h"
-#include "components/CameraRoomComponent.h"
 #include "components/InputControlComponent.h"
 #include "components/DeathScreenComponent.h"
 #include "components/MovieComponent.h"
@@ -112,8 +111,15 @@ float QFE::FRAMEWORK::UpdateDeathScreen(SCENE::SceneManager& scene, float realDe
 	if (std::isfinite(realDeltaTime) && realDeltaTime > 0.0f) active->elapsed += realDeltaTime;
 	return DeathScreenTimeScale(*active);
 }
-void QFE::FRAMEWORK::UpdateRoomCameras(EntityManager& entities, float deltaTime) {
-	if (deltaTime <= 0.0f) return;
+bool QFE::FRAMEWORK::IsInsideRoomBounds(const MATH::Vector3& position, const MATH::Vector3& center, const MATH::Vector3& halfExtents) {
+	const auto offset = position - center;
+	return std::abs(offset.x) <= std::abs(halfExtents.x) &&
+		std::abs(offset.y) <= std::abs(halfExtents.y) &&
+		std::abs(offset.z) <= std::abs(halfExtents.z);
+}
+
+void QFE::FRAMEWORK::UpdateRoomCameras(EntityManager& entities, float deltaTime, std::span<const RoomRegion> regions) {
+	if (deltaTime <= 0.0f || regions.empty()) return;
 	entities.Each<SCENE::RoomCameraComponent, SCENE::TransformComponent>(
 		[&](uint32_t cameraId, SCENE::RoomCameraComponent& camera, SCENE::TransformComponent& transform) {
 			if (!camera.enabled || camera.moveSpeed <= 0.0f || camera.target.IsEmpty()) return;
@@ -125,23 +131,22 @@ void QFE::FRAMEWORK::UpdateRoomCameras(EntityManager& entities, float deltaTime)
 				!entities.HasComponent<SCENE::TransformComponent>(targetId)) return;
 			const auto targetWorld = SCENE::GetWorldMatrix(entities, targetId);
 			const MATH::Vector3 target{ targetWorld.m[3][0], targetWorld.m[3][1], targetWorld.m[3][2] };
-			uint32_t selected = UINT32_MAX;
-			entities.Each<SCENE::CameraRoomComponent, SCENE::TransformComponent>(
-				[&](uint32_t id, SCENE::CameraRoomComponent& room, SCENE::TransformComponent&) {
-					const auto world = SCENE::GetWorldMatrix(entities, id);
-					if (std::abs(target.x - world.m[3][0]) > std::abs(room.halfExtents.x) ||
-						std::abs(target.y - world.m[3][1]) > std::abs(room.halfExtents.y) ||
-						std::abs(target.z - world.m[3][2]) > std::abs(room.halfExtents.z)) return;
-					// 重なった範囲では現在の部屋を優先し、境界上で揺れないようにする。
-					if (id == camera.currentRoom || selected == UINT32_MAX ||
-						(selected != camera.currentRoom && id < selected)) selected = id;
-				});
-			if (selected != UINT32_MAX) camera.currentRoom = selected;
-			if (camera.currentRoom == UINT32_MAX || !entities.IsActiveEntity(camera.currentRoom)) return;
-			const auto* room = entities.GetComponentPtr<SCENE::CameraRoomComponent>(camera.currentRoom);
-			if (!room || !entities.HasComponent<SCENE::TransformComponent>(camera.currentRoom)) return;
-			const auto world = SCENE::GetWorldMatrix(entities, camera.currentRoom);
-			const MATH::Vector3 destination = MATH::Vector3{ world.m[3][0], world.m[3][1], world.m[3][2] } + room->cameraOffset;
+			const RoomRegion* current = nullptr;
+			const RoomRegion* destinationRoom = nullptr;
+			for (const auto& room : regions) {
+				if (!room.cameraEnabled) continue;
+				if (room.entityId == camera.currentRoom) current = &room;
+				if (!IsInsideRoomBounds(target, room.center, room.halfExtents)) continue;
+				// 重なった範囲では現在の部屋を優先し、境界上で揺れないようにする。
+				if (room.entityId == camera.currentRoom || !destinationRoom ||
+					(destinationRoom->entityId != camera.currentRoom && room.entityId < destinationRoom->entityId)) {
+					destinationRoom = &room;
+				}
+			}
+			if (destinationRoom) camera.currentRoom = destinationRoom->entityId;
+			if (!destinationRoom) destinationRoom = current;
+			if (!destinationRoom || !entities.IsActiveEntity(camera.currentRoom)) return;
+			const auto destination = destinationRoom->center + destinationRoom->cameraOffset;
 			// フレーム時間によらず滑らかに近づき、目的位置を行き過ぎない。
 			const float blend = 1.0f - std::exp(-camera.moveSpeed * deltaTime);
 			transform.transform.translate += (destination - transform.transform.translate) * blend;

@@ -1,7 +1,7 @@
 #include "components/EngineComponentRegistration.h"
 #include "components/SceneEntitySpawnerComponent.h"
 #include "components/TransformHierarchy.h"
-#include "game/shooting/components/ShootingComponentRegistration.h"
+#include "game/shooting/ShootingComponentRegistration.h"
 #include "game/shooting/components/TreasureChestComponent.h"
 #include "framework/assets/AssetsCoreFramework.h"
 #include "framework/scene/SceneCoreFramework.h"

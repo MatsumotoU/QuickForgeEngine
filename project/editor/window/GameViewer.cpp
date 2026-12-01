@@ -1,10 +1,11 @@
 #include "GameViewer.h"
 #include "AssetDrop.h"
 #include "components/CameraComponent.h"
-#include "components/CameraRoomComponent.h"
 #include "components/ObjectInfoComponent.h"
+#include "components/TransformComponent.h"
 #include "components/TransformHierarchy.h"
 #include "framework/scene/SceneCoreFramework.h"
+#include "game/shooting/ShootingGameModule.h"
 #include <algorithm>
 #include <vector>
 
@@ -27,11 +28,11 @@ void QFE::EDITOR::GameViewer::Draw(std::set<uint32_t>&, EditorCommandList& comma
 	auto& entities = QFE::FRAMEWORK::GetSceneEntities(*sceneManager_);
 	struct RoomItem { std::string uuid; std::string name; };
 	std::vector<RoomItem> rooms;
-	entities.Each<SCENE::CameraRoomComponent, SCENE::ObjectInfoComponent>(
-		[&](uint32_t id, SCENE::CameraRoomComponent&, SCENE::ObjectInfoComponent& info) {
-			if (!info.uuid.empty() && entities.HasComponent<SCENE::TransformComponent>(id))
-				rooms.push_back({ info.uuid, info.name.empty() ? "Unnamed Room" : info.name });
-		});
+	for (const auto& region : GAME::CollectRoomRegions(entities)) {
+		if (!region.cameraEnabled) continue;
+		const auto* info = entities.GetComponentPtr<SCENE::ObjectInfoComponent>(region.entityId);
+		if (info && !info->uuid.empty()) rooms.push_back({ info->uuid, info->name.empty() ? "Unnamed Room" : info->name });
+	}
 	std::sort(rooms.begin(), rooms.end(), [](const RoomItem& a, const RoomItem& b) {
 		return a.name == b.name ? a.uuid < b.uuid : a.name < b.name;
 	});
@@ -39,7 +40,7 @@ void QFE::EDITOR::GameViewer::Draw(std::set<uint32_t>&, EditorCommandList& comma
 	if (!previewRoomUuid_.empty() && selected == rooms.end()) previewRoomUuid_.clear();
 	const char* label = previewRoomUuid_.empty() ? "Main Camera" : selected->name.c_str();
 	ImGui::SetNextItemWidth(220.0f);
-	if (ImGui::BeginCombo("Camera Room Preview", label)) {
+	if (ImGui::BeginCombo("Room Preview", label)) {
 		if (ImGui::Selectable("Main Camera", previewRoomUuid_.empty())) previewRoomUuid_.clear();
 		for (const auto& room : rooms) {
 			ImGui::PushID(room.uuid.c_str());
@@ -92,12 +93,13 @@ bool QFE::EDITOR::GameViewer::TryGetRoomPreview(MATH::Matrix4x4& viewProjection,
 	if (previewRoomUuid_.empty() || !sceneManager_ || !isActive_) return false;
 	auto& entities = QFE::FRAMEWORK::GetSceneEntities(*sceneManager_);
 	uint32_t roomId;
-	if (!SCENE::TryGetEntityIdByUuid(entities, previewRoomUuid_, roomId) ||
-		!entities.HasComponent<SCENE::CameraRoomComponent>(roomId) ||
-		!entities.HasComponent<SCENE::TransformComponent>(roomId)) return false;
-	const auto world = SCENE::GetWorldMatrix(entities, roomId);
-	const auto& room = entities.GetComponent<SCENE::CameraRoomComponent>(roomId);
-	const MATH::Vector3 position = MATH::Vector3{ world.m[3][0], world.m[3][1], world.m[3][2] } + room.cameraOffset;
+	if (!SCENE::TryGetEntityIdByUuid(entities, previewRoomUuid_, roomId)) return false;
+	// 実行時のカメラと同じ中心・オフセットからプレビュー位置を作る。
+	const auto regions = GAME::CollectRoomRegions(entities);
+	const auto room = std::find_if(regions.begin(), regions.end(),
+		[roomId](const auto& region) { return region.entityId == roomId && region.cameraEnabled; });
+	if (room == regions.end()) return false;
+	const auto position = room->center + room->cameraOffset;
 	bool foundCamera = false;
 	entities.Each<SCENE::CameraComponent>([&](uint32_t id, SCENE::CameraComponent& camera) {
 		if (!camera.isMainCamera || !entities.HasComponent<SCENE::TransformComponent>(id)) return;
