@@ -9,6 +9,7 @@
 #include "components/TransformHierarchy.h"
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 
 void QFE::FRAMEWORK::ForEachSceneEntities(SCENE::SceneManager& scene, const std::function<void(EntityManager&)>& callback) {
 	if (!callback) return;
@@ -120,6 +121,10 @@ bool QFE::FRAMEWORK::IsInsideRoomBounds(const MATH::Vector3& position, const MAT
 
 void QFE::FRAMEWORK::UpdateRoomCameras(EntityManager& entities, float deltaTime, std::span<const RoomRegion> regions) {
 	if (deltaTime <= 0.0f || regions.empty()) return;
+	constexpr float followRate = 0.25f;
+	constexpr float maxFollowAngle = 6.0f * std::numbers::pi_v<float> / 180.0f;
+	constexpr float fullTurn = 2.0f * std::numbers::pi_v<float>;
+	constexpr float minDirectionLengthSq = 1.0e-6f;
 	entities.Each<SCENE::RoomCameraComponent, SCENE::TransformComponent>(
 		[&](uint32_t cameraId, SCENE::RoomCameraComponent& camera, SCENE::TransformComponent& transform) {
 			if (!camera.enabled || camera.moveSpeed <= 0.0f || camera.target.IsEmpty()) return;
@@ -143,6 +148,7 @@ void QFE::FRAMEWORK::UpdateRoomCameras(EntityManager& entities, float deltaTime,
 					destinationRoom = &room;
 				}
 			}
+			const bool targetInsideRoom = destinationRoom != nullptr;
 			if (destinationRoom) camera.currentRoom = destinationRoom->entityId;
 			if (!destinationRoom) destinationRoom = current;
 			if (!destinationRoom || !entities.IsActiveEntity(camera.currentRoom)) return;
@@ -150,6 +156,26 @@ void QFE::FRAMEWORK::UpdateRoomCameras(EntityManager& entities, float deltaTime,
 			// フレーム時間によらず滑らかに近づき、目的位置を行き過ぎない。
 			const float blend = 1.0f - std::exp(-camera.moveSpeed * deltaTime);
 			transform.transform.translate += (destination - transform.transform.translate) * blend;
+
+			auto& rotation = transform.transform.rotate;
+			if (!camera.basePitchYaw) camera.basePitchYaw.emplace(rotation.x, rotation.y);
+			MATH::Vector2 pitchYaw = *camera.basePitchYaw;
+			const auto toCenter = destinationRoom->center - destination;
+			const auto toTarget = target - destination;
+			// 部屋を出たら基準角へ戻す。部屋の中心から見た差分だけを加え、元の構図を保つ。
+			if (targetInsideRoom && toCenter.LengthSq() > minDirectionLengthSq && toTarget.LengthSq() > minDirectionLengthSq) {
+				const auto centerAngles = MATH::Vector3::LookAt(destination, destinationRoom->center);
+				const auto targetAngles = MATH::Vector3::LookAt(destination, target);
+				pitchYaw.x += std::clamp((targetAngles.x - centerAngles.x) * followRate, -maxFollowAngle, maxFollowAngle);
+				// 真上・真下では左右の角度が定まらないため、その軸は基準角を使う。
+				if (toCenter.x * toCenter.x + toCenter.z * toCenter.z > minDirectionLengthSq &&
+					toTarget.x * toTarget.x + toTarget.z * toTarget.z > minDirectionLengthSq) {
+					const float yawDifference = std::remainder(targetAngles.y - centerAngles.y, fullTurn);
+					pitchYaw.y += std::clamp(yawDifference * followRate, -maxFollowAngle, maxFollowAngle);
+				}
+			}
+			rotation.x += (pitchYaw.x - rotation.x) * blend;
+			rotation.y += (pitchYaw.y - rotation.y) * blend;
 		});
 }
 

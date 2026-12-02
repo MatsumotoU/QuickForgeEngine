@@ -22,7 +22,7 @@ namespace QFE::GAMESYSTEM {
 	void TriggerDamageMotion(QFE::EntityManager& entities, uint32_t entityId);
 	/// @brief 被弾演出を進め、終了後に元の見た目へ戻す。
 	void UpdateDamageMotions(QFE::FRAMEWORK::WindowsQuickForgeEngineSystems& systems, float deltaTime);
-	/// @brief 入力による向きの更新前に、近くの球を向いて変形する。
+	/// @brief 打ち返せそうな落下中の球へ向き、入力による向きの更新前に構える。
 	void PrepareRicochetPlayers(QFE::FRAMEWORK::WindowsQuickForgeEngineSystems& systems, float deltaTime);
 	/// @brief 遭遇時の球の発射・反射・打ち返しと、戦闘終了後の回収を更新する。
 	void RicochetCombatSystem(QFE::FRAMEWORK::WindowsQuickForgeEngineSystems& systems, float deltaTime,

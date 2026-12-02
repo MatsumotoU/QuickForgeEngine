@@ -9,12 +9,12 @@
     "PostProcess": {
         "BloomEnabled": true,
         "BloomIntensity": 0.800000011920929,
-        "BloomRadius": 6.0,
+        "BloomRadius": 8.0,
         "BloomThreshold": 0.6499999761581421,
         "FogColor": [
-            0.5,
-            0.550000011920929,
-            0.6499999761581421
+            0.15802723169326782,
+            0.1280757188796997,
+            0.6372548937797546
         ],
         "FogEnabled": true,
         "FogRange": 75.0,

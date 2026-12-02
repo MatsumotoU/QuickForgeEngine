@@ -12,7 +12,7 @@ cbuffer PostProcessConstants : register(b0) {
     float fogRange;
     float fogEnabled;
     float3 cameraPosition;
-    float padding0;
+    uint pixelBlockSize;
     float3 fogColor;
     float padding1;
 };
@@ -59,13 +59,22 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID) {
     }
 
     const int2 pixel = int2(dispatchThreadId.xy);
-    float4 color = sceneColor.Load(int3(pixel, 0));
+    const uint2 imageSize = uint2(width, height);
+    int2 samplePixel = pixel;
+    if (pixelBlockSize > 1u) {
+        // 画面端の小さなブロックも、その範囲内の中央画素で代表させる。
+        const uint2 blockOrigin = dispatchThreadId.xy / pixelBlockSize * pixelBlockSize;
+        const uint2 blockExtent = min(uint2(pixelBlockSize, pixelBlockSize), imageSize - blockOrigin);
+        samplePixel = int2(blockOrigin + blockExtent / 2u);
+    }
+    // フォグ・ブルーム・ビネットも同じ座標で求め、ブロックの中の色を揃える。
+    float4 color = sceneColor.Load(int3(samplePixel, 0));
     if (bloomIntensity > 0.0f) {
-        color.rgb += CalculateBloom(pixel, int2(width, height) - 1, color.rgb) * bloomIntensity;
+        color.rgb += CalculateBloom(samplePixel, int2(imageSize) - 1, color.rgb) * bloomIntensity;
     }
     if (fogEnabled > 0.0f) {
         // G-bufferのwが0の画素は空や背景。距離のある3Dピクセルだけ霧をかける。
-        const float4 position = worldPosition.Load(int3(pixel, 0));
+        const float4 position = worldPosition.Load(int3(samplePixel, 0));
         if (position.w != 0.0f) {
             const float distanceToCamera = length(position.xyz - cameraPosition);
             const float fogAmount = smoothstep(0.0f, 1.0f, (distanceToCamera - fogStart) / fogRange);
@@ -74,7 +83,7 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID) {
     }
     if (vignetteIntensity > 0.0f) {
         // 画面中央を0、四隅を1として、暗くなる範囲を解像度に依存させない。
-        const float2 centerOffset = (float2(pixel) + 0.5f) / float2(width, height) * 2.0f - 1.0f;
+        const float2 centerOffset = (float2(samplePixel) + 0.5f) / float2(width, height) * 2.0f - 1.0f;
         const float radius = length(centerOffset) * 0.70710678f;
         color.rgb *= 1.0f - smoothstep(vignetteStart, 1.0f, radius) * vignetteIntensity;
     }

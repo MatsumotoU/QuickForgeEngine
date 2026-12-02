@@ -428,6 +428,11 @@ void QFE::EDITOR::EditorWindowManager::Draw(
 			ImGui::DragFloat("Fog Start Distance", &settings.fogStart, 0.1f, 0.0f, 10000.0f);
 			ImGui::DragFloat("Fog Range", &settings.fogRange, 0.1f, 0.01f, 10000.0f);
 			ImGui::ColorEdit3("Fog Color (Linear RGB)", settings.fogColor.data());
+			// ブロックの一辺を整数で選び、境界が半端な画素を横切らないようにする。
+			ImGui::Checkbox("Pixelation", &settings.pixelationEnabled);
+			ImGui::SliderInt("Pixel Block Size (px)", &settings.pixelBlockSize,
+				QFE::FRAMEWORK::ScenePostProcessSettings::minPixelBlockSize,
+				QFE::FRAMEWORK::ScenePostProcessSettings::maxPixelBlockSize, "%d", ImGuiSliderFlags_AlwaysClamp);
 		}
 		if (ImGui::Button("Save")) {
 			engineConfig_.directionalLightMaxNum = (std::clamp)(engineConfig_.directionalLightMaxNum, 1u, 4096u);

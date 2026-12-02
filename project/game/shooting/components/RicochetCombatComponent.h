@@ -11,7 +11,7 @@ namespace QFE::STG {
 		float ballSpeed = 8.0f; ///< 球の移動速度。
 		float ballRadius = 0.3f; ///< 球の見た目と当たり判定の半径。
 		std::string ballCollisionGroup = "All"; ///< 生成する球の当たり判定グループ。
-		float deformationDistance = 3.0f; ///< 球を向いて幅を広げる距離。
+		float deformationDistance = 3.0f; ///< 打ち返した瞬間に向きと幅を更新できる距離。
 		float deformationDuration = 0.2f; ///< 幅を広げる・戻す時間。0 以下なら即座に変形する。
 		float returnDistance = 1.5f; ///< 着地時・着地後に球を打ち出せる水平距離。
 		float landingDuration = 1.0f; ///< 命中から着地までの秒数。前半で上がり、後半で落ちる。
@@ -31,7 +31,10 @@ namespace QFE::STG {
 		float originalColliderX = 0.0f;
 		float spinStartRotation = 0.0f;
 		float spinDirection = 1.0f;
+		// 初弾の変形中は、同じ遭遇の発射を待つ。
+		uint32_t initialShotRoomId = UINT32_MAX;
 		bool spinning = false;
+		bool initialShotSpinning = false; ///< 初弾の回転が終わるまで体幅を保つ。
 		bool preparing = false;
 		bool deformed = false;
 		bool hasBoxCollider = false;

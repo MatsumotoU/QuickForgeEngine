@@ -76,6 +76,11 @@ namespace {
 		return (std::max)(combat.returnDistance, sphere.radius);
 	}
 
+	bool IsInReturnRange(const Vector3& offset, float radius) {
+		// 打ち返しと予備動作で同じ水平方向・高さの判定を使う。
+		return std::abs(offset.y) <= radius && offset.x * offset.x + offset.z * offset.z <= radius * radius;
+	}
+
 	void SpawnLandingRing(EntityManager& entities, uint32_t ballId) {
 		const auto& ball = entities.GetComponent<STG::RicochetBallComponent>(ballId);
 		const auto* combat = entities.GetComponentPtr<STG::RicochetCombatComponent>(ball.ownerId);
@@ -106,7 +111,7 @@ namespace {
 		const Vector3& offset, const SCENE::CollisionGroupSettings& groups) {
 		const float radius = LandingReturnRadius(combat, sphere);
 		// 着地時と着地後で同じ距離を使い、別の高さにいるプレイヤーは打ち返さない。
-		if (!combat.enabled || std::abs(offset.y) > radius || offset.x * offset.x + offset.z * offset.z > radius * radius) return false;
+		if (!combat.enabled || !IsInReturnRange(offset, radius)) return false;
 		const auto* status = entities.GetComponentPtr<STG::StatusComponent>(playerId);
 		if (status && status->health == 0) return false;
 		if (const auto* playerSphere = entities.GetComponentPtr<SCENE::SphereColliderComponent>(playerId))
@@ -178,6 +183,15 @@ namespace {
 			transform.transform.rotate.y = std::atan2(offset.x, offset.z);
 	}
 
+	void StartSpin(STG::RicochetCombatComponent& combat, float rotationY, float direction) {
+		// 初弾と打ち返しで、回転の開始角度と経過時間を同じ方法で記録する。
+		if (combat.spinning || combat.spinDuration <= 0.0f) return;
+		combat.spinDirection = direction;
+		combat.spinStartRotation = rotationY;
+		combat.spinElapsed = 0.0f;
+		combat.spinning = true;
+	}
+
 	void BeginSpin(EntityManager& entities, uint32_t playerId, STG::RicochetCombatComponent& combat,
 		const Vector3& impactOffset, const Vector3& outgoingDirection) {
 		auto* transform = entities.GetComponentPtr<SCENE::TransformComponent>(playerId);
@@ -187,28 +201,30 @@ namespace {
 			UpdateDeformation(entities, playerId, combat, true, 0.0f);
 			if (!combat.spinning) FaceBall(*transform, impactOffset);
 		}
-		if (combat.spinning || combat.spinDuration <= 0.0f) return;
 		// 球が触れた位置から発射方向へ押し出す向きに回す。真正面では球がある側を基準にする。
 		const float torque = impactOffset.z * outgoingDirection.x - impactOffset.x * outgoingDirection.z;
 		const float impactSide = std::abs(impactOffset.x) >= std::abs(impactOffset.z) ? impactOffset.x : impactOffset.z;
-		combat.spinDirection = std::abs(torque) > 1.0e-6f ? (torque > 0.0f ? 1.0f : -1.0f)
+		const float direction = std::abs(torque) > 1.0e-6f ? (torque > 0.0f ? 1.0f : -1.0f)
 			: (impactSide >= 0.0f ? 1.0f : -1.0f);
-		combat.spinStartRotation = transform->transform.rotate.y;
-		combat.spinElapsed = 0.0f;
-		combat.spinning = true;
+		StartSpin(combat, transform->transform.rotate.y, direction);
 	}
 
 	void UpdateSpin(EntityManager& entities, uint32_t id, STG::RicochetCombatComponent& combat, float deltaTime) {
 		combat.cooldownRemaining = (std::max)(0.0f, combat.cooldownRemaining - deltaTime);
 		if (!combat.spinning) return;
 		auto* transform = entities.GetComponentPtr<SCENE::TransformComponent>(id);
-		if (!transform) { combat.spinning = false; return; }
+		if (!transform) {
+			combat.spinning = false;
+			combat.initialShotSpinning = false;
+			return;
+		}
 		combat.spinElapsed += deltaTime;
 		const float progress = !combat.enabled || combat.spinDuration <= 0.0f ? 1.0f :
 			std::clamp(combat.spinElapsed / combat.spinDuration, 0.0f, 1.0f);
 		transform->transform.rotate.y = combat.spinStartRotation + combat.spinDirection * 6.28318530718f * progress;
 		if (progress < 1.0f) return;
 		combat.spinning = false;
+		combat.initialShotSpinning = false;
 	}
 }
 
@@ -286,24 +302,36 @@ void QFE::GAMESYSTEM::UpdateDamageMotions(FRAMEWORK::WindowsQuickForgeEngineSyst
 
 void QFE::GAMESYSTEM::PrepareRicochetPlayers(FRAMEWORK::WindowsQuickForgeEngineSystems& systems, float deltaTime) {
 	if (!systems.sceneManager) return;
+	constexpr float preparationRangeMultiplier = 1.3f;
 	auto& entities = FRAMEWORK::GetSceneEntities(*systems.sceneManager);
 	entities.Each<STG::RicochetCombatComponent>([&](uint32_t playerId, STG::RicochetCombatComponent& combat) {
+		// 初弾の変形は発射側で進め、発射後も一回転するまでは広げた幅を保つ。
+		if (combat.initialShotRoomId != UINT32_MAX || (combat.enabled && combat.initialShotSpinning)) return;
 		auto* player = entities.GetComponentPtr<SCENE::TransformComponent>(playerId);
 		float nearest = (std::numeric_limits<float>::max)();
 		Vector3 offset{};
-		if (combat.enabled && player) {
-			entities.Each<STG::RicochetBallComponent>([&](uint32_t ballId, STG::RicochetBallComponent& ball) {
+		const auto* status = entities.GetComponentPtr<STG::StatusComponent>(playerId);
+		if (combat.enabled && player && (!status || status->health > 0)) {
+			const float landingDuration = (std::max)(combat.landingDuration, 0.01f);
+			entities.Each<STG::RicochetBallComponent>([&](uint32_t ballId, const STG::RicochetBallComponent& ball) {
+				// 打ち返せる着地へ向かう球を選び、上昇中の球には構えない。
+				if (ball.ownerId != playerId || ball.phase != RicochetBallPhase::Landing ||
+					ball.landingElapsed < landingDuration * 0.5f) return;
 				const auto* room = entities.GetComponentPtr<STG::RoomComponent>(ball.roomId);
 				const auto* ballTransform = entities.GetComponentPtr<SCENE::TransformComponent>(ballId);
-				// 戦闘中に動いている球にだけ向きを合わせる。
-				if (ball.ownerId != playerId || ball.phase == RicochetBallPhase::Grounded || !room || room->cleared || !ballTransform) return;
-				const Vector3 difference = ballTransform->transform.translate - player->transform.translate;
+				const auto* sphere = entities.GetComponentPtr<SCENE::SphereColliderComponent>(ballId);
+				if (!room || room->cleared || !ballTransform || !sphere) return;
+				const float radius = LandingReturnRadius(combat, *sphere) * preparationRangeMultiplier;
+				const auto& playerPosition = player->transform.translate;
+				const Vector3 difference = ballTransform->transform.translate - playerPosition;
+				// 着地点が近く、球も広げた範囲に入った時点で、球の現在位置を向く。
+				if (radius <= 0.0f || !IsInReturnRange(ball.landingPosition - playerPosition, radius) ||
+					!IsInReturnRange(difference, radius)) return;
 				const float distance = difference.LengthSq();
 				if (distance < nearest) { nearest = distance; offset = difference; }
 			});
 		}
-		const float radius = (std::max)(combat.deformationDistance, 0.0f);
-		combat.preparing = player && radius > 0.0f && nearest <= radius * radius;
+		combat.preparing = nearest < (std::numeric_limits<float>::max)();
 		UpdateDeformation(entities, playerId, combat, combat.preparing, deltaTime);
 		if (combat.preparing && !combat.spinning) FaceBall(*player, offset);
 	});
@@ -341,19 +369,37 @@ void QFE::GAMESYSTEM::RicochetCombatSystem(FRAMEWORK::WindowsQuickForgeEngineSys
 	entities.Each<STG::RoomComponent>([&](uint32_t id, STG::RoomComponent& room) {
 		if (room.IsEncounterEnabled() && room.combatStarted && !room.cleared && !room.combatBallLaunched) rooms.push_back(id);
 	});
+	std::unordered_set<uint32_t> windingUpPlayers;
 	for (uint32_t roomId : rooms) {
 		auto* room = entities.GetComponentPtr<STG::RoomComponent>(roomId);
 		uint32_t playerId = UINT32_MAX;
 		if (!room || !SCENE::TryGetEntityIdByUuid(entities, room->player.uuid, playerId)) continue;
-		const auto* combat = entities.GetComponentPtr<STG::RicochetCombatComponent>(playerId);
-		const auto* player = entities.GetComponentPtr<SCENE::TransformComponent>(playerId);
-		if (!combat || !combat->enabled || !player || room->enemyIds.empty()) continue;
+		auto* combat = entities.GetComponentPtr<STG::RicochetCombatComponent>(playerId);
+		auto* player = entities.GetComponentPtr<SCENE::TransformComponent>(playerId);
+		const auto* status = entities.GetComponentPtr<STG::StatusComponent>(playerId);
+		if (!combat || !combat->enabled || !player || combat->spinning || (status && status->health == 0)) continue;
+		if (combat->initialShotRoomId != roomId && (combat->initialShotRoomId != UINT32_MAX || combat->preparing)) continue;
 		const Vector3 position = player->transform.translate;
 		const auto* enemy = FindNearestEnemy(entities, *room, position);
 		if (!enemy) continue;
 		Vector3 direction = enemy->transform.translate - position;
 		direction.y = 0.0f;
 		direction = direction.LengthSq() > 1.0e-8f ? direction.Normalize() : Vector3{ 0.0f, 0.0f, 1.0f };
+		FaceBall(*player, direction);
+		combat->preparing = true;
+		// 変形が完了した姿を描画してから発射する。時間が 0 以下ならその場で構えて撃つ。
+		const bool ready = combat->deformationDuration <= 0.0f ||
+			(combat->initialShotRoomId == roomId && combat->deformationProgress >= 1.0f);
+		UpdateDeformation(entities, playerId, *combat, true, dt);
+		if (!ready) {
+			combat->initialShotRoomId = roomId;
+			windingUpPlayers.insert(playerId);
+			continue;
+		}
+		combat->initialShotRoomId = UINT32_MAX;
+		// 初弾は打点がないため、敵を向いた姿勢から正方向へ一回転する。
+		StartSpin(*combat, player->transform.rotate.y, 1.0f);
+		combat->initialShotSpinning = combat->spinning;
 		const float radius = (std::max)(combat->ballRadius, 0.01f);
 		const std::string ballGroup = combat->ballCollisionGroup;
 		// 新しいエンティティの追加で各ストレージが移動し得るため、必要な値を先に退避する。
@@ -372,6 +418,13 @@ void QFE::GAMESYSTEM::RicochetCombatSystem(FRAMEWORK::WindowsQuickForgeEngineSys
 		auto& ball = entities.AddDefaultComponent<STG::RicochetBallComponent>(ballId);
 		ball.ownerId = playerId; ball.roomId = roomId; ball.direction = direction;
 	}
+	entities.Each<STG::RicochetCombatComponent>([&](uint32_t playerId, STG::RicochetCombatComponent& combat) {
+		// 発射前に遭遇が終わったり敵がいなくなったりした場合は、球を出さずに構えを解く。
+		if (combat.initialShotRoomId == UINT32_MAX || windingUpPlayers.contains(playerId)) return;
+		combat.initialShotRoomId = UINT32_MAX;
+		combat.preparing = false;
+		UpdateDeformation(entities, playerId, combat, false, dt);
+	});
 
 	entities.Each<STG::RicochetBallComponent>([&](uint32_t ballId, STG::RicochetBallComponent& ball) {
 		auto* room = entities.GetComponentPtr<STG::RoomComponent>(ball.roomId);

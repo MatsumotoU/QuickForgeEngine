@@ -99,11 +99,55 @@ int main() {
 	room.player.uuid = playerUuid; room.combatStarted = true;
 	room.enemyIds.push_back(fartherEnemy); room.enemyIds.push_back(enemy);
 
-	// 最初の命中は通常ダメージ。球は部屋に設定した着地点へ跳ね上がる。
-	GAMESYSTEM::RicochetCombatSystem(systems, 0.5f, groups);
+	// 初弾は敵を向き、体が広がりきった姿を見せてから発射する。
+	const auto& playerPose = entities.GetComponent<SCENE::TransformComponent>(player).transform;
+	GAMESYSTEM::PrepareRicochetPlayers(systems, 0.1f);
+	GAMESYSTEM::RicochetCombatSystem(systems, 0.1f, groups);
+	assert(combat.preparing && !room.combatBallLaunched);
+	assert(std::abs(playerPose.rotate.y - MATH::DegreesToRadians(90.0f)) < 1.0e-4f);
+	assert(std::abs(playerPose.scale.x - 1.5f) < 1.0e-4f);
+
+	// 発射前に戦闘が終わったら構えを解き、次の遭遇で最初から構えられる。
+	room.cleared = true;
+	GAMESYSTEM::PrepareRicochetPlayers(systems, 0.1f);
+	GAMESYSTEM::RicochetCombatSystem(systems, 0.1f, groups);
+	assert(!combat.preparing && !room.combatBallLaunched);
+	assert(std::abs(playerPose.scale.x - 1.0f) < 1.0e-4f);
+	room.cleared = false;
+	for (int frame = 0; frame < 2; ++frame) {
+		GAMESYSTEM::PrepareRicochetPlayers(systems, 0.1f);
+		GAMESYSTEM::RicochetCombatSystem(systems, 0.1f, groups);
+		assert(!room.combatBallLaunched);
+	}
+	assert(std::abs(playerPose.scale.x - 2.0f) < 1.0e-4f);
+	GAMESYSTEM::PrepareRicochetPlayers(systems, 0.01f);
+	GAMESYSTEM::RicochetCombatSystem(systems, 0.01f, groups);
+	assert(room.combatBallLaunched && combat.spinning);
 	uint32_t ballId = UINT32_MAX;
-	entities.Each<STG::RicochetBallComponent>([&](uint32_t id, STG::RicochetBallComponent&) { ballId = id; });
+	entities.Each<STG::RicochetBallComponent>([&](uint32_t id, STG::RicochetBallComponent&) {
+		assert(ballId == UINT32_MAX);
+		ballId = id;
+	});
 	assert(ballId != UINT32_MAX);
+	assert(entities.GetComponent<STG::RicochetBallComponent>(ballId).direction.x > 0.0f);
+
+	// 発射後は体を広げたまま一回転し、回り終わってから元の幅へ戻る。
+	const auto& spinningPose = entities.GetComponent<SCENE::TransformComponent>(player).transform;
+	const float firstShotRotation = spinningPose.rotate.y;
+	const float halfSpin = combat.spinDuration * 0.5f;
+	GAMESYSTEM::PrepareRicochetPlayers(systems, halfSpin);
+	GAMESYSTEM::RicochetCombatSystem(systems, halfSpin, groups);
+	assert(combat.spinning && std::abs(spinningPose.scale.x - 2.0f) < 1.0e-4f);
+	assert(std::abs(spinningPose.rotate.y - firstShotRotation - MATH::DegreesToRadians(180.0f)) < 1.0e-4f);
+	GAMESYSTEM::PrepareRicochetPlayers(systems, halfSpin);
+	GAMESYSTEM::RicochetCombatSystem(systems, halfSpin, groups);
+	assert(!combat.spinning && std::abs(spinningPose.scale.x - 2.0f) < 1.0e-4f);
+	assert(std::abs(spinningPose.rotate.y - firstShotRotation - MATH::DegreesToRadians(360.0f)) < 1.0e-4f);
+	GAMESYSTEM::PrepareRicochetPlayers(systems, combat.deformationDuration);
+	assert(std::abs(spinningPose.scale.x - 1.0f) < 1.0e-4f);
+
+	// 最初の命中は通常ダメージで着地点へ跳ね上がる。
+	GAMESYSTEM::RicochetCombatSystem(systems, 0.49f - combat.spinDuration, groups);
 	auto& ball = entities.GetComponent<STG::RicochetBallComponent>(ballId);
 	auto& ballTransform = entities.GetComponent<SCENE::TransformComponent>(ballId).transform;
 	assert(entities.GetComponent<STG::StatusComponent>(enemy).health == 2);
@@ -157,12 +201,28 @@ int main() {
 	activeTransform = savedTransform;
 	activeBall = savedBall;
 
-	// 球の近くで向きを合わせ、幅とコライダーを滑らかに広げる。
-	activeTransform.translate = { 2.4f, 0.0f, 0.0f };
+	// 打ち返し半径 1.5 の 1.3 倍は 1.95。着地に向かう球がそこへ入ったら構える。
+	activeTransform.translate = { 1.96f, 0.0f, 0.0f };
+	GAMESYSTEM::PrepareRicochetPlayers(systems, 0.05f);
+	assert(!combat.preparing);
+	activeTransform.translate = { 1.94f, 0.0f, 0.0f };
+	activeBall.landingPosition.x = 3.0f;
+	GAMESYSTEM::PrepareRicochetPlayers(systems, 0.05f);
+	assert(!combat.preparing);
+	activeBall.landingPosition = savedBall.landingPosition;
+	activeBall.landingElapsed = combat.landingDuration * 0.25f;
+	GAMESYSTEM::PrepareRicochetPlayers(systems, 0.05f);
+	assert(!combat.preparing);
+	activeBall.landingElapsed = savedBall.landingElapsed;
 	GAMESYSTEM::PrepareRicochetPlayers(systems, 0.05f);
 	assert(entities.GetComponent<STG::RicochetCombatComponent>(player).preparing);
 	assert(std::abs(entities.GetComponent<SCENE::OBBColliderComponent>(player).halfExtents.x - 0.5625f) < 1.0e-4f);
 	assert(std::abs(entities.GetComponent<SCENE::TransformComponent>(player).transform.rotate.y - 1.5707963f) < 1.0e-4f);
+	// 構えの範囲に入っていても、着地後の打ち返しには従来の半径を使う。
+	activeBall.phase = STG::RicochetBallPhase::Grounded;
+	GAMESYSTEM::RicochetCombatSystem(systems, 0.01f, groups);
+	assert(activeBall.phase == STG::RicochetBallPhase::Grounded);
+	activeBall = savedBall;
 	activeTransform = savedTransform;
 
 	// 着地した瞬間に範囲内なら最も近い敵へ飛び、同じフレームの残り時間から加速する。
@@ -276,8 +336,13 @@ int main() {
 	assert(entities.GetComponent<SCENE::TransformComponent>(player).transform.translate.x < 0.0f);
 
 	// クリア後は即座に消えず、プレイヤーまで戻ってから削除される。
-	entities.GetComponent<SCENE::TransformComponent>(ballId).transform.translate =
-		entities.GetComponent<SCENE::TransformComponent>(player).transform.translate + MATH::Vector3{ 0.25f, 0.0f, 0.0f };
+	const auto nearbyLanding = entities.GetComponent<SCENE::TransformComponent>(player).transform.translate
+		+ MATH::Vector3{ 0.25f, 0.0f, 0.0f };
+	entities.GetComponent<SCENE::TransformComponent>(ballId).transform.translate = nearbyLanding;
+	auto& returningBall = entities.GetComponent<STG::RicochetBallComponent>(ballId);
+	returningBall.phase = STG::RicochetBallPhase::Landing;
+	returningBall.landingPosition = nearbyLanding;
+	returningBall.landingElapsed = combat.landingDuration * 0.75f;
 	GAMESYSTEM::PrepareRicochetPlayers(systems, 0.2f);
 	assert(entities.GetComponent<STG::RicochetCombatComponent>(player).deformed);
 	entities.GetComponent<STG::RoomComponent>(roomId).cleared = true;

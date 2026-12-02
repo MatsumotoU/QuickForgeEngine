@@ -4,6 +4,7 @@
 #include "graphics/interface/ComputePostProcess.h"
 #include "graphics/interface/DirectXRenderFramework.h"
 #include "graphics/interface/DirectXResourceFramework.h"
+#include <algorithm>
 
 using namespace QFE::FRAMEWORK;
 using namespace QFE::GRAPHIC;
@@ -13,7 +14,8 @@ namespace {
 	struct PostProcessConstants {
 		float vignetteIntensity, vignetteStart, bloomThreshold, bloomIntensity;
 		float bloomRadius, fogStart, fogRange, fogEnabled;
-		float cameraPosition[3], padding0;
+		float cameraPosition[3];
+		uint32_t pixelBlockSize;
 		float fogColor[3], padding1;
 	};
 	static_assert(sizeof(PostProcessConstants) == 64);
@@ -42,11 +44,16 @@ DirectXResourceHandle ScenePostProcess::Apply(IGraphicEngine& engine,
 	if (constants == nullptr) {
 		return sceneColor;
 	}
+	// 無効時は1画素単位で読み込み、他のポストエフェクトと同じCSを使う。
+	const uint32_t pixelBlockSize = settings.pixelationEnabled
+		? static_cast<uint32_t>((std::clamp)(settings.pixelBlockSize,
+			ScenePostProcessSettings::minPixelBlockSize, ScenePostProcessSettings::maxPixelBlockSize))
+		: 1u;
 	*constants = {
 		settings.vignetteEnabled ? settings.vignetteIntensity : 0.0f, settings.vignetteStart,
 		settings.bloomThreshold, settings.bloomEnabled ? settings.bloomIntensity : 0.0f,
 		settings.bloomRadius, settings.fogStart, settings.fogRange, settings.fogEnabled ? 1.0f : 0.0f,
-		{ cameraPosition.x, cameraPosition.y, cameraPosition.z }, 0.0f,
+		{ cameraPosition.x, cameraPosition.y, cameraPosition.z }, pixelBlockSize,
 		{ settings.fogColor[0], settings.fogColor[1], settings.fogColor[2] }, 0.0f,
 	};
 	return ComputePostProcess(engine).Execute(pso_, sceneColor, output_, handle, { worldPosition })

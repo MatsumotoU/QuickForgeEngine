@@ -272,12 +272,41 @@ int main() {
 	const auto cameraTargetUuid = entities.AddDefaultComponent<SCENE::ObjectInfoComponent>(cameraTargetId).uuid;
 	entities.AddDefaultComponent<SCENE::TransformComponent>(cameraTargetId).transform.translate.x = 100.0f;
 	const auto cameraId = entities.CreateEntity();
-	entities.AddDefaultComponent<SCENE::TransformComponent>(cameraId);
+	entities.AddDefaultComponent<SCENE::TransformComponent>(cameraId).transform.rotate = { 0.9f, 0.0f, 0.15f };
 	auto& camera = entities.AddDefaultComponent<SCENE::RoomCameraComponent>(cameraId);
 	camera.target.uuid = cameraTargetUuid;
 	FRAMEWORK::UpdateRoomCameras(entities, 10.0f, GAME::CollectRoomRegions(entities));
 	assert(camera.currentRoom == emptyRoomId);
-	assert(std::abs(entities.GetComponent<SCENE::TransformComponent>(cameraId).transform.translate.x - 102.0f) < 1.0e-4f);
+	{
+		const auto& pose = entities.GetComponent<SCENE::TransformComponent>(cameraId).transform;
+		auto& targetPosition = entities.GetComponent<SCENE::TransformComponent>(cameraTargetId).transform.translate;
+		const auto regions = GAME::CollectRoomRegions(entities);
+		const MATH::Vector3 roomCameraPosition{ 102.0f, 8.0f, -4.0f };
+		const float maxFollowAngle = MATH::DegreesToRadians(6.0f);
+		constexpr float tolerance = 1.0e-4f;
+		assert((pose.translate - roomCameraPosition).LengthSq() < tolerance * tolerance);
+		assert(std::abs(pose.rotate.x - 0.9f) < tolerance && std::abs(pose.rotate.y) < tolerance);
+
+		// プレイヤーが動いた方向へ徐々に向き、追従しても位置と傾きは変わらない。
+		targetPosition = { 106.0f, 0.0f, 5.0f };
+		FRAMEWORK::UpdateRoomCameras(entities, 0.05f, regions);
+		assert(pose.rotate.y > 0.0f && pose.rotate.y < maxFollowAngle);
+		assert(pose.rotate.x < 0.9f && pose.rotate.x > 0.9f - maxFollowAngle);
+		FRAMEWORK::UpdateRoomCameras(entities, 10.0f, regions);
+		assert(std::abs(pose.rotate.y - maxFollowAngle) < tolerance);
+		FRAMEWORK::UpdateRoomCameras(entities, 10.0f, regions);
+		assert(std::abs(pose.rotate.y - maxFollowAngle) < tolerance);
+
+		targetPosition = { 94.0f, 0.0f, -5.0f };
+		FRAMEWORK::UpdateRoomCameras(entities, 10.0f, regions);
+		assert(std::abs(pose.rotate.y + maxFollowAngle) < tolerance);
+		targetPosition = { 130.0f, 0.0f, 0.0f };
+		FRAMEWORK::UpdateRoomCameras(entities, 10.0f, regions);
+		assert(camera.currentRoom == emptyRoomId);
+		assert(std::abs(pose.rotate.x - 0.9f) < tolerance && std::abs(pose.rotate.y) < tolerance);
+		assert(std::abs(pose.rotate.z - 0.15f) < tolerance);
+		assert((pose.translate - roomCameraPosition).LengthSq() < tolerance * tolerance);
+	}
 
 	const auto bossRoomId = entities.CreateEntity();
 	entities.AddDefaultComponent<SCENE::TransformComponent>(bossRoomId).transform.translate.x = 300.0f;

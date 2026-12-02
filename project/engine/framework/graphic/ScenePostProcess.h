@@ -12,6 +12,9 @@ namespace QFE::GRAPHIC {
 namespace QFE::FRAMEWORK {
 	/// @brief 3Dシーンに適用する効果の設定。旧設定でも従来の映像になるよう無効から始める。
 	struct ScenePostProcessSettings {
+		static constexpr int minPixelBlockSize = 2;
+		static constexpr int maxPixelBlockSize = 32;
+
 		bool vignetteEnabled = false;
 		float vignetteIntensity = 0.45f;
 		float vignetteStart = 0.45f;
@@ -23,11 +26,13 @@ namespace QFE::FRAMEWORK {
 		float fogStart = 15.0f;
 		float fogRange = 75.0f;
 		std::array<float, 3> fogColor{ 0.5f, 0.55f, 0.65f };
+		bool pixelationEnabled = false;
+		int pixelBlockSize = 4; ///< 画面上で同じ色にまとめる正方形の一辺（ピクセル）。
 
-		[[nodiscard]] bool IsEnabled() const { return vignetteEnabled || bloomEnabled || fogEnabled; }
+		[[nodiscard]] bool IsEnabled() const { return vignetteEnabled || bloomEnabled || fogEnabled || pixelationEnabled; }
 	};
 
-	/// @brief フォグ、ブルーム、ビネットの設定とシーンのテクスチャをCSに渡す。
+	/// @brief フォグ、ブルーム、ビネット、ピクセル化の設定とシーンのテクスチャをCSに渡す。
 	class ScenePostProcess {
 	public:
 		[[nodiscard]] bool Initialize(QFE::GRAPHIC::IGraphicEngine& engine,

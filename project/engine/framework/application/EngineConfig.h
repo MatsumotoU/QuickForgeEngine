@@ -82,7 +82,7 @@ namespace QFE::FRAMEWORK {
 
 	private:
 		static void NormalizePostProcess(ScenePostProcessSettings& settings) {
-			// UIとJSONで同じ範囲を使い、ゼロ幅のフォグや無効なsmoothstepを防ぐ。
+			// UIとJSONで同じ範囲を使い、シェーダーへ渡す各効果の値を正規化する。
 			const ScenePostProcessSettings defaults;
 			auto clamp = [](float& value, float minimum, float maximum, float defaultValue) {
 				value = std::isfinite(value) ? (std::clamp)(value, minimum, maximum) : defaultValue;
@@ -94,6 +94,8 @@ namespace QFE::FRAMEWORK {
 			clamp(settings.bloomRadius, 1.0f, 24.0f, defaults.bloomRadius);
 			clamp(settings.fogStart, 0.0f, 10000.0f, defaults.fogStart);
 			clamp(settings.fogRange, 0.01f, 10000.0f, defaults.fogRange);
+			settings.pixelBlockSize = (std::clamp)(settings.pixelBlockSize,
+				ScenePostProcessSettings::minPixelBlockSize, ScenePostProcessSettings::maxPixelBlockSize);
 			for (size_t i = 0; i < settings.fogColor.size(); ++i) {
 				clamp(settings.fogColor[i], 0.0f, 1.0f, defaults.fogColor[i]);
 			}
@@ -122,6 +124,14 @@ namespace QFE::FRAMEWORK {
 			read("FogEnabled", postProcess.fogEnabled);
 			read("FogStart", postProcess.fogStart);
 			read("FogRange", postProcess.fogRange);
+			read("PixelationEnabled", postProcess.pixelationEnabled);
+			// 大きな整数でも先に範囲を絞ってから int に変換する。
+			const auto blockSize = section->find("PixelBlockSize");
+			if (blockSize != section->end() && blockSize->is_number_integer()) {
+				postProcess.pixelBlockSize = static_cast<int>((std::clamp)(blockSize->get<double>(),
+					static_cast<double>(ScenePostProcessSettings::minPixelBlockSize),
+					static_cast<double>(ScenePostProcessSettings::maxPixelBlockSize)));
+			}
 			const auto color = section->find("FogColor");
 			if (color != section->end() && color->is_array() && color->size() == postProcess.fogColor.size()) {
 				for (size_t i = 0; i < postProcess.fogColor.size(); ++i) {
@@ -149,6 +159,8 @@ namespace QFE::FRAMEWORK {
 				{ "FogStart", settings.fogStart },
 				{ "FogRange", settings.fogRange },
 				{ "FogColor", settings.fogColor },
+				{ "PixelationEnabled", settings.pixelationEnabled },
+				{ "PixelBlockSize", settings.pixelBlockSize },
 			});
 		}
 	};
