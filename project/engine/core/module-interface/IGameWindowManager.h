@@ -2,15 +2,13 @@
 #include <vector>
 #include <cstdint>
 #include <string>
-#include <memory>
 #include "info/SupportedOs.h"
 
 namespace QFE::WINDOW {
 	/// @brief ウィンドウへドロップされたファイルとスクリーン座標。
 	struct DroppedFile { std::string path; int x = 0; int y = 0; };
 
-	class IGameWindow;
-
+	/// @brief Frameworks が OS 共通のウィンドウ操作に使う基底クラス。
 	class IGameWindowManager {
 	public:
 		virtual ~IGameWindowManager() = default;
@@ -25,9 +23,6 @@ namespace QFE::WINDOW {
 
 		/// @brief ゲームウィンドウマネージャのサポートOSを取得します.
 		virtual QFE::INFO::SupportedOs GetSupportedOs() const = 0;
-
-	protected:
-		std::vector<std::unique_ptr<IGameWindow>> windows;
 	};
 
 }

@@ -3,8 +3,8 @@
 #include <cstdint>
 #include <string>
 #include <vector>
-#include "network/NetworkProtocolType.h"
-#include "network/AddressType.h"
+#include "NetworkProtocolType.h"
+#include "AddressType.h"
 
 namespace QFE::NETWORK {
 	enum class ReceiveStatus { Data, Pending, Closed, Error };

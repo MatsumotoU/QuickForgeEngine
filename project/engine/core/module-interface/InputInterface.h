@@ -4,14 +4,14 @@
  */
 
 #pragma once
-#include "math/MathInclude.h"
+#include "math/vector/Vector2.h"
 #include <string>
 #include <cstdint>
 
 namespace QFE::INPUT {
 	/**
 	 * @class InputInterface
-	 * @brief 直観的な入力取得APIを提供し、内部でDirectInputやXInputを制御するシングルトンクラス
+	 * @brief Frameworks が入力 API に依存せず入力状態を取得するための基底クラス。
 	 */
 	class InputInterface {
 	public:

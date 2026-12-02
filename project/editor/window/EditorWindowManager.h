@@ -51,7 +51,8 @@ namespace QFE::EDITOR {
 			ComponentInspectorRegistry* componentInspectorRegistry,
 			const QFE::FRAMEWORK::EngineConfig& config);
 		void Update();
-		void Draw(EditorCommandList& commandList, QFE::FRAMEWORK::WindowsEngineResources& resources);
+		void Draw(EditorCommandList& commandList, QFE::FRAMEWORK::WindowsEngineResources& resources,
+			float currentFps, float averageFps);
 
 		/// @brief 指定されたウィンドウタイプのウィンドウにフォーカスがあるかどうかを返す
 		bool IsWindowFocused(EditorWindowType windowType);

@@ -192,7 +192,9 @@ void QFE::EDITOR::EditorWindowManager::Update() {
 	}
 }
 
-void QFE::EDITOR::EditorWindowManager::Draw(EditorCommandList& commandList, QFE::FRAMEWORK::WindowsEngineResources& resources) {
+void QFE::EDITOR::EditorWindowManager::Draw(
+	EditorCommandList& commandList, QFE::FRAMEWORK::WindowsEngineResources& resources,
+	float currentFps, float averageFps) {
 	bool saveSceneRequested = false;
 	bool saveSceneAsRequested = false;
 
@@ -354,7 +356,41 @@ void QFE::EDITOR::EditorWindowManager::Draw(EditorCommandList& commandList, QFE:
 		const std::string sceneName = scenePath.empty() ? "Untitled" :
 			QFE::ConvertString(std::filesystem::path(QFE::ConvertString(scenePath)).filename().wstring());
 		ImGui::Separator();
+
+		// 長いプロジェクト名やシーン名と重ならないよう、右端に表示用の幅を確保する。
+		const auto entityCount = QFE::FRAMEWORK::GetSceneEntities(*sceneManager_).GetActiveEntityCount();
+		char currentFpsText[32];
+		char averageFpsText[32];
+		char entityCountText[32];
+		std::snprintf(currentFpsText, sizeof(currentFpsText), "FPS: %.1f", static_cast<double>(currentFps));
+		std::snprintf(averageFpsText, sizeof(averageFpsText), "Avg FPS: %.1f", static_cast<double>(averageFps));
+		std::snprintf(entityCountText, sizeof(entityCountText), "| Entities: %zu", entityCount);
+		const ImVec2 labelPosition = ImGui::GetCursorScreenPos();
+		const auto& style = ImGui::GetStyle();
+		const float statusWidth = ImGui::CalcTextSize(currentFpsText).x + ImGui::CalcTextSize(averageFpsText).x
+			+ ImGui::CalcTextSize(entityCountText).x + 2.0f * style.ItemSpacing.x;
+		const float statusOffset = ImGui::GetContentRegionAvail().x - statusWidth - style.FramePadding.x;
+		const bool showStatus = statusOffset >= style.ItemSpacing.x;
+		const ImVec2 statusPosition(labelPosition.x + statusOffset, labelPosition.y);
+		if (showStatus) {
+			const ImDrawList* drawList = ImGui::GetWindowDrawList();
+			ImGui::PushClipRect(drawList->GetClipRectMin(),
+				ImVec2(statusPosition.x - style.ItemSpacing.x, drawList->GetClipRectMax().y), true);
+		}
 		ImGui::Text("Project: %s | Scene: %s", projectName_.c_str(), sceneName.c_str());
+		if (showStatus) {
+			ImGui::PopClipRect();
+			ImGui::SetCursorScreenPos(statusPosition);
+
+			// 最大彩度の赤から緑へ色相を補間し、中間の FPS でも文字の明るさを保つ。
+			const auto fpsColor = [](float fps) {
+				const float progress = std::clamp((fps - 24.0f) / (60.0f - 24.0f), 0.0f, 1.0f);
+				return ImColor::HSV(progress / 3.0f, 1.0f, 1.0f).Value;
+			};
+			ImGui::TextColored(fpsColor(currentFps), "%s", currentFpsText);
+			ImGui::TextColored(fpsColor(averageFps), "%s", averageFpsText);
+			ImGui::TextUnformatted(entityCountText);
+		}
 		ImGui::EndMenuBar();
     }
 

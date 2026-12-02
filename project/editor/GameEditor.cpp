@@ -118,8 +118,8 @@ void QFE::EDITOR::GameEditor::Update(
 	windowManager_.SetAssetDropViewProjection(viewProj);
 }
 
-void GameEditor::Draw(QFE::FRAMEWORK::WindowsEngineResources& resources) {
-	windowManager_.Draw(commandList_, resources);
+void GameEditor::Draw(QFE::FRAMEWORK::WindowsEngineResources& resources, float currentFps, float averageFps) {
+	windowManager_.Draw(commandList_, resources, currentFps, averageFps);
 
 	if(ImGui::IsKeyDown(ImGuiKey_LeftCtrl) && ImGui::IsKeyPressed(ImGuiKey_Z)) {
 		commandExecutor_.Undo();

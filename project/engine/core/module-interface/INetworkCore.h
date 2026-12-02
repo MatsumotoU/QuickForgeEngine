@@ -1,6 +1,6 @@
 #pragma once
 #include "info/SupportedOs.h"
-#include "network/Connecthandle.h"
+#include "ConnectHandle.h"
 #include <string>
 
 namespace QFE::NETWORK {

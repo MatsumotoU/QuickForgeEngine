@@ -144,8 +144,9 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
 		// エンジンの描画前処理（フレーム開始時の共通処理）
 		QFE::FRAMEWORK::EnginePreDraw(engineSystems, engineResources, QFE::GAME::CollectRoomRegions);
 
-		// エディタの描画処理
-		gameEditor.Draw(engineResources);
+		// 計測が完了したフレームをもとに、直近の FPS とその平均を表示する。
+		const auto& fpsCounter = *engineSystems.fpsCounter;
+		gameEditor.Draw(engineResources, fpsCounter.GetCurrentFPS(), fpsCounter.GetAverageFPS());
 
 		// エンジンの描画後処理（フレーム終了時の共通処理）
 		QFE::FRAMEWORK::EnginePostDraw(engineSystems, engineResources);

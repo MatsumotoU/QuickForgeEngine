@@ -1,5 +1,5 @@
 #pragma once
-#include "gui/interface/IGuiManager.h"
+#include "core/module-interface/IGuiManager.h"
 
 #define NOMINMAX
 #include <Windows.h>

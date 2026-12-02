@@ -1,6 +1,6 @@
 #pragma once
 #include "framework/network/MessageType.h"
-#include "network/interface/INetworkCore.h"
+#include "core/module-interface/INetworkCore.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>

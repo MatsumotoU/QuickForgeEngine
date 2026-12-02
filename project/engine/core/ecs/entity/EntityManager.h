@@ -1,5 +1,6 @@
 #pragma once
 #include "ecs/component/ComponentStorage.h"
+#include <cstddef>
 #include <stdexcept>
 #include <unordered_set>
 #include <vector>
@@ -89,6 +90,8 @@ namespace QFE {
 		uint32_t GetNextEntityId() const;
 		/// @brief 有効なエンティティIDの一覧を取得する。
 		std::vector<uint32_t> GetActiveEntityIds() const;
+		/// @brief ID 一覧のコピーや整列を行わず、有効なエンティティ数を返す。
+		[[nodiscard]] std::size_t GetActiveEntityCount() const noexcept { return activeEntityIds_.size(); }
 
 		/// @brief エンティティにデフォルトコンポーネントを追加する。既に存在する場合は上書きする。
 		template <typename T>

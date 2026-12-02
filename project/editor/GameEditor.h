@@ -32,7 +32,7 @@ namespace QFE::EDITOR {
 			QFE::ASSET::ModelLoader& modelLoader,
 			const QFE::FRAMEWORK::EngineConfig& config);
 		void Update(QFE::FRAMEWORK::WindowsQuickForgeEngineSystems& systems,QFE::FRAMEWORK::WindowsEngineResources& resources);
-		void Draw(QFE::FRAMEWORK::WindowsEngineResources& resources);
+		void Draw(QFE::FRAMEWORK::WindowsEngineResources& resources, float currentFps, float averageFps);
 		void PostDraw();
 
 		EditorCameraType GetActiveCameraType() const { return activeCameraType_; }

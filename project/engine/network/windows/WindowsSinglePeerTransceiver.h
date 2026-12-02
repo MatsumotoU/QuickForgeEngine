@@ -1,7 +1,7 @@
 #pragma once
 #include <winsock2.h>
 #include <ws2tcpip.h>
-#include "network/interface/ITransceiver.h"
+#include "core/module-interface/ITransceiver.h"
 
 namespace QFE::NETWORK {
 	/// @brief 一つの相手との通信を扱うWindows用クラス。

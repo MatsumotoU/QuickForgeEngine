@@ -2,9 +2,9 @@
 #include "framework/window/WindowCoreFrameWork.h"
 #include "framework/graphic/GraphicEngineCoreFramework.h"
 #include "framework/gui/GuiCoreFramework.h"
-#include "window/interface/IGameWindowManager.h"
-#include "graphics/interface/IGraphicEngine.h"
-#include "gui/interface/IGuiManager.h"
+#include "core/module-interface/IGameWindowManager.h"
+#include "core/module-interface/IGraphicEngine.h"
+#include "core/module-interface/IGuiManager.h"
 
 namespace QFE::APPLICATION {
 	/// @brief このアプリケーションで使うエンジンシステムをまとめるクラス

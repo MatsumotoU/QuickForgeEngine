@@ -4,9 +4,11 @@
  */
 
 #pragma once
+#include <memory>
 #include <string>
+#include <vector>
 #include <Windows.h>
-#include "window/interface/IGameWindowManager.h"
+#include "core/module-interface/IGameWindowManager.h"
 #include "window/interface/IGameWindow.h"
 
 namespace QFE::WINDOW {
@@ -54,6 +56,10 @@ namespace QFE::WINDOW {
 
 		/// @brief ゲームウィンドウマネージャのサポートOSを取得します.
 		QFE::INFO::SupportedOs GetSupportedOs() const override;
+
+	private:
+		// 個々のウィンドウの所有は実装側で管理する。
+		std::vector<std::unique_ptr<IGameWindow>> windows;
 	};
 
 }
