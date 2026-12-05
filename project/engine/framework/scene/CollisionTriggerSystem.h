@@ -22,12 +22,14 @@ namespace QFE::FRAMEWORK {
 		uint32_t colliderEntityId,
 		uint32_t otherEntityId,
 		uint32_t otherCollisionMask,
-		std::vector<CollisionTriggerCommand>& commandBuffer);
+		std::vector<CollisionTriggerCommand>& commandBuffer,
+		const std::vector<std::string>& otherGroups = {});
 	void EndCollisionTriggerFrame(
 		EntityManager& entityManager,
 		std::vector<CollisionTriggerCommand>& commandBuffer);
 	/// Spawn callback receives an assets-relative entity path and the selected target entity.
 	void ApplyCollisionTriggerCommands(EntityManager& entityManager,
 		const std::vector<CollisionTriggerCommand>& commands,
-		const std::function<void(const std::string&, uint32_t)>& spawn);
+		const std::function<void(const std::string&, uint32_t)>& spawn,
+		const std::function<void(const CollisionTriggerCommand&)>& gameAction = {});
 }

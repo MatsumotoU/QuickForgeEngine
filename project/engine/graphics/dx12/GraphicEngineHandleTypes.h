@@ -3,6 +3,9 @@
 
 namespace QFE::GRAPHIC {
 	enum class DirectXResourceHandle : uint32_t { Invalid = UINT32_MAX };
+	// 同名のメッシュを再登録しても変わらない描画用のハンドル。
+	enum class MeshHandle : uint32_t { Invalid = UINT32_MAX };
+	inline constexpr uint32_t MaxMeshCount = 4096;
 	
 	enum class VSHandle : uint32_t { Invalid = UINT32_MAX };
 	enum class PSHandle : uint32_t { Invalid = UINT32_MAX };

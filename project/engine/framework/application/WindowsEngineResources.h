@@ -11,6 +11,12 @@
 #include "graphics/dx12/pipeline/pso/PipelineDescTypes.h"
 #include <d3d12.h>
 #include "EngineConfig.h"
+#include "framework/graphic/SceneLighting.h"
+#include "framework/gui/GuiCoreFramework.h"
+#include "framework/input/InputFrameWork.h"
+#include "components/CollisionGroupSettings.h"
+
+namespace QFE::ASSET { struct ModelAsset; }
 
 namespace QFE::FRAMEWORK {
 	/// @brief Windows版QuickForgeEngineのアプリケーションに必要なリソースを管理するクラス
@@ -19,10 +25,12 @@ namespace QFE::FRAMEWORK {
 		EngineConfig config;
 		void ApplyConfig(bool editor) {
 			windowName = editor ? config.editorWindowName : config.runtimeWindowName;
+			// 編集中はムービーの自動再生待ちでもシーン全体を確認できるようにする。
+			showCinematicBars = !editor;
 			windowWidth = config.windowWidth; windowHeight = config.windowHeight;
 			assetDir = config.assetDir; modelDir = config.modelDir;
 			psDirName = config.psDirName; vsDirName = config.vsDirName;
-			csDirName = config.csDirName; rtDirName = config.rtDirName;
+			csDirName = config.csDirName;
 		}
 		std::string windowName = "mainWindow";
 		uint32_t windowWidth = 1280;
@@ -33,48 +41,36 @@ namespace QFE::FRAMEWORK {
 		std::string psDirName = "engine/resources/shaders/ps/";
 		std::string vsDirName = "engine/resources/shaders/vs/";
 		std::string csDirName = "engine/resources/shaders/cs/";
-		std::string rtDirName = "engine/resources/shaders/rt/";
-
-		QFE::GRAPHIC::DirectXResourceHandle globalUVHandle = QFE::GRAPHIC::DirectXResourceHandle::Invalid;
-		QFE::GRAPHIC::DirectXResourceHandle globalTriHandle = QFE::GRAPHIC::DirectXResourceHandle::Invalid;
-		QFE::GRAPHIC::DirectXResourceHandle instanceMetaHandle = QFE::GRAPHIC::DirectXResourceHandle::Invalid;
-		bool hasRayTracingGeometry = false;
 		QFE::GRAPHIC::DirectXResourceHandle skyBoxTextureHandle = QFE::GRAPHIC::DirectXResourceHandle::Invalid;
 		bool skyBoxVisible = false;
 
 		QFE::MATH::EulerTransform cameraTransform;
 		QFE::MATH::Vector3 cameraPosition{ 0.0f, 0.0f, 0.0f };
 
-		std::unordered_map<std::string, QFE::GRAPHIC::DirectXResourceHandle> vertexBufferMap;
-		std::unordered_map<std::string, QFE::GRAPHIC::DirectXResourceHandle> indexBufferMap;
-		std::unordered_map<std::string, QFE::GRAPHIC::BLASHandle> blasHandleMap;
-		struct AnimatedBLAS {
-			std::string modelName;
-			QFE::GRAPHIC::BLASHandle handle = QFE::GRAPHIC::BLASHandle::Invalid;
-		};
+		// 同名のアセットが再読み込みされた場合だけ、登録済みメッシュを差し替える。
+		std::unordered_map<std::string, std::weak_ptr<const QFE::ASSET::ModelAsset>> meshSources;
 		struct ModelSceneRuntime {
-			std::unordered_map<uint32_t, AnimatedBLAS> animatedBlasByEntity;
-			std::unordered_map<uint32_t, QFE::GRAPHIC::DirectXResourceHandle> animatedVertexBuffersByEntity;
-			uint64_t animatedBlasSceneRevision = UINT64_MAX;
+			// シーンを読み替えたとき、古いアニメーションのメッシュを回収する。
+			std::unordered_map<uint32_t, QFE::GRAPHIC::MeshHandle> animatedMeshesByEntity;
+			uint64_t animatedVertexSceneRevision = UINT64_MAX;
 		};
 		// アニメーション用 GPU リソースの所有者をシーン別に保つ。
 		std::unordered_map<uint64_t, ModelSceneRuntime> modelScenes;
-		std::vector<QFE::GRAPHIC::DirectXResourceHandle> retiredAnimatedVertexBuffers;
 
 		std::map<std::string, QFE::GRAPHIC::DirectXResourceHandle> textureHandleMap;
-		std::map<std::string, uint32_t> textureGpuIndexMap; // テクスチャ名 -> GPU側のインデックスマップ
 
 		QFE::GRAPHIC::ViewPortHandle viewportHandle;
 		QFE::GRAPHIC::ScissorRectHandle scissorRectHandle;
 
-		QFE::GRAPHIC::DirectXResourceHandle uavBufferHandle;
-		QFE::GRAPHIC::RTPSOHandle rtpsoHandle;
+		// G-bufferからシーン色を作る処理と、シーン色を加工する処理を順に実行する。
+		SceneLighting sceneLighting;
+		// 設定が有効なときだけ、この合成パスのGPUリソースを準備する。
+		ScenePostProcess scenePostProcess;
 
 		std::vector<QFE::GRAPHIC::RenderTargetHandle> renderTargets;
 
 		QFE::GRAPHIC::ShaderPairHandle shaderPairHandle;
 		QFE::GRAPHIC::PSOHandle psoHandle;
-		std::vector<D3D12_ROOT_PARAMETER_TYPE> rootParameterTypes;
 
 		QFE::GRAPHIC::ShaderPairHandle spriteShaderPairHandle = QFE::GRAPHIC::ShaderPairHandle::Invalid;
 		QFE::GRAPHIC::PSOHandle spriteUnormPsoHandle = QFE::GRAPHIC::PSOHandle::Invalid;
@@ -109,6 +105,18 @@ namespace QFE::FRAMEWORK {
 		QFE::GRAPHIC::RenderTargetHandle finalRenderTargetHandle = QFE::GRAPHIC::RenderTargetHandle::SwapChain;
 
 		QFE::MATH::Matrix4x4 viewProj = QFE::MATH::Matrix4x4::MakeIdentity4x4();
+		bool showCinematicBars = true;
 		bool showColliders = true;
+		// 編集時に表示する補助線は種類ごとに切り替える。
+		bool showRoomBounds = true;
+		bool showSplinePaths = true;
+		// 3D で作った補助線を各ビューの ImGui 描画へ渡す。毎フレーム作り直す。
+		std::vector<DebugLine> debugLines;
+		std::vector<GameInputAction> inputActions = DefaultGameInputActions();
+		QFE::SCENE::CollisionGroupSettings collisionGroups;
+		// メニュー中はフレームと描画を維持しつつ、ゲーム時間の更新だけを止める。
+		bool gamePaused = false;
+		bool pauseReturningTitle = false;
+		bool quitRequested = false;
 	};
 }

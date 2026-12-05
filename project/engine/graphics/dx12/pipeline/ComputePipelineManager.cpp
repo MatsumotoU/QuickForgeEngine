@@ -1,4 +1,5 @@
 #include "ComputePipelineManager.h"
+#include "pso/StaticSamplerTemplate.h"
 #include "string/MyString.h"
 
 using namespace QFE::GRAPHIC;
@@ -29,6 +30,13 @@ ComputePSOHandle ComputePipelineManager::GenerateComputePipelineStateObject(cons
 	for(RootParameterElement& rootParameter : rootParameters) {
 		computePSO->GetRootParameter().CreateRootParameter(rootParameter, D3D12_SHADER_VISIBILITY_ALL);
 	}
+	// スカイボックスを読むCSも描画シェーダーと同じ番号を使い、記述子の参照先を保持する。
+	static const auto staticSamplers = [] {
+		StaticSamplerTemplate samplers;
+		samplers.Initialize();
+		return samplers;
+	}();
+	computePSO->GetRootParameter().AssignStaticSampler(staticSamplers.GetSamplerDescs(), staticSamplers.GetSamplerCount());
 
 	// ルートシグネチャの説明を取得
 	D3D12_ROOT_SIGNATURE_DESC* rootSigDesc = computePSO->GetRootParameter().GetDescriptionRootSignature();

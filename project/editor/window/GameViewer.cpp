@@ -1,5 +1,13 @@
 #include "GameViewer.h"
 #include "AssetDrop.h"
+#include "components/CameraComponent.h"
+#include "components/ObjectInfoComponent.h"
+#include "components/TransformComponent.h"
+#include "components/TransformHierarchy.h"
+#include "framework/scene/SceneCoreFramework.h"
+#include "game/shooting/room/RoomSystem.h"
+#include <algorithm>
+#include <vector>
 
 QFE::EDITOR::GameViewer::GameViewer(ImTextureID sceneTextureId, SCENE::SceneManager* sceneManager, unsigned width, unsigned height) :
 	sceneTextureId_(sceneTextureId),
@@ -15,6 +23,32 @@ void QFE::EDITOR::GameViewer::Draw(std::set<uint32_t>&, EditorCommandList& comma
 	ImGui::Begin(GetWindowName().c_str(), &isActive_);
 	const float targetAspectRatio = static_cast<float>(width_) / static_cast<float>(height_);
 	isFocus_ = ImGui::IsWindowFocused();
+
+	// 部屋の選択はエディター内の一時状態で、シーンやカメラには保存しない。
+	auto& entities = QFE::FRAMEWORK::GetSceneEntities(*sceneManager_);
+	struct RoomItem { std::string uuid; std::string name; };
+	std::vector<RoomItem> rooms;
+	for (const auto& region : GAME::CollectRoomRegions(entities)) {
+		if (!region.cameraEnabled) continue;
+		const auto* info = entities.GetComponentPtr<SCENE::ObjectInfoComponent>(region.entityId);
+		if (info && !info->uuid.empty()) rooms.push_back({ info->uuid, info->name.empty() ? "Unnamed Room" : info->name });
+	}
+	std::sort(rooms.begin(), rooms.end(), [](const RoomItem& a, const RoomItem& b) {
+		return a.name == b.name ? a.uuid < b.uuid : a.name < b.name;
+	});
+	const auto selected = std::find_if(rooms.begin(), rooms.end(), [&](const RoomItem& room) { return room.uuid == previewRoomUuid_; });
+	if (!previewRoomUuid_.empty() && selected == rooms.end()) previewRoomUuid_.clear();
+	const char* label = previewRoomUuid_.empty() ? "Main Camera" : selected->name.c_str();
+	ImGui::SetNextItemWidth(220.0f);
+	if (ImGui::BeginCombo("Room Preview", label)) {
+		if (ImGui::Selectable("Main Camera", previewRoomUuid_.empty())) previewRoomUuid_.clear();
+		for (const auto& room : rooms) {
+			ImGui::PushID(room.uuid.c_str());
+			if (ImGui::Selectable(room.name.c_str(), previewRoomUuid_ == room.uuid)) previewRoomUuid_ = room.uuid;
+			ImGui::PopID();
+		}
+		ImGui::EndCombo();
+	}
 
 	// 2. ウィンドウ内で「実際に利用可能な最大サイズ」を取得
 	ImVec2 availSize = ImGui::GetContentRegionAvail();
@@ -47,10 +81,38 @@ void QFE::EDITOR::GameViewer::Draw(std::set<uint32_t>&, EditorCommandList& comma
 	// 6. ID を使って描画
 	const ImVec2 imagePosition = ImGui::GetCursorScreenPos();
 	ImGui::Image(sceneTextureId_, renderSize);
+	if (debugLines_) FRAMEWORK::DrawDebugLines(*debugLines_, dropViewProjection_,
+		{ imagePosition.x, imagePosition.y }, { renderSize.x, renderSize.y }, false);
 	AcceptAssetDrop(sceneManager_, commandList, imagePosition, renderSize, width_, height_,
 		MATH::Matrix4x4::MakeIdentity4x4(), dropViewProjection_);
 
 	ImGui::End();
+}
+
+bool QFE::EDITOR::GameViewer::TryGetRoomPreview(MATH::Matrix4x4& viewProjection, MATH::Vector3& cameraPosition) const {
+	if (previewRoomUuid_.empty() || !sceneManager_ || !isActive_) return false;
+	auto& entities = QFE::FRAMEWORK::GetSceneEntities(*sceneManager_);
+	uint32_t roomId;
+	if (!SCENE::TryGetEntityIdByUuid(entities, previewRoomUuid_, roomId)) return false;
+	// 実行時のカメラと同じ中心・オフセットからプレビュー位置を作る。
+	const auto regions = GAME::CollectRoomRegions(entities);
+	const auto room = std::find_if(regions.begin(), regions.end(),
+		[roomId](const auto& region) { return region.entityId == roomId && region.cameraEnabled; });
+	if (room == regions.end()) return false;
+	const auto position = room->center + room->cameraOffset;
+	bool foundCamera = false;
+	entities.Each<SCENE::CameraComponent>([&](uint32_t id, SCENE::CameraComponent& camera) {
+		if (!camera.isMainCamera || !entities.HasComponent<SCENE::TransformComponent>(id)) return;
+		// UpdateMainCamera が求めた回転と投影はそのまま使い、位置だけを一時的に差し替える。
+		auto cameraWorld = camera.viewMatrix.Inverse();
+		cameraWorld.m[3][0] = position.x;
+		cameraWorld.m[3][1] = position.y;
+		cameraWorld.m[3][2] = position.z;
+		viewProjection = MATH::Matrix4x4::Multiply(cameraWorld.Inverse(), camera.projectionMatrix);
+		cameraPosition = position;
+		foundCamera = true;
+	});
+	return foundCamera;
 }
 
 void QFE::EDITOR::GameViewer::SetAssetDropViewProjection(const MATH::Matrix4x4& viewProjection) {

@@ -24,6 +24,8 @@ namespace QFE::GRAPHIC {
 		kBlendModeMultiply,
 		// スクリーン
 		kBlendModeScreen,
+		// G-buffer の位置・法線とタグ情報は混ぜずに画素へ書く。
+		kBlendModeGBuffer,
 		// 利用禁止
 		kCountOfBlendMode,
 	};

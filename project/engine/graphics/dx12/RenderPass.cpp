@@ -146,7 +146,8 @@ void RenderPass::SetRenderTargets(
 	const uint32_t numRenderTargets =
 		static_cast<uint32_t>(renderTargetHandles.size());
 	// レンダーターゲットのハンドルを格納する配列の確認
-	if (numRenderTargets == 0) {
+	// シャドウマップではカラーバッファを使わず、深度だけを描画する。
+	if (numRenderTargets == 0 && depthStencilView == nullptr) {
 		QFE_REPORT_SYSTEM_ERROR("No render targets provided in RenderPass::SetRenderTarget", SystemError::Abort);
 		return;
 	}

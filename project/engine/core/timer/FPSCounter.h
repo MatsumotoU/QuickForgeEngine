@@ -16,10 +16,10 @@ namespace QFE {
 		void FrameEnd();
 		/// @brief 現在のFPSを取得します。
 		float GetCurrentFPS() const;
-		/// @brief 過去100フレームの平均FPSを取得します。
+		/// @brief 計測済みの直近最大100フレームの平均FPSを取得します。
 		float GetAverageFPS() const;
-		/// @brief 現在のフレームインデックスを取得します。
-		float GetDeltaTime() const; // 前のフレームからの経過時間を取得
+		/// @brief 直前に計測したフレームの経過時間を秒単位で取得します。
+		float GetDeltaTime() const;
 
 	private:
 		std::chrono::microseconds frameStartTime_; // フレームの開始時間

@@ -8,7 +8,8 @@
 #include "window/GameWindowManager.h"
 
 std::unique_ptr<QFE::GRAPHIC::IGraphicEngine> QFE::FRAMEWORK::CreateGraphicEngine(
-	const QFE::WINDOW::IGameWindowManager& windowManager, const QFE::FRAMEWORK::GraphicEngineFeatureState& featureState) {
+	const QFE::WINDOW::IGameWindowManager& windowManager, const QFE::FRAMEWORK::GraphicEngineFeatureState& featureState,
+	uint32_t meshCapacity) {
 
 	const auto* gameWindowManager =
 		dynamic_cast<const QFE::WINDOW::GameWindowManager*>(&windowManager);
@@ -23,7 +24,7 @@ std::unique_ptr<QFE::GRAPHIC::IGraphicEngine> QFE::FRAMEWORK::CreateGraphicEngin
 	}
 
 	auto graphicEngine = std::make_unique<QFE::GRAPHIC::D3D12GraphicEngine>(mainWindow);
-	if (!graphicEngine->SetUpCoreSystem()) {
+	if (!graphicEngine->SetUpCoreSystem(meshCapacity)) {
 		QFE_LOG("Error: Failed to set up the DirectX 12 core system.");
 		return nullptr;
 	}

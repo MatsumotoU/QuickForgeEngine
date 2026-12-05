@@ -55,7 +55,12 @@ void RootParameter::SetDescriptorRange(const std::string& friendlyName, const D3
 }
 
 void QFE::GRAPHIC::RootParameter::CreateRootParameter(const RootParameterElement& rootParameterElement, const D3D12_SHADER_VISIBILITY& shaderVisibility) {
-	if (rootParameterElement.shaderInputType == D3D_SIT_CBUFFER) {
+	if (rootParameterElement.rootConstantCount != 0) {
+		CreateRootParameter(rootParameterElement.friendlyName, D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS,
+			shaderVisibility, rootParameterElement.shaderRegisterIndex);
+		auto* parameter = GetRootParameter(rootParameterElement.friendlyName);
+		parameter->Constants = { static_cast<UINT>(rootParameterElement.shaderRegisterIndex), 0, rootParameterElement.rootConstantCount };
+	} else if (rootParameterElement.shaderInputType == D3D_SIT_CBUFFER) {
 
 		// ルート定数バッファとしてルートパラメータを作成
 		CreateRootParameter(

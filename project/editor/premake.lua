@@ -21,7 +21,7 @@ project "GameEditor"
     filter {}
     architecture ("x64")
     cppdialect ("C++20")
-    staticruntime "off"
+    staticruntime "on"
     filter "configurations:Debug"
         runtime ("Debug")
     filter "configurations:Development"
@@ -100,6 +100,10 @@ project "GameEditor"
         path.join(QFE_PROJECT_ROOT, "externals/imgui/imgui-node-editor-0.9.3"),
     }
     kind "WindowedApp"
+    -- エディターから実行するランタイムも、同じ構成で先にビルドする。
+    dependson {
+        "Runtime",
+    }
     includedirs {
         path.join(QFE_PROJECT_ROOT, "engine"),
         path.join(QFE_PROJECT_ROOT, "editor"),
@@ -136,14 +140,16 @@ project "GameEditor"
         "AnimationFramework",
         "Animation",
         "ShootingGameEditor",
+        "ShootingGame",
     }
     filter "system:windows"
         postbuildcommands {
             'set "QFE_SELECT_PROJECT_BAT=$(ProjectDir)SelectProject.bat"',
+            -- 構成や出力先を変更しても、実際にビルドした EXE を相対パスの基準にする。
+            'set "QFE_EDITOR_EXECUTABLE=$(TargetPath)"',
             'if not defined GITHUB_ACTIONS powershell.exe -NoProfile -WindowStyle Hidden -Command "$p = Start-Process -FilePath $env:ComSpec -ArgumentList (\'/d /c {0}{0}{1}{0} --hidden{0}\' -f [char]34,$env:QFE_SELECT_PROJECT_BAT) -WindowStyle Hidden -Wait -PassThru; exit $p.ExitCode"',
             'if not defined GITHUB_ACTIONS if errorlevel 1 exit /b 1',
         }
     filter {}
     qfeAddDxcRuntime()
-    qfeAddPortableMsvcRuntime()
 

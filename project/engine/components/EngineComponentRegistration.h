@@ -3,10 +3,15 @@
 #include "components/AnimationComponent.h"
 #include "BGMComponent.h"
 #include "CameraComponent.h"
+#include "CinematicBarsComponent.h"
+#include "DeathScreenComponent.h"
+#include "MovieComponent.h"
+#include "RoomCameraComponent.h"
 #include "DirectionalLightComponent.h"
 #include "CollisionTriggerComponent.h"
 #include "EventComponent.h"
 #include "InputMovementComponent.h"
+#include "InputControlComponent.h"
 #include "MaterialComponent.h"
 #include "ModelRenderComponent.h"
 #include "SkeletonAnimationComponent.h"
@@ -16,6 +21,7 @@
 #include "PhysicsComponent.h"
 #include "SceneChangeComponent.h"
 #include "SceneSpawnComponent.h"
+#include "SceneEntitySpawnerComponent.h"
 #include "SceneControlComponent.h"
 #include "ScriptComponent.h"
 #include "SEComponent.h"
@@ -44,7 +50,10 @@ namespace QFE {
 			registry.RegisterComponent<SCENE::ShaderComponent>("ShaderComponent", "Rendering") &&
 			registry.RegisterComponent<SCENE::SkyBoxComponent>("SkyBoxComponent", "Rendering") &&
 			registry.RegisterComponent<SCENE::SpriteRenderComponent>("SpriteRenderComponent", "Rendering") &&
+			registry.RegisterComponent<SCENE::CinematicBarsComponent>("CinematicBarsComponent", "Rendering") &&
+			registry.RegisterComponent<SCENE::DeathScreenComponent>("DeathScreenComponent", "Rendering") &&
 			registry.RegisterComponent<SCENE::CameraComponent>("CameraComponent", "Rendering") &&
+			registry.RegisterComponent<SCENE::RoomCameraComponent>("RoomCameraComponent", "Behavior") &&
 			registry.RegisterComponent<SCENE::DirectionalLightComponent>("DirectionalLightComponent", "Rendering") &&
 			registry.RegisterComponent<SCENE::AnimationComponent>("AnimationComponent", "Rendering") &&
 			registry.RegisterComponent<SCENE::SkeletonAnimationComponent>("SkeletonAnimationComponent", "Rendering") &&
@@ -58,11 +67,14 @@ namespace QFE {
 			registry.RegisterComponent<SCENE::SEComponent>("SEComponent", "Audio") &&
 			registry.RegisterComponent<SCENE::ScriptComponent>("ScriptComponent", "Legacy") &&
 			registry.RegisterComponent<COMPONENTS::InputMovementComponent>("InputMovementComponent", "Behavior") &&
+			registry.RegisterComponent<COMPONENTS::InputControlComponent>("InputControlComponent", "Behavior") &&
 			registry.RegisterComponent<SCENE::SplineMovementComponent>("SplineMovementComponent", "Behavior") &&
 			registry.RegisterComponent<SCENE::SplineMoveToPointComponent>("SplineMoveToPointComponent", "Behavior") &&
 			registry.RegisterComponent<SCENE::EventComponent>("EventComponent", "Behavior") &&
+			registry.RegisterComponent<SCENE::MovieComponent>("MovieComponent", "Behavior") &&
 			registry.RegisterComponent<SCENE::SceneChangeComponent>("SceneChangeComponent", "Behavior") &&
 			registry.RegisterComponent<SCENE::SceneSpawnComponent>("SceneSpawnComponent", "Behavior") &&
+			registry.RegisterComponent<SCENE::SceneEntitySpawnerComponent>("SceneEntitySpawnerComponent", "Behavior") &&
 			registry.RegisterComponent<SCENE::SceneControlComponent>("SceneControlComponent", "Behavior");
 	}
 }

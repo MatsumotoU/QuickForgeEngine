@@ -2,7 +2,8 @@
 #include <Windows.h>
 
 #include "framework/application/WindowsEngineFramework.h"
-#include "framework/application/WindowsGameModule.h"
+#include "game/shooting/SlimeShotGame.h"
+#include "game/shooting/room/RoomSystem.h"
 #include "framework/application/WindowsEngineResources.h"
 #include "framework/assets/WindowsAssetsFramework.h"
 
@@ -28,17 +29,26 @@
 #include <filesystem>
 #include <stdexcept>
 
-/// /// @brief Windowsアプリケーションのテスト
+/// @brief 選択されたゲームプロジェクトでエディターを起動する。
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
-	// 相対パスは起動時の作業ディレクトリを基準にする。
+	// 設定ファイルはエンジンの他の設定と同じ作業ディレクトリから読み込む。
 	QFE::EDITOR::EditorConfig projectConfig;
 	if (!projectConfig.Load(L"EditorConfig.json")) {
 		QFE::FRAMEWORK::ShowWindowError(L"Could not load EditorConfig.json. Select a project using editor/SelectProject.bat.", L"QuickForge");
 		return -1;
 	}
-	// プロジェクトのルートを絶対パスに変換し、assets 以下のディレクトリを作成する。
+	// EXE を基準に保存したパスは、起動方法で作業ディレクトリが変わっても同じ場所を指す。
+	auto configuredRoot = std::filesystem::path(QFE::ConvertString(projectConfig.projectRoot));
+	if (projectConfig.projectRootRelativeToExecutable && configuredRoot.is_relative()) {
+		const auto executable = QFE::FRAMEWORK::GetApplicationExecutablePath();
+		if (executable.empty()) {
+			QFE::FRAMEWORK::ShowWindowError(L"Could not locate GameEditor.exe to resolve the project path.", L"QuickForge");
+			return -1;
+		}
+		configuredRoot = executable.parent_path() / configuredRoot;
+	}
 	std::error_code pathError;
-	const auto projectRoot = std::filesystem::absolute(std::filesystem::path(QFE::ConvertString(projectConfig.projectRoot)), pathError).lexically_normal();
+	const auto projectRoot = std::filesystem::absolute(configuredRoot, pathError).lexically_normal();
 	if (!pathError) {
 		try {
 			QFE::FRAMEWORK::CreateProjectAssets(projectRoot, L"assets");
@@ -57,19 +67,16 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
 	const bool engineConfigLoaded = engineResources.config.Load();
 	const auto editorConfig = engineResources.config;
 	engineResources.ApplyConfig(true);
-	QFE::FRAMEWORK::WindowsGameModule gameModule;
-	if (!gameModule.Load(L"ShootingGame.dll")) {
-		QFE_LOG("Failed to load ShootingGame.dll");
-		return -1;
-	}
 	// QuickForgeエンジンのシステムを生成
 	QFE::FRAMEWORK::WindowsQuickForgeEngineSystems engineSystems;
+	// 登録に使うゲームを、参照先のシステムとリソースより後に作る。
+	QFE::GAME::SlimeShotGame slimeShotGame(engineSystems, engineResources);
 	if (!QFE::FRAMEWORK::CreateWindowsQuickForgeEngineSystems(
 		hInstance,
 		engineResources.windowName,
 		engineResources.windowWidth, engineResources.windowHeight,
 		engineSystems,
-		gameModule.GetComponentRegistrationFunction())) {
+		&slimeShotGame, engineResources.config.meshMaxNum)) {
 		return -1;
 	}
 	if (!engineConfigLoaded) QFE::DebugLog("Failed to load EngineConfig.json; using defaults.", QFE::LogLevel::Warning);
@@ -138,14 +145,15 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
 		gameEditor.Update(engineSystems, engineResources);
 
 		// エンジンの描画前処理（フレーム開始時の共通処理）
-		QFE::FRAMEWORK::EnginePreDraw(engineSystems, engineResources);
+		QFE::FRAMEWORK::EnginePreDraw(engineSystems, engineResources, QFE::GAME::CollectRoomRegions);
 
-		// エディタの描画処理
-		gameEditor.Draw(engineResources.showColliders);
+		// 計測が完了したフレームをもとに、直近の FPS とその平均を表示する。
+		const auto& fpsCounter = *engineSystems.fpsCounter;
+		gameEditor.Draw(engineResources, fpsCounter.GetCurrentFPS(), fpsCounter.GetAverageFPS());
 
 		// エンジンの描画後処理（フレーム終了時の共通処理）
 		QFE::FRAMEWORK::EnginePostDraw(engineSystems, engineResources);
-		QFE::FRAMEWORK::EndWindowsEngineFrame(engineSystems, &engineResources);
+		QFE::FRAMEWORK::EndWindowsEngineFrame(engineSystems);
 	}
 
 	QFE::FRAMEWORK::ShutdownWindowsQuickForgeEngineSystems(engineSystems);

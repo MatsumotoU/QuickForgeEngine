@@ -5,6 +5,8 @@
 #include "framework/window/WindowCoreFrameWork.h"
 
 #include "framework/scene/SceneCoreFramework.h"
+#include "framework/scene/CollisionGroupConfig.h"
+#include "framework/application/WindowsEngineResources.h"
 #include "ecs/entity/EntityManager.h"
 #include "components/TransformComponent.h"
 #include "components/ObjectInfoComponent.h"
@@ -15,9 +17,10 @@
 #include "framework/assets/AssetsCoreFramework.h"
 #include <filesystem>
 #include <fstream>
-#include <string_view>
+#include <stdexcept>
 
 #include <imgui.h>
+#include <imgui_stdlib.h>
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -113,6 +116,11 @@ void QFE::EDITOR::EditorWindowManager::Initialize(
 	engineConfig_ = config;
 	windowManager_ = &windowManager;
 	sceneManager_ = sceneManager;
+	gameTags_ = { "Default" };
+	if (!QFE::FRAMEWORK::LoadCollisionGroups(QFE::FRAMEWORK::ASSETS::GetProjectRoot() / "project.json", collisionGroups_))
+		gameConfigStatus_ = "Collision groups could not be loaded; defaults are shown.";
+	if (!QFE::FRAMEWORK::LoadGameInputActions(QFE::FRAMEWORK::ASSETS::GetProjectRoot() / "project.json", gameInputActions_))
+		gameConfigStatus_ = "Input actions could not be loaded; defaults are shown.";
 	projectName_ = QFE::ConvertString(QFE::FRAMEWORK::ASSETS::GetProjectRoot().filename().wstring());
 	try {
 		std::ifstream projectFile(QFE::FRAMEWORK::ASSETS::GetProjectRoot() / "project.json");
@@ -121,17 +129,27 @@ void QFE::EDITOR::EditorWindowManager::Initialize(
 		if (name != project.end() && name->is_string() && !name->get<std::string>().empty()) {
 			projectName_ = name->get<std::string>();
 		}
+		// 設定がない古いプロジェクトでは Default のみを使用する。
+		if (project.contains("game_config") && project["game_config"].is_object() &&
+			project["game_config"].contains("tags") && project["game_config"]["tags"].is_array()) {
+			for (const auto& tag : project["game_config"]["tags"]) {
+				if (!tag.is_string()) continue;
+				const auto value = tag.get<std::string>();
+				if (!value.empty() && std::find(gameTags_.begin(), gameTags_.end(), value) == gameTags_.end())
+					gameTags_.push_back(value);
+			}
+		}
 	} catch (const nlohmann::json::exception&) { }
     EntityManager& entityManager = QFE::FRAMEWORK::GetSceneEntities(*sceneManager);
 	editorWindowsMap_.clear();
 	editorWindowsMap_[EditorWindowType::Hierarchy] = std::make_unique<Hierarchy>(sceneManager, assetManager);
 	editorWindowsMap_[EditorWindowType::Inspector] =
-		std::make_unique<Inspector>(&entityManager, &modelLoader, componentInspectorRegistry);
+		std::make_unique<Inspector>(&entityManager, &modelLoader, componentInspectorRegistry, &gameTags_, &gameInputActions_, &collisionGroups_);
 	editorWindowsMap_[EditorWindowType::AnimationEditor] = std::make_unique<AnimationEditor>(&entityManager);
 	editorWindowsMap_[EditorWindowType::AssetBrowser] = std::make_unique<AssetBrowser>(assetManager, windowManager, *sceneManager);
 	editorWindowsMap_[EditorWindowType::Logger] = std::make_unique<LogWindow>(runtimeLogs_);
 	editorWindowsMap_[EditorWindowType::GameViewer] = std::make_unique<GameViewer>(sceneTextureId, sceneManager, config.windowWidth, config.windowHeight);
-    editorWindowsMap_[EditorWindowType::SceneViewer] = std::make_unique<SceneViewer>(sceneTextureId, sceneManager, config.windowWidth, config.windowHeight);
+    editorWindowsMap_[EditorWindowType::SceneViewer] = std::make_unique<SceneViewer>(sceneTextureId, sceneManager, modelLoader, config.windowWidth, config.windowHeight, componentInspectorRegistry);
 }
 
 void QFE::EDITOR::EditorWindowManager::Update() {
@@ -174,7 +192,9 @@ void QFE::EDITOR::EditorWindowManager::Update() {
 	}
 }
 
-void QFE::EDITOR::EditorWindowManager::Draw(EditorCommandList& commandList, bool& showColliders) {
+void QFE::EDITOR::EditorWindowManager::Draw(
+	EditorCommandList& commandList, QFE::FRAMEWORK::WindowsEngineResources& resources,
+	float currentFps, float averageFps) {
 	bool saveSceneRequested = false;
 	bool saveSceneAsRequested = false;
 
@@ -274,15 +294,12 @@ void QFE::EDITOR::EditorWindowManager::Draw(EditorCommandList& commandList, bool
                     }
                 }
             }
-			ImGui::Separator();
-			if (ImGui::MenuItem("Build and Reload DLL", nullptr)) {
-				gameModuleBuildAndReloadRequested_ = true;
-			}
             ImGui::EndMenu();
         }
 		// ウィンドウメニュー
         if (ImGui::BeginMenu("Window")) {
 			ImGui::MenuItem("Engine Config", nullptr, &showEngineConfig_);
+			ImGui::MenuItem("Game Config", nullptr, &showGameConfig_);
             for(auto& [type, window] : editorWindowsMap_) {
                 bool isActive = window->GetIsActive();
                 if (ImGui::MenuItem(window->GetWindowName().c_str(), nullptr, isActive)) {
@@ -291,11 +308,17 @@ void QFE::EDITOR::EditorWindowManager::Draw(EditorCommandList& commandList, bool
 			}
             ImGui::EndMenu();
         }
+		// 表示補助を一か所で切り替え、シーン作成中に必要な情報だけを表示する。
+		if (ImGui::BeginMenu("View")) {
+			#if defined(QFE_MODE_DEBUG) || defined(QFE_MODE_DEVELOPMENT)
+			ImGui::MenuItem("Show Colliders", nullptr, &resources.showColliders);
+			ImGui::MenuItem("Show Room Bounds", nullptr, &resources.showRoomBounds);
+			#endif
+			ImGui::MenuItem("Show Spline Paths", nullptr, &resources.showSplinePaths);
+			ImGui::EndMenu();
+		}
 		// Debugメニュー
         if (ImGui::BeginMenu("Debug")) {
-			#if defined(QFE_MODE_DEBUG) || defined(QFE_MODE_DEVELOPMENT)
-			ImGui::MenuItem("Show Colliders", nullptr, &showColliders);
-			#endif
             // シーンを選ばせて開始する
             if (ImGui::MenuItem("Launch Scene from File...")) {
 
@@ -317,7 +340,7 @@ void QFE::EDITOR::EditorWindowManager::Draw(EditorCommandList& commandList, bool
 					if (!runtimeNetwork_ || !QFE::FRAMEWORK::NETWORK::ListenLocal(runtimeNetwork_.get(), port)) {
 						QFE_LOG("Failed to listen for the runtime connection.", QFE::LogLevel::Error);
 						runtimeNetwork_.reset();
-					} else if (!QFE::ProcessUtil::LaunchExe(L"Runtime.exe", L"--project \"" + QFE::FRAMEWORK::ASSETS::GetProjectRoot().wstring() + L"\" --scene \"" + selectedFilePath + L"\"" + (showColliders ? L" --colliders=on" : L" --colliders=off") + L" --log-host 127.0.0.1 --log-port " + std::to_wstring(port))) {
+					} else if (!QFE::ProcessUtil::LaunchExe(L"Runtime.exe", L"--project \"" + QFE::FRAMEWORK::ASSETS::GetProjectRoot().wstring() + L"\" --scene \"" + selectedFilePath + L"\"" + (resources.showColliders ? L" --colliders=on" : L" --colliders=off") + (resources.showRoomBounds ? L" --room-bounds=on" : L" --room-bounds=off") + (resources.showSplinePaths ? L" --spline-paths=on" : L" --spline-paths=off") + L" --log-host 127.0.0.1 --log-port " + std::to_wstring(port))) {
 						QFE_LOG("Failed to launch the runtime.", QFE::LogLevel::Error);
 						runtimeNetwork_.reset();
 					} else {
@@ -333,7 +356,41 @@ void QFE::EDITOR::EditorWindowManager::Draw(EditorCommandList& commandList, bool
 		const std::string sceneName = scenePath.empty() ? "Untitled" :
 			QFE::ConvertString(std::filesystem::path(QFE::ConvertString(scenePath)).filename().wstring());
 		ImGui::Separator();
+
+		// 長いプロジェクト名やシーン名と重ならないよう、右端に表示用の幅を確保する。
+		const auto entityCount = QFE::FRAMEWORK::GetSceneEntities(*sceneManager_).GetActiveEntityCount();
+		char currentFpsText[32];
+		char averageFpsText[32];
+		char entityCountText[32];
+		std::snprintf(currentFpsText, sizeof(currentFpsText), "FPS: %.1f", static_cast<double>(currentFps));
+		std::snprintf(averageFpsText, sizeof(averageFpsText), "Avg FPS: %.1f", static_cast<double>(averageFps));
+		std::snprintf(entityCountText, sizeof(entityCountText), "| Entities: %zu", entityCount);
+		const ImVec2 labelPosition = ImGui::GetCursorScreenPos();
+		const auto& style = ImGui::GetStyle();
+		const float statusWidth = ImGui::CalcTextSize(currentFpsText).x + ImGui::CalcTextSize(averageFpsText).x
+			+ ImGui::CalcTextSize(entityCountText).x + 2.0f * style.ItemSpacing.x;
+		const float statusOffset = ImGui::GetContentRegionAvail().x - statusWidth - style.FramePadding.x;
+		const bool showStatus = statusOffset >= style.ItemSpacing.x;
+		const ImVec2 statusPosition(labelPosition.x + statusOffset, labelPosition.y);
+		if (showStatus) {
+			const ImDrawList* drawList = ImGui::GetWindowDrawList();
+			ImGui::PushClipRect(drawList->GetClipRectMin(),
+				ImVec2(statusPosition.x - style.ItemSpacing.x, drawList->GetClipRectMax().y), true);
+		}
 		ImGui::Text("Project: %s | Scene: %s", projectName_.c_str(), sceneName.c_str());
+		if (showStatus) {
+			ImGui::PopClipRect();
+			ImGui::SetCursorScreenPos(statusPosition);
+
+			// 最大彩度の赤から緑へ色相を補間し、中間の FPS でも文字の明るさを保つ。
+			const auto fpsColor = [](float fps) {
+				const float progress = std::clamp((fps - 24.0f) / (60.0f - 24.0f), 0.0f, 1.0f);
+				return ImColor::HSV(progress / 3.0f, 1.0f, 1.0f).Value;
+			};
+			ImGui::TextColored(fpsColor(currentFps), "%s", currentFpsText);
+			ImGui::TextColored(fpsColor(averageFps), "%s", averageFpsText);
+			ImGui::TextUnformatted(entityCountText);
+		}
 		ImGui::EndMenuBar();
     }
 
@@ -344,6 +401,7 @@ void QFE::EDITOR::EditorWindowManager::Draw(EditorCommandList& commandList, bool
 		ImGui::TextUnformatted("Saved settings apply after restarting the application.");
 		ImGui::InputScalar("Directional Light Max Num", ImGuiDataType_U32, &engineConfig_.directionalLightMaxNum);
 		ImGui::InputScalar("Particle Max Num", ImGuiDataType_U32, &engineConfig_.particleMaxNum);
+		ImGui::InputScalar("Mesh Max Num", ImGuiDataType_U32, &engineConfig_.meshMaxNum);
 		ImGui::InputScalar("Window Width", ImGuiDataType_U32, &engineConfig_.windowWidth);
 		ImGui::InputScalar("Window Height", ImGuiDataType_U32, &engineConfig_.windowHeight);
 		auto editString = [](const char* label, std::string& value) {
@@ -357,10 +415,72 @@ void QFE::EDITOR::EditorWindowManager::Draw(EditorCommandList& commandList, bool
 		editString("Pixel Shader Directory", engineConfig_.psDirName);
 		editString("Vertex Shader Directory", engineConfig_.vsDirName);
 		editString("Compute Shader Directory", engineConfig_.csDirName);
-		editString("Ray Tracing Shader Directory", engineConfig_.rtDirName);
+		if (ImGui::CollapsingHeader("Post Process")) {
+			// 描画側の設定は従来のEngine Configと同じく、次回起動時にまとめて読み込む。
+			auto& settings = engineConfig_.postProcess;
+			ImGui::Checkbox("Vignette", &settings.vignetteEnabled);
+			ImGui::SliderFloat("Vignette Intensity", &settings.vignetteIntensity, 0.0f, 1.0f);
+			ImGui::SliderFloat("Vignette Start", &settings.vignetteStart, 0.0f, 0.99f);
+			ImGui::Checkbox("Bloom", &settings.bloomEnabled);
+			ImGui::SliderFloat("Bloom Threshold", &settings.bloomThreshold, 0.0f, 1.0f);
+			ImGui::SliderFloat("Bloom Intensity", &settings.bloomIntensity, 0.0f, 4.0f);
+			ImGui::SliderFloat("Bloom Radius (px)", &settings.bloomRadius, 1.0f, 24.0f, "%.0f");
+			ImGui::Checkbox("Fog", &settings.fogEnabled);
+			ImGui::DragFloat("Fog Start Distance", &settings.fogStart, 0.1f, 0.0f, 10000.0f);
+			ImGui::DragFloat("Fog Range", &settings.fogRange, 0.1f, 0.01f, 10000.0f);
+			ImGui::ColorEdit3("Fog Color (Linear RGB)", settings.fogColor.data());
+			// ブロックの一辺を整数で選び、境界が半端な画素を横切らないようにする。
+			ImGui::Checkbox("Pixelation", &settings.pixelationEnabled);
+			ImGui::SliderInt("Pixel Block Size (px)", &settings.pixelBlockSize,
+				QFE::FRAMEWORK::ScenePostProcessSettings::minPixelBlockSize,
+				QFE::FRAMEWORK::ScenePostProcessSettings::maxPixelBlockSize, "%d", ImGuiSliderFlags_AlwaysClamp);
+			ImGui::Checkbox("Depth Outline", &settings.outlineEnabled);
+			if (settings.outlineEnabled) {
+				using PostProcess = QFE::FRAMEWORK::ScenePostProcessSettings;
+				// タグごとに設定を持たせ、一つのモデルに一致する設定は描画側で重ねる。
+				size_t removeIndex = settings.outlineStyles.size();
+				for (size_t i = 0; i < settings.outlineStyles.size(); ++i) {
+					auto& outline = settings.outlineStyles[i];
+					ImGui::PushID(static_cast<int>(i));
+					if (ImGui::BeginCombo("Tag", outline.tag.c_str())) {
+						for (const auto& tag : gameTags_) {
+							const auto used = std::ranges::find(settings.outlineStyles, tag, &QFE::FRAMEWORK::SceneOutlineStyle::tag);
+							if (used != settings.outlineStyles.end() && tag != outline.tag) continue;
+							if (ImGui::Selectable(tag.c_str(), tag == outline.tag)) outline.tag = tag;
+						}
+						ImGui::EndCombo();
+					}
+					ImGui::ColorEdit3("Outline Color (Linear RGB)", outline.color.data());
+					ImGui::SliderInt("Outline Width (px)", &outline.width, 1, PostProcess::maxOutlineWidth, "%d", ImGuiSliderFlags_AlwaysClamp);
+					if (ImGui::SmallButton("Remove Outline")) removeIndex = i;
+					ImGui::PopID();
+				}
+				if (removeIndex < settings.outlineStyles.size()) {
+					settings.outlineStyles.erase(settings.outlineStyles.begin() + static_cast<std::ptrdiff_t>(removeIndex));
+				}
+				const auto isUnusedTag = [&](const std::string& tag) {
+					return std::ranges::find(settings.outlineStyles, tag, &QFE::FRAMEWORK::SceneOutlineStyle::tag) == settings.outlineStyles.end();
+				};
+				const bool canAddTag = settings.outlineStyles.size() < PostProcess::maxOutlineStyles &&
+					std::ranges::any_of(gameTags_, isUnusedTag);
+				ImGui::BeginDisabled(!canAddTag);
+				if (ImGui::BeginCombo("Add Outline Tag", "Select Tag")) {
+					for (const auto& tag : gameTags_) {
+						if (!isUnusedTag(tag) || !ImGui::Selectable(tag.c_str())) continue;
+						QFE::FRAMEWORK::SceneOutlineStyle outline;
+						outline.tag = tag;
+						settings.outlineStyles.push_back(std::move(outline));
+						break;
+					}
+					ImGui::EndCombo();
+				}
+				ImGui::EndDisabled();
+			}
+		}
 		if (ImGui::Button("Save")) {
 			engineConfig_.directionalLightMaxNum = (std::clamp)(engineConfig_.directionalLightMaxNum, 1u, 4096u);
 			engineConfig_.particleMaxNum = (std::clamp)(engineConfig_.particleMaxNum, 1u, 1048576u);
+			engineConfig_.meshMaxNum = (std::clamp)(engineConfig_.meshMaxNum, 1u, QFE::GRAPHIC::MaxMeshCount);
 			engineConfig_.windowWidth = (std::clamp)(engineConfig_.windowWidth, 1u, 8192u);
 			engineConfig_.windowHeight = (std::clamp)(engineConfig_.windowHeight, 1u, 8192u);
 			auto normalizeDir = [](std::string& dir) {
@@ -368,10 +488,10 @@ void QFE::EDITOR::EditorWindowManager::Draw(EditorCommandList& commandList, bool
 			};
 			normalizeDir(engineConfig_.assetDir); normalizeDir(engineConfig_.modelDir);
 			normalizeDir(engineConfig_.psDirName); normalizeDir(engineConfig_.vsDirName);
-			normalizeDir(engineConfig_.csDirName); normalizeDir(engineConfig_.rtDirName);
+			normalizeDir(engineConfig_.csDirName);
 			if (engineConfig_.assetDir.empty() || engineConfig_.modelDir.empty() ||
 				engineConfig_.psDirName.empty() || engineConfig_.vsDirName.empty() ||
-				engineConfig_.csDirName.empty() || engineConfig_.rtDirName.empty() ||
+				engineConfig_.csDirName.empty() ||
 				engineConfig_.editorWindowName.empty() || engineConfig_.runtimeWindowName.empty()) {
 				engineConfigStatus_ = "Names and directories cannot be empty.";
 			} else {
@@ -379,6 +499,158 @@ void QFE::EDITOR::EditorWindowManager::Draw(EditorCommandList& commandList, bool
 			}
 		}
 		ImGui::TextUnformatted(engineConfigStatus_.c_str());
+		ImGui::End();
+	}
+
+	if (showGameConfig_) {
+		ImGui::Begin("Game Config", &showGameConfig_);
+		ImGui::TextUnformatted("Tags");
+		ImGui::TextUnformatted("Default is always available. Save changes to the project.");
+		size_t removeIndex = gameTags_.size();
+		for (size_t i = 0; i < gameTags_.size(); ++i) {
+			ImGui::PushID(static_cast<int>(i));
+			ImGui::TextUnformatted(gameTags_[i].c_str());
+			if (gameTags_[i] != "Default") {
+				ImGui::SameLine();
+				if (ImGui::SmallButton("Remove")) removeIndex = i;
+			}
+			ImGui::PopID();
+		}
+		if (removeIndex < gameTags_.size()) {
+			gameTags_.erase(gameTags_.begin() + static_cast<std::ptrdiff_t>(removeIndex));
+			gameConfigStatus_ = "Unsaved changes. Existing references are preserved.";
+		}
+		ImGui::InputText("New Tag", &newGameTag_);
+		if (ImGui::Button("Add Tag")) {
+			if (newGameTag_.empty() || newGameTag_.find_first_not_of(" \t\r\n") == std::string::npos)
+				gameConfigStatus_ = "Tag cannot be empty.";
+			else if (std::find(gameTags_.begin(), gameTags_.end(), newGameTag_) != gameTags_.end())
+				gameConfigStatus_ = "Tag already exists.";
+			else {
+				gameTags_.push_back(newGameTag_);
+				newGameTag_.clear();
+				gameConfigStatus_ = "Unsaved changes.";
+			}
+		}
+		ImGui::Separator();
+		ImGui::TextUnformatted("Collision Groups");
+		ImGui::TextDisabled("All always collides. New group pairs collide by default.");
+		size_t removeGroup = collisionGroups_.groups.size();
+		for (size_t i = 0; i < collisionGroups_.groups.size(); ++i) {
+			ImGui::PushID(static_cast<int>(i));
+			ImGui::TextUnformatted(collisionGroups_.groups[i].c_str());
+			if (i != 0) { ImGui::SameLine(); if (ImGui::SmallButton("Remove")) removeGroup = i; }
+			ImGui::PopID();
+		}
+		if (removeGroup < collisionGroups_.groups.size()) {
+			const auto removed = collisionGroups_.groups[removeGroup];
+			collisionGroups_.groups.erase(collisionGroups_.groups.begin() + static_cast<std::ptrdiff_t>(removeGroup));
+			std::erase_if(collisionGroups_.ignoredPairs, [&](const auto& pair) { return pair.first == removed || pair.second == removed; });
+			gameConfigStatus_ = "Unsaved changes. Existing group references are preserved.";
+		}
+		ImGui::InputText("New Collision Group", &newCollisionGroup_);
+		if (ImGui::Button("Add Collision Group")) {
+			if (newCollisionGroup_.empty() || newCollisionGroup_.find_first_not_of(" \t\r\n") == std::string::npos) gameConfigStatus_ = "Group name cannot be empty.";
+			else if (std::find(collisionGroups_.groups.begin(), collisionGroups_.groups.end(), newCollisionGroup_) != collisionGroups_.groups.end()) gameConfigStatus_ = "Collision group already exists.";
+			else { collisionGroups_.groups.push_back(newCollisionGroup_); newCollisionGroup_.clear(); gameConfigStatus_ = "Unsaved changes."; }
+		}
+		if (ImGui::TreeNode("Collision Pairs")) {
+			for (size_t i = 1; i < collisionGroups_.groups.size(); ++i) {
+				for (size_t j = i; j < collisionGroups_.groups.size(); ++j) {
+					const auto& a = collisionGroups_.groups[i]; const auto& b = collisionGroups_.groups[j];
+					bool collide = collisionGroups_.Allows(a, 0, b, 0);
+					const std::string label = a + " / " + b;
+					if (ImGui::Checkbox(label.c_str(), &collide)) {
+						std::erase_if(collisionGroups_.ignoredPairs, [&](const auto& pair) { return (pair.first == a && pair.second == b) || (pair.first == b && pair.second == a); });
+						if (!collide) collisionGroups_.ignoredPairs.emplace_back(a, b);
+						gameConfigStatus_ = "Unsaved changes.";
+					}
+				}
+			}
+			ImGui::TreePop();
+		}
+		ImGui::Separator();
+		ImGui::TextUnformatted("Game Input Actions");
+		ImGui::TextDisabled("Bindings apply to the next game launch. Stick directions follow movement actions.");
+		const auto keyNames = QFE::FRAMEWORK::GameInputKeyNames();
+		size_t removeAction = gameInputActions_.size();
+		for (size_t i = 0; i < gameInputActions_.size(); ++i) {
+			auto& action = gameInputActions_[i];
+			ImGui::PushID(static_cast<int>(i));
+			const bool open = ImGui::TreeNode(action.name.c_str());
+			ImGui::SameLine();
+			if (ImGui::SmallButton("Remove")) removeAction = i;
+			if (open) {
+				size_t removeKey = action.keys.size();
+				for (size_t k = 0; k < action.keys.size(); ++k) {
+					ImGui::PushID(static_cast<int>(k));
+					if (ImGui::BeginCombo("Key", action.keys[k].c_str())) {
+						for (const auto& key : keyNames) {
+							if (ImGui::Selectable(key.c_str(), action.keys[k] == key)) {
+								action.keys[k] = key;
+								gameConfigStatus_ = "Unsaved changes.";
+							}
+						}
+						ImGui::EndCombo();
+					}
+					ImGui::SameLine();
+					if (ImGui::SmallButton("Remove Key")) removeKey = k;
+					ImGui::PopID();
+				}
+				if (removeKey < action.keys.size()) { action.keys.erase(action.keys.begin() + static_cast<std::ptrdiff_t>(removeKey)); gameConfigStatus_ = "Unsaved changes."; }
+				if (ImGui::Button("Add Key")) { action.keys.push_back("A"); gameConfigStatus_ = "Unsaved changes."; }
+				const char* mouseOptions[] = { "None", "Left", "Right", "Middle", "Button 4" };
+				int mouseIndex = action.mouseButton + 1;
+				if (ImGui::Combo("Mouse Button", &mouseIndex, mouseOptions, IM_ARRAYSIZE(mouseOptions))) { action.mouseButton = mouseIndex - 1; gameConfigStatus_ = "Unsaved changes."; }
+				static const std::pair<const char*, uint32_t> padOptions[] = {
+					{"None", 0}, {"A", 0x1000}, {"B", 0x2000}, {"X", 0x4000}, {"Y", 0x8000},
+					{"Left Shoulder", 0x0100}, {"Right Shoulder", 0x0200}, {"D-Pad Up", 0x0001},
+					{"D-Pad Down", 0x0002}, {"D-Pad Left", 0x0004}, {"D-Pad Right", 0x0008},
+					{"Start", 0x0010}, {"Back", 0x0020}, {"Left Stick Button", 0x0040}, {"Right Stick Button", 0x0080}
+				};
+				const char* padPreview = "Custom";
+				for (const auto& option : padOptions) if (option.second == action.gamepadButton) padPreview = option.first;
+				if (ImGui::BeginCombo("Gamepad Button", padPreview)) {
+					for (const auto& option : padOptions) if (ImGui::Selectable(option.first, option.second == action.gamepadButton)) { action.gamepadButton = option.second; gameConfigStatus_ = "Unsaved changes."; }
+					ImGui::EndCombo();
+				}
+				ImGui::TreePop();
+			}
+			ImGui::PopID();
+		}
+		if (removeAction < gameInputActions_.size()) { gameInputActions_.erase(gameInputActions_.begin() + static_cast<std::ptrdiff_t>(removeAction)); gameConfigStatus_ = "Unsaved changes. Existing references are preserved."; }
+		ImGui::InputText("New Action", &newInputAction_);
+		if (ImGui::Button("Add Action")) {
+			if (newInputAction_.empty() || newInputAction_.find_first_not_of(" \t\r\n") == std::string::npos) gameConfigStatus_ = "Action name cannot be empty.";
+			else if (std::any_of(gameInputActions_.begin(), gameInputActions_.end(), [&](const auto& item) { return item.name == newInputAction_; })) gameConfigStatus_ = "Action already exists.";
+			else { gameInputActions_.push_back({ newInputAction_ }); newInputAction_.clear(); gameConfigStatus_ = "Unsaved changes."; }
+		}
+		if (ImGui::Button("Save Game Config")) {
+			try {
+				const auto path = QFE::FRAMEWORK::ASSETS::GetProjectRoot() / "project.json";
+				std::ifstream input(path, std::ios::binary);
+				auto project = nlohmann::json::parse(input);
+				input.close();
+				if (!project.is_object() || (project.contains("game_config") && !project["game_config"].is_object()))
+					throw std::runtime_error("Invalid game config");
+				// 他のプロジェクト設定を保持し、タグ一覧だけを書き換える。
+				project["game_config"]["tags"] = gameTags_;
+				project["game_config"]["collisionGroups"] = collisionGroups_.groups;
+				auto& ignored = project["game_config"]["collisionIgnoredPairs"];
+				ignored = nlohmann::json::array();
+				for (const auto& pair : collisionGroups_.ignoredPairs) ignored.push_back({ pair.first, pair.second });
+				auto& actionData = project["game_config"]["inputActions"];
+				actionData = nlohmann::json::array();
+				for (const auto& action : gameInputActions_) actionData.push_back({ {"name", action.name}, {"keys", action.keys}, {"mouseButton", action.mouseButton}, {"gamepadButton", action.gamepadButton} });
+				std::ofstream output(path, std::ios::binary | std::ios::trunc);
+				output << project.dump(4) << '\n';
+				output.close();
+				gameConfigStatus_ = output ? "Saved. Relaunch the game to apply input bindings." : "Failed to save project.json.";
+			} catch (const std::exception&) {
+				gameConfigStatus_ = "Failed to read or save project.json.";
+			}
+		}
+		ImGui::TextUnformatted(gameConfigStatus_.c_str());
 		ImGui::End();
 	}
 
@@ -402,12 +674,22 @@ void QFE::EDITOR::EditorWindowManager::Draw(EditorCommandList& commandList, bool
 		// 非表示の間のドロップを破棄し、再表示後に古いファイルを処理しない。
 		QFE::FRAMEWORK::ConsumeDroppedFiles(*windowManager_);
 	}
+	// 同じ 3D 線を、それぞれの画像領域に ImGui で重ねる。
+	static_cast<SceneViewer*>(editorWindowsMap_[EditorWindowType::SceneViewer].get())->SetDebugLines(&resources.debugLines);
+	static_cast<GameViewer*>(editorWindowsMap_[EditorWindowType::GameViewer].get())->SetDebugLines(&resources.debugLines);
 	for (auto& [type, window] : editorWindowsMap_) {
         if (type == EditorWindowType::Hierarchy || !window->GetIsActive()) {
             continue;
 		}
 		window->Draw(selectedEntities_, commandList);
 	}
+	// 描画順は未定なので、両ウィンドウの入力を読み終えた後に選択を同期する。
+	auto* browser = static_cast<AssetBrowser*>(editorWindowsMap_[EditorWindowType::AssetBrowser].get());
+	auto* viewer = static_cast<SceneViewer*>(editorWindowsMap_[EditorWindowType::SceneViewer].get());
+	const auto clickedAsset = browser->ConsumeClickedAsset();
+	const auto wheelSelection = viewer->ConsumePaintSelection();
+	if (!clickedAsset.empty()) viewer->SelectPaintAsset(clickedAsset);
+	else if (!wheelSelection.empty()) browser->SetPaintSelection(wheelSelection);
 }
 
 void QFE::EDITOR::EditorWindowManager::SaveSelectedEntities() {
@@ -431,26 +713,6 @@ void QFE::EDITOR::EditorWindowManager::SaveSelectedEntities() {
 		return;
 	}
 
-	// 単体はEntity名、複数選択は共通名を使い、ファイル名に使えない文字を置き換える。
-	std::wstring baseName = L"selected-entities";
-	if (selectedEntities_.size() == 1) {
-		const uint32_t entityId = *selectedEntities_.begin();
-		const auto& manager = QFE::FRAMEWORK::GetSceneEntities(*sceneManager_);
-		baseName = L"entity";
-		if (manager.HasComponent<QFE::SCENE::ObjectInfoComponent>(entityId)) {
-			auto name = QFE::ConvertString(manager.GetComponent<QFE::SCENE::ObjectInfoComponent>(entityId).name);
-			if (name.size() > 80) {
-				name.resize(80);
-				if (name.back() >= 0xD800 && name.back() <= 0xDBFF) name.pop_back();
-			}
-			for (wchar_t& c : name) {
-				if (c < 32 || std::wstring_view(L"<>:\"/\\|?*").find(c) != std::wstring_view::npos) c = L'_';
-			}
-			while (!name.empty() && (name.back() == L'.' || name.back() == L' ')) name.pop_back();
-			if (!name.empty()) baseName += L"-" + name;
-		}
-	}
-
 	const auto directory = QFE::FRAMEWORK::ASSETS::GetProjectAssets() / "entities";
 	std::error_code error;
 	std::filesystem::create_directories(directory, error);
@@ -458,13 +720,18 @@ void QFE::EDITOR::EditorWindowManager::SaveSelectedEntities() {
 		QFE_LOG("Failed to create the entities directory.", QFE::LogLevel::Error);
 		return;
 	}
-	// 同名の保存済みファイルを上書きしないよう連番を付ける。
-	auto path = directory / (baseName + L".entity");
-	for (unsigned suffix = 1; std::filesystem::exists(path, error) && !error; ++suffix) {
-		path = directory / (baseName + L"-" + std::to_wstring(suffix) + L".entity");
+	// 名前と保存先は利用者が選択し、既存ファイルの上書きは保存ダイアログで確認する。
+	std::wstring selectedFilePath;
+	if (!QFE::FRAMEWORK::RequestSaveFilePathFromUser(
+		*windowManager_, L"Entity Files", L"*.entity", selectedFilePath, directory.wstring(), L"entity")) return;
+	const std::filesystem::path path(selectedFilePath);
+	// Asset Browser とランタイムで同じアセットとして扱える場所・形式に限定する。
+	if (!QFE::FRAMEWORK::ASSETS::IsPathWithin(path, directory)) {
+		QFE_LOG("Save entity files inside the current project's assets/entities directory.", QFE::LogLevel::Error);
+		return;
 	}
-	if (error) {
-		QFE_LOG("Failed to check the entity save path.", QFE::LogLevel::Error);
+	if (_wcsicmp(path.extension().c_str(), L".entity") != 0) {
+		QFE_LOG("Entity files must use the .entity extension.", QFE::LogLevel::Error);
 		return;
 	}
 	std::ofstream output(path);
@@ -474,11 +741,10 @@ void QFE::EDITOR::EditorWindowManager::SaveSelectedEntities() {
 		QFE_LOG("Failed to save selected entities.", QFE::LogLevel::Error);
 	} else {
 		QFE_LOG("Entities saved: " + QFE::ConvertString(path.wstring()), QFE::LogLevel::EditorInfo);
+		// 保存後すぐに選択・配置できるようアセット一覧を更新する。
+		const auto browser = editorWindowsMap_.find(EditorWindowType::AssetBrowser);
+		if (browser != editorWindowsMap_.end()) static_cast<AssetBrowser*>(browser->second.get())->Refresh();
 	}
-}
-
-bool QFE::EDITOR::EditorWindowManager::ConsumeGameModuleBuildAndReloadRequest() {
-	return std::exchange(gameModuleBuildAndReloadRequested_, false);
 }
 
 void QFE::EDITOR::EditorWindowManager::QueueSceneSave(
@@ -544,6 +810,13 @@ void QFE::EDITOR::EditorWindowManager::SetSceneViewerCamera(
 void QFE::EDITOR::EditorWindowManager::SetAssetDropViewProjection(const QFE::MATH::Matrix4x4& viewProjection) {
 	static_cast<SceneViewer*>(editorWindowsMap_[EditorWindowType::SceneViewer].get())->SetAssetDropViewProjection(viewProjection);
 	static_cast<GameViewer*>(editorWindowsMap_[EditorWindowType::GameViewer].get())->SetAssetDropViewProjection(viewProjection);
+}
+
+bool QFE::EDITOR::EditorWindowManager::TryGetGameViewerRoomPreview(
+	QFE::MATH::Matrix4x4& viewProjection, QFE::MATH::Vector3& cameraPosition) const {
+	const auto it = editorWindowsMap_.find(EditorWindowType::GameViewer);
+	if (it == editorWindowsMap_.end()) return false;
+	return static_cast<const GameViewer*>(it->second.get())->TryGetRoomPreview(viewProjection, cameraPosition);
 }
 
 bool QFE::EDITOR::EditorWindowManager::IsSceneGizmoCapturingMouse() const {

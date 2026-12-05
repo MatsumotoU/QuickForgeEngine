@@ -1,15 +1,22 @@
 #include "ImGuiArchive.h"
+#include "ComponentInspectorRegistry.h"
 #include "ecs/entity/EntityManager.h"
 #include "components/ObjectInfoComponent.h"
 #include "components/SplineControlPoint.h"
 #include "components/TransformHierarchy.h"
 #include "framework/assets/AssetsCoreFramework.h"
 #include "framework/scene/SceneCoreFramework.h"
+#include "framework/input/InputFrameWork.h"
 #include "components/ModelRenderComponent.h"
 #include "components/SpriteRenderComponent.h"
 #include "components/ParticleEmitterComponent.h"
 #include "components/SkyBoxComponent.h"
 #include "components/EventComponent.h"
+#include "components/CollisionGroupSettings.h"
+#include "components/CollisionTriggerComponent.h"
+#include "components/MovieComponent.h"
+#include "game/shooting/room/RoomComponent.h"
+#include "ecs/component/EntityUuid.h"
 #include "components/SceneSpawnComponent.h"
 
 #include <filesystem>
@@ -182,11 +189,19 @@ namespace {
 
 	void DrawEventTargetUuidCombo(
 		std::string& targetUuid,
-		QFE::EntityManager* entityManager) {
+		QFE::EntityManager* entityManager,
+		uint32_t movieEntityId = UINT32_MAX) {
 		std::string preview = "This Entity (empty UUID)";
 		if (!targetUuid.empty()) {
 			preview = "Missing (" + targetUuid + ")";
 			if (entityManager != nullptr) {
+				if (const auto* movie = entityManager->GetComponentPtr<QFE::SCENE::MovieComponent>(movieEntityId)) {
+					if (movie->movieCommands.is_array()) for (const auto& command : movie->movieCommands) {
+						if (command.is_object() && command.value("type", std::string{}) == "Spawn" &&
+							command.value("spawnUuid", std::string{}) == targetUuid)
+							preview = "Spawn: " + command.value("entityPath", std::string("Unfilled"));
+					}
+				}
 				uint32_t targetEntityId = 0;
 				if (QFE::SCENE::TryGetEntityIdByUuid(*entityManager, targetUuid, targetEntityId) &&
 					entityManager->HasComponent<QFE::SCENE::ObjectInfoComponent>(targetEntityId)) {
@@ -242,6 +257,16 @@ namespace {
 				ImGui::SetItemDefaultFocus();
 			}
 		}
+		// まだシーンに存在しない生成予定オブジェクトもタイムラインから選べる。
+		if (const auto* movie = entityManager->GetComponentPtr<QFE::SCENE::MovieComponent>(movieEntityId)) {
+			if (movie->movieCommands.is_array()) for (const auto& command : movie->movieCommands) {
+				if (!command.is_object() || command.value("type", std::string{}) != "Spawn") continue;
+				const std::string alias = command.value("spawnUuid", std::string{});
+				if (alias.empty()) continue;
+				const std::string label = "Spawn: " + command.value("entityPath", std::string("Unfilled")) + "##" + alias;
+				if (ImGui::Selectable(label.c_str(), targetUuid == alias)) targetUuid = alias;
+			}
+		}
 		ImGui::EndCombo();
 	}
 
@@ -267,6 +292,7 @@ namespace {
 			componentTypes = entityManager->GetComponentTypeNames(targetEntityId);
 			std::sort(componentTypes.begin(), componentTypes.end());
 		}
+		if (!targetResolved && !targetUuid.empty()) componentTypes.push_back("TransformComponent");
 
 		std::string preview = component.empty() ? "Select Component" : component;
 		if (!component.empty() &&
@@ -445,6 +471,11 @@ namespace {
 				targetEntityId, component);
 			CollectEventPropertyPaths(componentData, {}, propertyPaths);
 		}
+		if (propertyPaths.empty() && component == "TransformComponent" && !targetUuid.empty()) {
+			propertyPaths = { "transform.translate.x", "transform.translate.y", "transform.translate.z",
+				"transform.rotate.x", "transform.rotate.y", "transform.rotate.z",
+				"transform.scale.x", "transform.scale.y", "transform.scale.z" };
+		}
 
 		for (const std::string& candidatePath : propertyPaths) {
 			const bool selected = propertyPath == candidatePath;
@@ -477,7 +508,7 @@ namespace {
 				std::string targetUuid = track.value("targetUuid", std::string{});
 				std::string component = track.value("component", std::string{});
 				std::string property = track.value("property", std::string{});
-				DrawEventTargetUuidCombo(targetUuid, entityManager);
+				DrawEventTargetUuidCombo(targetUuid, entityManager, entityId);
 				track["targetUuid"] = targetUuid;
 				DrawEventComponentCombo(component, targetUuid, entityManager, entityId);
 				track["component"] = component;
@@ -573,26 +604,27 @@ namespace {
 		ImGui::EndCombo();
 	}
 
-	void DrawComponentTypeCombo(QFE::EntityManager* entityManager, nlohmann::json& action) {
-		std::string component = action.value("component", std::string{});
-		const char* preview = component.empty() ? "Select Component" : component.c_str();
-		if (!ImGui::BeginCombo("Component", preview)) return;
+	void DrawComponentTypeCombo(const char* label, QFE::EntityManager* entityManager,
+		std::string& component, bool optional = false) {
+		const char* preview = component.empty() ? (optional ? "None" : "Select Component") : component.c_str();
+		if (!ImGui::BeginCombo(label, preview)) return;
 
+		// 取得効果のような任意設定では、コンボから設定を解除できるようにする。
+		if (optional && ImGui::Selectable("None", component.empty())) component.clear();
 		if (entityManager != nullptr) {
 			std::vector<std::string> componentTypes = entityManager->GetAllComponentTypeNames();
 			std::sort(componentTypes.begin(), componentTypes.end());
 			for (const std::string& componentType : componentTypes) {
 				const bool selected = component == componentType;
-				if (ImGui::Selectable(componentType.c_str(), selected)) {
-					action["component"] = componentType;
-				}
+				if (ImGui::Selectable(componentType.c_str(), selected)) component = componentType;
 				if (selected) ImGui::SetItemDefaultFocus();
 			}
 		}
 		ImGui::EndCombo();
 	}
 
-	void DrawCollisionActions(QFE::EntityManager* entityManager, uint32_t entityId, nlohmann::json& actions) {
+	void DrawCollisionActions(QFE::EntityManager* entityManager, uint32_t entityId, nlohmann::json& actions,
+		const QFE::EDITOR::ComponentInspectorRegistry* registry) {
 		if (!actions.is_array()) actions = nlohmann::json::array();
 		ImGui::TextUnformatted("Collision Actions");
 		int actionToRemove = -1;
@@ -603,8 +635,16 @@ namespace {
 			const std::string header = "Action " + std::to_string(actionIndex);
 			if (ImGui::TreeNode(header.c_str())) {
 				DrawStringCombo("Timing", action, "timing", { "Enter", "Stay", "Exit" }, "Enter");
-				DrawStringCombo("Action Type", action, "type",
-					{ "PlayTrack", "ToggleTrack", "Destroy", "Spawn", "SceneSpawn", "Parameter" }, "Parameter");
+				const std::string selectedType = action.value("type", std::string("Parameter"));
+				if (ImGui::BeginCombo("Action Type", selectedType.c_str())) {
+					for (const char* option : { "PlayTrack", "ToggleTrack", "Destroy", "Spawn", "SceneSpawn", "Parameter" })
+						if (ImGui::Selectable(option, selectedType == option)) action["type"] = option;
+					if (registry) for (const auto& [name, inspector] : registry->GetCollisionActions()) {
+						(void)inspector;
+						if (ImGui::Selectable(name.c_str(), selectedType == name)) action["type"] = name;
+					}
+					ImGui::EndCombo();
+				}
 				const std::string type = action.value("type", std::string("Parameter"));
 				DrawStringCombo("Target", action, "target",
 					{ "Self", "Other", "EntityReference" }, "Self");
@@ -614,10 +654,29 @@ namespace {
 					action["targetUuid"] = targetUuid;
 				}
 
-				if (type == "Parameter") {
+				if (registry && registry->DrawCollisionAction(type, action)) {
+					// ゲームが登録した処理の設定は、そのゲームのエディター側で描画する。
+				} else if (type == "Parameter") {
 					std::string property = action.value("property", std::string{});
-					DrawComponentTypeCombo(entityManager, action);
-					if (ImGui::InputText("Property Path", &property)) action["property"] = property;
+					const std::string previousComponent = action.value("component", std::string{});
+					std::string component = previousComponent;
+					DrawComponentTypeCombo("Component", entityManager, component);
+					if (component != previousComponent) action["component"] = component;
+					const std::string target = action.value("target", std::string("Self"));
+					uint32_t exampleId = entityId;
+					bool resolved = entityManager && target != "Other";
+					if (resolved && target == "EntityReference")
+						resolved = QFE::SCENE::TryGetEntityIdByUuid(*entityManager, action.value("targetUuid", std::string{}), exampleId);
+					if (entityManager && target == "Other") {
+						// 相手は接触まで未確定なので、同じ種類のコンポーネントを持つオブジェクトから項目を取得する。
+						for (const uint32_t id : entityManager->GetActiveEntityIds()) {
+							if (entityManager->GetComponentRaw(id, component.c_str())) { exampleId = id; resolved = true; break; }
+						}
+					}
+					if (resolved && entityManager->GetComponentRaw(exampleId, component.c_str())) {
+						DrawEventPropertyPathCombo(property, {}, component, entityManager, exampleId);
+						action["property"] = property;
+					} else if (ImGui::InputText("Property Path", &property)) action["property"] = property;
 					DrawStringCombo("Operation", action, "operation",
 						{ "Set", "Add", "Multiply", "Toggle", "SetBits", "ClearBits" }, "Set");
 					if (!action.contains("value")) action["value"] = 0.0f;
@@ -691,14 +750,63 @@ namespace {
 		if (actionToRemove >= 0) actions.erase(actions.begin() + actionToRemove);
 		if (ImGui::Button("Add Action")) actions.push_back(MakeDefaultCollisionAction());
 	}
+
+	void DrawMovieCommands(nlohmann::json& commands, QFE::EntityManager* entities, uint32_t movieEntityId) {
+		if (!commands.is_array()) commands = nlohmann::json::array();
+		int remove = -1;
+		for (size_t i = 0; i < commands.size(); ++i) {
+			auto& command = commands[i];
+			if (!command.is_object()) command = nlohmann::json::object();
+			if (command.value("type", std::string("Spawn")) == "Spawn" &&
+				(!command.contains("spawnUuid") || !command["spawnUuid"].is_string() || command["spawnUuid"].get<std::string>().empty()))
+				command["spawnUuid"] = QFE::GenerateEntityUuid();
+			ImGui::PushID(static_cast<int>(i));
+			const std::string label = "Command " + std::to_string(i);
+			if (ImGui::TreeNode(label.c_str())) {
+				float time = command.value("time", 0.0f);
+				if (ImGui::DragFloat("Time (seconds)", &time, 0.05f, 0.0f)) command["time"] = (std::max)(0.0f, time);
+				DrawStringCombo("Type", command, "type", { "Spawn", "Destroy" }, "Spawn");
+				if (command.value("type", std::string("Spawn")) == "Destroy") {
+					std::string target = command.value("targetUuid", std::string{});
+					DrawEventTargetUuidCombo(target, entities, movieEntityId);
+					command["targetUuid"] = target;
+				} else {
+					if (!command.contains("spawnUuid") || !command["spawnUuid"].is_string() || command["spawnUuid"].get<std::string>().empty())
+						command["spawnUuid"] = QFE::GenerateEntityUuid();
+					std::string path = command.value("entityPath", std::string{});
+					if (ImGui::BeginCombo("Entity", path.empty() ? "Select Entity" : path.c_str())) {
+						for (const auto& option : FindResourceFiles({ ".entity" }, false))
+							if (ImGui::Selectable(option.c_str(), path == option)) command["entityPath"] = option;
+						ImGui::EndCombo();
+					}
+					auto& position = command["position"];
+					if (!position.is_object()) position = { { "x", 0.0f }, { "y", 0.0f }, { "z", 0.0f } };
+					float values[3]{ position.value("x", 0.0f), position.value("y", 0.0f), position.value("z", 0.0f) };
+					if (ImGui::DragFloat3("Position", values, 0.1f)) position = { { "x", values[0] }, { "y", values[1] }, { "z", values[2] } };
+				}
+				if (ImGui::Button("Remove")) remove = static_cast<int>(i);
+				ImGui::TreePop();
+			}
+			ImGui::PopID();
+		}
+		if (remove >= 0) commands.erase(commands.begin() + remove);
+		if (ImGui::Button("Add Movie Command")) commands.push_back({ { "time", 0.0f }, { "type", "Spawn" }, { "spawnUuid", QFE::GenerateEntityUuid() } });
+	}
 }
 
-QFE::EDITOR::ImGuiArchive::ImGuiArchive(EntityManager* entityManager, uint32_t entityId, ASSET::ModelLoader* modelLoader) :
-	entityManager_(entityManager), entityId_(entityId), modelLoader_(modelLoader) {
+QFE::EDITOR::ImGuiArchive::ImGuiArchive(EntityManager* entityManager, uint32_t entityId, ASSET::ModelLoader* modelLoader,
+	const std::vector<std::string>* gameTags, const ComponentInspectorRegistry* componentInspectorRegistry,
+	const std::vector<QFE::FRAMEWORK::GameInputAction>* gameInputActions, const QFE::SCENE::CollisionGroupSettings* collisionGroups) :
+	entityManager_(entityManager), entityId_(entityId), modelLoader_(modelLoader), gameTags_(gameTags),
+	componentInspectorRegistry_(componentInspectorRegistry), gameInputActions_(gameInputActions), collisionGroups_(collisionGroups) {
 }
 
 void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, bool& value) {
 	ImGui::Checkbox(MakeLabel(name).c_str(), &value);
+	if (componentType_ == "InputControlComponent" && ImGui::IsItemHovered()) {
+		if (name == "inputEnabled") ImGui::SetTooltip("Turn off to block the selected game actions.");
+		else if (name == "affectAllActions") ImGui::SetTooltip("When enabled, inputEnabled controls every game action.");
+	}
 	if (componentType_ == "SceneSpawnComponent" && ImGui::IsItemHovered()) {
 		if (name == "spawnAll") ImGui::SetTooltip("Selects all scenes; does not trigger spawning.");
 		else if (name == "request") ImGui::SetTooltip("Set true to spawn. Set false before triggering again.");
@@ -714,6 +822,14 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, int32_t& value)
 }
 
 void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, uint32_t& value) {
+	if ((componentType_ == "SphereColliderComponent" || componentType_ == "AABBColliderComponent" || componentType_ == "OBBColliderComponent") && name == "mask") return;
+	if (componentType_ == "CollisionTriggerComponent" && name == "acceptedMask") {
+		if (value != 0) {
+			ImGui::TextDisabled("Legacy collision filter is active.");
+			if (ImGui::Button("Clear legacy filter")) value = 0;
+		}
+		return;
+	}
 	if (componentType_ == "SceneSpawnComponent" && name == "selectedSceneIndex" && entityManager_) {
 		const auto* spawner = entityManager_->GetComponentPtr<QFE::SCENE::SceneSpawnComponent>(entityId_);
 		if (spawner) {
@@ -733,6 +849,61 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, uint32_t& value
 }
 
 void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, std::string& value) {
+	// 保存する部屋の種類を、戦闘側が扱う三つの値に限定する。
+	if (componentType_ == "RoomComponent" && name == "roomType") {
+		if (ImGui::BeginCombo("Room Type", value.c_str())) {
+			for (const char* option : { "Empty", "Enemy", "Boss" })
+				if (ImGui::Selectable(option, value == option)) value = option;
+			ImGui::EndCombo();
+		}
+		return;
+	}
+	if ((componentType_ == "TreasureChestComponent" && name == "itemAsset") ||
+		(componentType_ == "SceneEntitySpawnerComponent" && name == "entityAsset")) {
+		DrawResourceCombo(MakeLabel(name), value, {}, { ".entity" }, false, "None");
+		return;
+	}
+	if (componentType_ == "ItemComponent" && name == "pickupComponent") {
+		DrawComponentTypeCombo(MakeLabel(name).c_str(), entityManager_, value, true);
+		return;
+	}
+	if (componentType_ == "ItemComponent" && (name == "healthOperation" || name == "attackOperation")) {
+		if (ImGui::BeginCombo(MakeLabel(name).c_str(), value.c_str())) {
+			for (const char* option : { "None", "Add", "Subtract", "Set" })
+				if (ImGui::Selectable(option, value == option)) value = option;
+			ImGui::EndCombo();
+		}
+		return;
+	}
+	if (collisionGroups_ && (name == "collisionGroup" || (componentType_ == "RicochetCombatComponent" && name == "ballCollisionGroup"))) {
+		const char* preview = value.empty() ? "Legacy (choose a group)" : value.c_str();
+		if (ImGui::BeginCombo(MakeLabel(name).c_str(), preview)) {
+			for (const auto& group : collisionGroups_->groups) if (ImGui::Selectable(group.c_str(), value == group)) value = group;
+			ImGui::EndCombo();
+		}
+		return;
+	}
+	if (gameInputActions_ && (componentType_ == "MovieComponent" || componentType_ == "TitleMenuComponent" || componentType_ == "PauseMenuComponent") && name.ends_with("ActionName")) {
+		if (ImGui::BeginCombo(MakeLabel(name).c_str(), value.empty() ? "None" : value.c_str())) {
+			if (ImGui::Selectable("None", value.empty())) value.clear();
+			for (const auto& action : *gameInputActions_) if (ImGui::Selectable(action.name.c_str(), value == action.name)) value = action.name;
+			ImGui::EndCombo();
+		}
+		return;
+	}
+	if (componentType_ == "MovieComponent" && name == "nextScene") {
+		DrawSceneAssetCombo(MakeLabel(name), value);
+		return;
+	}
+	if (gameInputActions_ && componentType_ == "InputMovementComponent" &&
+		(name == "rightActionName" || name == "leftActionName" || name == "forwardActionName" || name == "backwardActionName")) {
+		if (ImGui::BeginCombo(MakeLabel(name).c_str(), value.empty() ? "None" : value.c_str())) {
+			if (ImGui::Selectable("None", value.empty())) value.clear();
+			for (const auto& action : *gameInputActions_) if (ImGui::Selectable(action.name.c_str(), value == action.name)) value = action.name;
+			ImGui::EndCombo();
+		}
+		return;
+	}
 	if (componentType_ == "SceneControlComponent" && name == "scenePath") {
 		DrawSceneAssetCombo(MakeLabel(name), value);
 		return;
@@ -774,6 +945,73 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, std::string& va
 }
 
 void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, std::vector<std::string>& value) {
+	if (componentType_ == "CollisionTriggerComponent" && name == "acceptedGroups" && collisionGroups_) {
+		ImGui::TextUnformatted("Accepted Groups (empty = all)");
+		ImGui::PushID("acceptedGroups");
+		for (const auto& group : collisionGroups_->groups) {
+			bool enabled = std::find(value.begin(), value.end(), group) != value.end();
+			if (ImGui::Checkbox(group.c_str(), &enabled)) {
+				// 名前による絞り込みへ切り替える際は、見えない旧マスク条件を残さない。
+				if (entityManager_) if (auto* trigger = entityManager_->GetComponentPtr<QFE::SCENE::CollisionTriggerComponent>(entityId_)) trigger->acceptedMask = 0;
+				if (enabled) value.push_back(group);
+				else std::erase(value, group);
+			}
+		}
+		ImGui::PopID();
+		return;
+	}
+	if (gameInputActions_ && componentType_ == "InputControlComponent" && name == "actions") {
+		std::string preview;
+		for (const auto& action : value) { if (!preview.empty()) preview += ", "; preview += action; }
+		if (preview.empty()) preview = "None";
+		if (ImGui::BeginCombo("Actions", preview.c_str())) {
+			for (const auto& action : *gameInputActions_) {
+				const bool selected = std::find(value.begin(), value.end(), action.name) != value.end();
+				if (ImGui::Selectable(action.name.c_str(), selected, ImGuiSelectableFlags_DontClosePopups)) {
+					if (selected) value.erase(std::remove(value.begin(), value.end(), action.name), value.end());
+					else value.push_back(action.name);
+				}
+			}
+			// 設定から削除済みの名前も勝手に消さず、明示的に解除できるようにする。
+			for (size_t i = 0; i < value.size();) {
+				const bool exists = std::any_of(gameInputActions_->begin(), gameInputActions_->end(), [&](const auto& item) { return item.name == value[i]; });
+				if (exists) { ++i; continue; }
+				const std::string label = value[i] + " (Missing)";
+				if (ImGui::Selectable(label.c_str(), true, ImGuiSelectableFlags_DontClosePopups)) value.erase(value.begin() + static_cast<std::ptrdiff_t>(i));
+				else ++i;
+			}
+			ImGui::EndCombo();
+		}
+		return;
+	}
+	if (gameTags_ && ((componentType_ == "ObjectInfoComponent" && name == "tags") ||
+		(componentType_ == "CollisionTriggerComponent" && name == "acceptedTags"))) {
+		std::string preview;
+		for (const auto& tag : value) {
+			if (!preview.empty()) preview += ", ";
+			preview += tag;
+		}
+		if (preview.empty()) preview = componentType_ == "CollisionTriggerComponent" ? "Any tag" : "None";
+		if (ImGui::BeginCombo(MakeLabel(name).c_str(), preview.c_str())) {
+			for (const auto& tag : *gameTags_) {
+				const bool selected = std::find(value.begin(), value.end(), tag) != value.end();
+				if (ImGui::Selectable(tag.c_str(), selected, ImGuiSelectableFlags_DontClosePopups)) {
+					if (selected) value.erase(std::remove(value.begin(), value.end(), tag), value.end());
+					else value.push_back(tag);
+				}
+			}
+			// 一覧から削除されたタグは勝手に消さず、ここから解除できるようにする。
+			for (size_t i = 0; i < value.size();) {
+				if (std::find(gameTags_->begin(), gameTags_->end(), value[i]) != gameTags_->end()) { ++i; continue; }
+				const std::string label = value[i] + " (Missing)";
+				if (ImGui::Selectable(label.c_str(), true, ImGuiSelectableFlags_DontClosePopups))
+					value.erase(value.begin() + static_cast<std::ptrdiff_t>(i));
+				else ++i;
+			}
+			ImGui::EndCombo();
+		}
+		return;
+	}
 	if (componentType_ == "SceneSpawnComponent" && name == "scenePaths") {
 		ImGui::PushID(name.c_str());
 		ImGui::TextUnformatted("Scenes");
@@ -817,6 +1055,11 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, MATH::Vector2& 
 }
 
 void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, MATH::Vector3& value) {
+	// 部屋の範囲は、中心から各辺までの距離を入力する。
+	if (componentType_ == "RoomComponent" && name == "halfExtents") {
+		ImGui::DragFloat3("Room Half Extents", &value.x, kDragSpeed);
+		return;
+	}
 	ImGui::DragFloat3(MakeLabel(name).c_str(), &value.x, kDragSpeed);
 }
 
@@ -1000,7 +1243,15 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, MATH::Bit32& va
 }
 
 void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, EntityReference& value) {
-	std::string preview = "None";
+	// ボス部屋の再生先は、同じシーンにあるムービーのみに絞る。
+	const bool isRoomMovie = componentType_ == "RoomComponent" && name == "clearMovie";
+	if (isRoomMovie && entityManager_) {
+		const auto* room = entityManager_->GetComponentPtr<QFE::STG::RoomComponent>(entityId_);
+		if (room && room->roomType != "Boss") return;
+	}
+	const bool isPickupTarget = componentType_ == "ItemComponent" && name == "pickupComponentTarget";
+	const char* emptyLabel = isPickupTarget ? "Collector" : "None";
+	std::string preview = emptyLabel;
 	bool referenceResolved = value.IsEmpty();
 
 	if (entityManager_ != nullptr && !value.IsEmpty()) {
@@ -1021,16 +1272,18 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, EntityReference
 		return;
 	}
 
-	const bool hasNoParent = value.IsEmpty();
-	if (ImGui::Selectable("None", hasNoParent)) {
+	if (ImGui::Selectable(emptyLabel, value.IsEmpty())) {
 		value.Clear();
 	}
+	// 宝箱用の .entity を単独で編集中でも、配置先のシーンにある UUID を指定できる。
+	if (isPickupTarget) ImGui::InputText("Target UUID", &value.uuid);
 
 	if (entityManager_ != nullptr) {
 		for (const uint32_t candidateId : entityManager_->GetActiveEntityIds()) {
-			if (candidateId == entityId_ ||
+			if ((candidateId == entityId_ && !isRoomMovie) ||
 				!entityManager_->HasComponent<QFE::SCENE::ObjectInfoComponent>(candidateId) ||
-				QFE::SCENE::WouldCreateParentCycle(*entityManager_, entityId_, candidateId)) {
+				(isRoomMovie && !entityManager_->HasComponent<QFE::SCENE::MovieComponent>(candidateId)) ||
+				(componentType_ == "ParentComponent" && QFE::SCENE::WouldCreateParentCycle(*entityManager_, entityId_, candidateId))) {
 				continue;
 			}
 
@@ -1057,12 +1310,16 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, EntityReference
 }
 
 void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, nlohmann::json& value) {
+	if (componentType_ == "MovieComponent" && name == "movieCommands") {
+		DrawMovieCommands(value, entityManager_, entityId_);
+		return;
+	}
 	if (name == "tracks") {
 		DrawEventTracks(value, entityManager_, entityId_);
 		return;
 	}
 	if (name == "actions") {
-		DrawCollisionActions(entityManager_, entityId_, value);
+		DrawCollisionActions(entityManager_, entityId_, value, componentInspectorRegistry_);
 		return;
 	}
 	DrawJsonValue(MakeLabel(name).c_str(), value);

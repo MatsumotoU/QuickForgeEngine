@@ -18,7 +18,8 @@ namespace QFE {
 
 		template <typename T>
 		/// @brief コンポーネントを登録する
-		bool RegisterComponent(const std::string& key, const std::string& category = "Other") {
+		bool RegisterComponent(const std::string& key, const std::string& category = "Other",
+			ComponentDescriptor::ReadLegacyComponent readLegacyComponent = nullptr) {
 			// 登録が凍結されている場合は登録できないようにする
 			if (isFrozen_) {
 				assert(false && "Component registration is frozen. Cannot register new components.");
@@ -37,6 +38,7 @@ namespace QFE {
 			descriptor.category = category;
 			descriptor.reflectedTypeName = reflectedTypeName;
 			descriptor.storageIndex = static_cast<uint32_t>(componentDescriptors_.size());
+			descriptor.readLegacyComponent = readLegacyComponent;
 			descriptor.createStorageFunc = []() -> std::unique_ptr<IComponentStorage> {
 				return std::make_unique<ComponentStorage<T>>();
 			};

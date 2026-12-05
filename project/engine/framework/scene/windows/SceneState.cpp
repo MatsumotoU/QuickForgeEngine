@@ -2,6 +2,9 @@
 
 #include "components/SceneChangeComponent.h"
 #include "components/SceneSpawnComponent.h"
+#include "components/SceneEntitySpawnerComponent.h"
+#include "components/TransformHierarchy.h"
+#include "core/logger/MyDebugLog.h"
 #include "components/SceneControlComponent.h"
 #include "framework/scene/SceneCoreFramework.h"
 #include "ecs/entity/EntityManager.h"
@@ -14,9 +17,40 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <unordered_set>
+#include <cmath>
 
 // 便利関数
 namespace {
+	// 行列を既存の EulerTransform に戻せるときはワールド座標に焼き込み、
+	// ローカル座標を直接参照する既存のゲーム処理でも出現位置を一致させる。
+	bool TryDecomposeSpawnTransform(const QFE::MATH::Matrix4x4& matrix, QFE::MATH::EulerTransform& result) {
+		using namespace QFE::MATH;
+		float scale[3]{};
+		float r[3][3]{};
+		for (int i = 0; i < 3; ++i) {
+			scale[i] = std::sqrt(matrix.m[i][0]*matrix.m[i][0] + matrix.m[i][1]*matrix.m[i][1] + matrix.m[i][2]*matrix.m[i][2]);
+			if (!std::isfinite(scale[i]) || scale[i] < 1.0e-6f) return false;
+			for (int j = 0; j < 3; ++j) r[i][j] = matrix.m[i][j] / scale[i];
+		}
+		const float determinant = r[0][0]*(r[1][1]*r[2][2]-r[1][2]*r[2][1]) - r[0][1]*(r[1][0]*r[2][2]-r[1][2]*r[2][0]) + r[0][2]*(r[1][0]*r[2][1]-r[1][1]*r[2][0]);
+		if (determinant < 0.0f) { scale[0] = -scale[0]; for (int j = 0; j < 3; ++j) r[0][j] = -r[0][j]; }
+		result.scale = {scale[0], scale[1], scale[2]};
+		result.translate = {matrix.m[3][0], matrix.m[3][1], matrix.m[3][2]};
+		result.rotate.y = std::asin(std::clamp(-r[0][2], -1.0f, 1.0f));
+		if (std::abs(std::cos(result.rotate.y)) > 1.0e-5f) {
+			result.rotate.x = std::atan2(r[1][2], r[2][2]);
+			result.rotate.z = std::atan2(r[0][1], r[0][0]);
+		} else {
+			result.rotate.x = std::atan2(-r[2][1], r[1][1]);
+			result.rotate.z = 0.0f;
+		}
+		// 非一様な拡縮と回転の組み合わせで発生するせん断は EulerTransform では表せない。
+		const auto rebuilt = Matrix4x4::MakeAffineMatrix(result);
+		for (int i = 0; i < 4; ++i) for (int j = 0; j < 4; ++j)
+			if (std::abs(matrix.m[i][j] - rebuilt.m[i][j]) > 1.0e-4f * (1.0f + std::abs(matrix.m[i][j]))) return false;
+		return true;
+	}
 	std::filesystem::path FindSceneFile(
 		const std::string& sceneName,
 		const std::string& currentScenePath) {
@@ -59,6 +93,81 @@ namespace {
 }
 
 namespace QFE::FRAMEWORK {
+	void UpdateSceneEntitySpawners(SCENE::SceneManager& sceneManager) {
+		auto& entities = sceneManager.GetCurrentSceneEntityManager();
+		struct Pending { uint32_t id; std::vector<std::filesystem::path> ancestors; };
+		std::vector<Pending> pending;
+		entities.Each<SCENE::SceneEntitySpawnerComponent>([&](uint32_t id, auto& spawner) {
+			if (spawner.enabled && !spawner.attempted) pending.push_back({ id, {} });
+		});
+		// 展開先にもスポナーがあれば同じ読み込み時に処理する。循環は祖先のパスで検出する。
+		for (size_t index = 0; index < pending.size(); ++index) {
+			const auto request = pending[index];
+			auto* spawner = entities.GetComponentPtr<SCENE::SceneEntitySpawnerComponent>(request.id);
+			if (!spawner || !spawner->enabled || spawner->attempted) continue;
+			spawner->attempted = true;
+			const auto asset = spawner->entityAsset;
+			const std::filesystem::path relative(std::u8string(reinterpret_cast<const char8_t*>(asset.data()), asset.size()));
+			const auto root = PROJECT::Assets();
+			const auto path = (root / relative).lexically_normal();
+			std::error_code error;
+			if (relative.empty() || relative.is_absolute() || relative.has_root_name() || relative.extension() != ".entity" ||
+				!PROJECT::IsWithin(path, root) || !std::filesystem::is_regular_file(path, error) || error ||
+				std::find(request.ancestors.begin(), request.ancestors.end(), path) != request.ancestors.end() ||
+				request.ancestors.size() >= 32 || pending.size() > 4096) {
+				QFE_LOG("Invalid, missing, or recursive entity spawner asset: " + asset, QFE::LogLevel::Error);
+				continue;
+			}
+			const auto before = entities.GetActiveEntityIds();
+			const std::unordered_set<uint32_t> old(before.begin(), before.end());
+			const auto utf8 = path.u8string();
+			if (sceneManager.LoadEntityOnCurrentSceneFromJsonObject(std::string(reinterpret_cast<const char*>(utf8.data()), utf8.size())) == UINT32_MAX) {
+				QFE_LOG("Failed to load entity spawner asset: " + asset, QFE::LogLevel::Error);
+				continue;
+			}
+			std::vector<uint32_t> added;
+			std::unordered_set<std::string> addedUuids;
+			for (const auto id : entities.GetActiveEntityIds()) if (!old.contains(id)) {
+				added.push_back(id);
+				if (const auto* info = entities.GetComponentPtr<SCENE::ObjectInfoComponent>(id)) addedUuids.insert(info->uuid);
+			}
+			const auto spawnWorld = SCENE::GetWorldMatrix(entities, request.id);
+			// 元の描画・動作は取り除き、スポナー自体が二重に動かないようにする。
+			if (!entities.HasComponent<SCENE::ObjectInfoComponent>(request.id)) entities.AddDefaultComponent<SCENE::ObjectInfoComponent>(request.id);
+			for (const auto& type : entities.GetComponentTypeNames(request.id)) {
+				if (type != "ObjectInfoComponent" && type != "TransformComponent" && type != "ParentComponent") entities.RemoveComponent(request.id, type.c_str());
+			}
+			auto ancestors = request.ancestors;
+			ancestors.push_back(path);
+			for (const auto id : added) {
+				const auto* parent = entities.GetComponentPtr<SCENE::ParentComponent>(id);
+				if (!parent || !addedUuids.contains(parent->parent.uuid)) {
+					auto* transform = entities.GetComponentPtr<SCENE::TransformComponent>(id);
+					const auto local = transform ? QFE::MATH::Matrix4x4::MakeAffineMatrix(transform->transform) : QFE::MATH::Matrix4x4::MakeIdentity4x4();
+					QFE::MATH::EulerTransform placed{};
+					if (TryDecomposeSpawnTransform(QFE::MATH::Matrix4x4::Multiply(local, spawnWorld), placed)) {
+						if (!transform) transform = &entities.AddDefaultComponent<SCENE::TransformComponent>(id);
+						transform->transform = placed;
+						SCENE::ClearParent(entities, id);
+					} else {
+						// 分解できない場合は親子行列を使い、見た目の配置を損なわない。
+						(void)SCENE::SetParent(entities, id, request.id);
+						QFE_LOG("Entity spawner transform contains shear or zero scale; some gameplay systems may not support its parent transform: " + asset, QFE::LogLevel::Warning);
+					}
+				}
+				if (entities.HasComponent<SCENE::SceneEntitySpawnerComponent>(id)) pending.push_back({ id, ancestors });
+			}
+		}
+	}
+
+	void UpdateAllSceneEntitySpawners(SCENE::SceneManager& scene) {
+		// 新しく読み込まれたサブシーンも、初回描画の前にスポナーを展開する。
+		for (const auto sceneId : scene.GetSceneIds()) {
+			if (scene.SetCurrentScene(sceneId)) UpdateSceneEntitySpawners(scene);
+		}
+		scene.SetCurrentScene(SCENE::MainSceneId);
+	}
+
 	std::filesystem::path ResolveSceneSpawnAsset(const std::string& relativePath) {
 		if (relativePath.empty()) return {};
 		const std::filesystem::path path(std::u8string(

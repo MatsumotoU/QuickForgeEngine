@@ -1,4 +1,5 @@
 #include "FPSCounter.h"
+#include <algorithm>
 #include <time.h>
 
 void QFE::FPSCounter::Reset() {
@@ -36,13 +37,17 @@ float QFE::FPSCounter::GetCurrentFPS() const {
 }
 
 float QFE::FPSCounter::GetAverageFPS() const {
-	// 過去100フレームの平均FPSを計算
-	float sum = 0.0f;
-	for (const auto& fps : averageFPS_) {
-		sum += fps;
+	// 起動直後は、まだ計測していないフレームを平均の分母に含めない。
+	const auto sampleCount = std::min<std::size_t>(currentFrameIndex_, averageFPS_.size());
+	if (sampleCount == 0) {
+		return 0.0f;
 	}
-	// 平均FPSを返す
-	return sum / static_cast<float>(averageFPS_.size());
+
+	float sum = 0.0f;
+	for (std::size_t index = 0; index < sampleCount; ++index) {
+		sum += averageFPS_[index];
+	}
+	return sum / static_cast<float>(sampleCount);
 }
 
 float QFE::FPSCounter::GetDeltaTime() const {

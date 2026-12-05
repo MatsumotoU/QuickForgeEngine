@@ -6,7 +6,9 @@
 #include "components/SceneChangeComponent.h"
 #include "components/SceneControlComponent.h"
 #include "components/SceneSpawnComponent.h"
+#include "components/SceneEntitySpawnerComponent.h"
 #include "components/EventComponent.h"
+#include "components/InputControlComponent.h"
 #include "framework/scene/SceneChangeSystem.h"
 #include "framework/scene/SceneCoreFramework.h"
 #include "framework/scene/CollisionTriggerSystem.h"
@@ -17,6 +19,7 @@
 #include <fstream>
 #include <memory>
 #include <iostream>
+#include <vector>
 
 int main(int argc, char** argv) {
 	if (argc != 2) return 1;
@@ -34,7 +37,9 @@ int main(int argc, char** argv) {
 	registry->RegisterComponent<QFE::SCENE::SceneChangeComponent>("SceneChangeComponent");
 	registry->RegisterComponent<QFE::SCENE::SceneControlComponent>("SceneControlComponent");
 	registry->RegisterComponent<QFE::SCENE::SceneSpawnComponent>("SceneSpawnComponent");
+	registry->RegisterComponent<QFE::SCENE::SceneEntitySpawnerComponent>("SceneEntitySpawnerComponent");
 	registry->RegisterComponent<QFE::SCENE::EventComponent>("EventComponent");
+	registry->RegisterComponent<QFE::COMPONENTS::InputControlComponent>("InputControlComponent");
 	registry->Freeze();
 	QFE::SCENE::SceneManager scenes(registry);
 	scenes.Initialize();
@@ -43,6 +48,18 @@ int main(int argc, char** argv) {
 	auto* main = scenes.GetSceneEntityManager(QFE::SCENE::MainSceneId);
 	auto* menu = scenes.GetSceneEntityManager(id);
 	if (!main || !menu || main == menu) return 4;
+	// 別シーンの入力制御もゲーム全体に適用され、対象外の操作は使える。
+	const auto inputControlId = menu->CreateEntity();
+	auto& inputControl = menu->AddDefaultComponent<QFE::COMPONENTS::InputControlComponent>(inputControlId);
+	inputControl.inputEnabled = false;
+	inputControl.affectAllActions = false;
+	inputControl.actions = { "Shot" };
+	if (QFE::FRAMEWORK::IsGameActionEnabled(scenes, "Shot") ||
+		!QFE::FRAMEWORK::IsGameActionEnabled(scenes, "Up") ||
+		!QFE::FRAMEWORK::HasBlockedGameInput(scenes)) return 40;
+	inputControl.inputEnabled = true;
+	if (!QFE::FRAMEWORK::IsGameActionEnabled(scenes, "Shot") ||
+		QFE::FRAMEWORK::HasBlockedGameInput(scenes)) return 41;
 	menu->CreateEntity();
 	const auto mainCount = main->GetActiveEntityIds().size();
 	const auto mainRevision = scenes.GetSceneRevision(QFE::SCENE::MainSceneId);
@@ -183,6 +200,34 @@ int main(int argc, char** argv) {
 	QFE::FRAMEWORK::UpdateEventComponents(*main, 0.5f);
 	QFE::FRAMEWORK::UpdateSceneSpawnRequests(scenes);
 	if (main->GetActiveEntityIds().size() != beforeDelay + 2) return 23;
+	// 停止中のシーンはゲーム更新から外し、更新中に追加したシーンは次のフレームまで待つ。
+	QFE::SCENE::SceneManager frameScenes(registry);
+	frameScenes.Initialize();
+	const auto active = frameScenes.LoadSubScene("Active", filePath.string());
+	if (active == QFE::SCENE::InvalidSceneId ||
+		!frameScenes.SetSceneUpdating(QFE::SCENE::MainSceneId, false)) return 42;
+	std::vector<QFE::SCENE::SceneId> updated;
+	auto added = QFE::SCENE::InvalidSceneId;
+	QFE::FRAMEWORK::ForEachUpdatingScene(frameScenes, [&] {
+		updated.push_back(frameScenes.GetCurrentSceneId());
+		if (added == QFE::SCENE::InvalidSceneId) added = frameScenes.LoadSubScene("Added", filePath.string());
+	});
+	if (updated != std::vector{ active } || added == QFE::SCENE::InvalidSceneId ||
+		frameScenes.GetCurrentSceneId() != QFE::SCENE::MainSceneId) return 43;
+	updated.clear();
+	QFE::FRAMEWORK::ForEachUpdatingScene(frameScenes, [&] { updated.push_back(frameScenes.GetCurrentSceneId()); });
+	if (updated != std::vector{ active, added } ||
+		frameScenes.GetCurrentSceneId() != QFE::SCENE::MainSceneId) return 44;
+
+	// 停止中のサブシーンもスポナー展開の対象に含め、処理後はメインシーンに戻す。
+	if (!frameScenes.SetSceneUpdating(added, false)) return 45;
+	auto& addedEntities = *frameScenes.GetSceneEntityManager(added);
+	const auto pendingId = addedEntities.CreateEntity();
+	auto& pending = addedEntities.AddDefaultComponent<QFE::SCENE::SceneEntitySpawnerComponent>(pendingId);
+	pending.entityAsset = "missing.entity";
+	QFE::FRAMEWORK::UpdateAllSceneEntitySpawners(frameScenes);
+	if (!pending.attempted || frameScenes.GetCurrentSceneId() != QFE::SCENE::MainSceneId) return 46;
+
 	std::filesystem::remove(pathA);
 	std::filesystem::remove(pathB);
 	QFE::PROJECT::SetRoot({});

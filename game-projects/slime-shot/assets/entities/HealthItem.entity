@@ -1,0 +1,12 @@
+{
+    "entities": [
+        {
+            "ObjectInfoComponent": { "name": "HealthItem", "tags": ["Default"], "uuid": "27101d7e-a4d8-496f-8921-3f5ce9026437" },
+            "TransformComponent": { "transform": { "translate": { "x": 0.0, "y": 0.0, "z": 0.0 }, "rotate": { "x": 0.0, "y": 0.0, "z": 0.0 }, "scale": { "x": 0.4, "y": 0.4, "z": 0.4 } } },
+            "ModelRenderComponent": { "modelName": "Primitive/Sphere", "textureName": "" },
+            "MaterialComponent": { "albedoColor": { "x": 0.15, "y": 1.0, "z": 0.35, "w": 1.0 }, "metallic": 0.0, "smoothness": 0.5 },
+            "ShaderComponent": { "castShadow": true, "receiveShadow": true },
+            "ItemComponent": { "enabled": true, "pickupRadius": 0.4, "floorClearance": 0.2, "healthOperation": "Add", "healthValue": 1, "attackOperation": "None", "attackValue": 0 }
+        }
+    ]
+}

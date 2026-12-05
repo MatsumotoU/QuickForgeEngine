@@ -1,28 +1,35 @@
 #include "framework/application/WindowsEngineFramework.h"
-#include "framework/application/WindowsGameModule.h"
+#include "core/interface/IGameSystem.h"
 #include "framework/application/RetiredModelResources.h"
+#include "framework/application/CinematicBars.h"
 #include "EngineDefines.h"
 
 #include "core/file/FileUtility.h"
 
 #include "graphics/D3D12GraphicEngine.h"
+#include "graphics/dx12/MeshManager.h"
 #include "graphics/interface/DirectXResourceFramework.h"
 #include "graphics/interface/DirectXRenderFramework.h"
-#include "gui/interface/IGuiManager.h"
+#include "core/module-interface/IGuiManager.h"
 #include "framework/window/WindowCoreFrameWork.h"
 #include "framework/graphic/GraphicEngineCoreFramework.h"
 #include "framework/gui/GuiCoreFramework.h"
-#include "input/interface/InputInterface.h"
+#include "framework/assets/AssetsCoreFramework.h"
+#include "core/module-interface/InputInterface.h"
 #include "scene/SceneManager.h"
 #include "components/EngineComponentRegistration.h"
 #include "components/ParticleEmitterComponent.h"
+#include "components/CinematicBarsComponent.h"
+#include "components/MovieComponent.h"
+#include "components/SceneChangeComponent.h"
 #include "ecs/component/StaticComponentRegistry.h"
 #include "components/TransformHierarchy.h"
 #include "assetfactory/model/PrimitiveFactoryFuncs.h"
 #include "graphics/dx12/TextureLoader.h"
-#include "graphics/dx12/command/DirectXCommandManager.h"
-#include "graphics/dx12/pipeline/rtpso/RaytracingAccelerationStructure.h"
 #include "framework/scene/SplineMovementSystem.h"
+#include "framework/scene/SceneCoreFramework.h"
+#include "framework/scene/CollisionGroupConfig.h"
+#include "framework/scene/DeathScreenTransition.h"
 #include "framework/scene/EventSystem.h"
 #include "framework/animation/AnimationSystem.h"
 #include "audio/AudioEngine.h"
@@ -66,6 +73,64 @@ std::vector<std::wstring> QFE::FRAMEWORK::GetApplicationArguments() {
 }
 
 namespace {
+	struct DeathScreenView {
+		bool active = false;
+		QFE::SCENE::SceneId sceneId = QFE::SCENE::MainSceneId;
+		uint32_t playerId = UINT32_MAX;
+		uint32_t causeId = UINT32_MAX;
+		uint32_t attackerId = UINT32_MAX;
+		float fade = 0.0f;
+		float timeScale = 1.0f;
+	};
+
+	// シーンごとの ID を区別し、死亡演出の対象を描画側で参照する。
+	DeathScreenView FindDeathScreen(QFE::SCENE::SceneManager& sceneManager) {
+		DeathScreenView result;
+		for (const auto sceneId : sceneManager.GetSceneIds()) {
+			if (!sceneManager.IsSceneVisible(sceneId)) continue;
+			auto* entities = sceneManager.GetSceneEntityManager(sceneId);
+			if (!entities) continue;
+			entities->Each<QFE::SCENE::DeathScreenComponent>([&](uint32_t, QFE::SCENE::DeathScreenComponent& death) {
+				if (!result.active && death.enabled && death.active)
+					result = { true, sceneId, death.playerId, death.causeId, death.attackerId,
+						QFE::FRAMEWORK::DeathScreenFade(death), QFE::FRAMEWORK::DeathScreenTimeScale(death) };
+			});
+		}
+		return result;
+	}
+
+	// 既存のスプライト描画を使い、ゲーム画面に画面座標の単色矩形を重ねる。
+	void DrawScreenRectangle(QFE::FRAMEWORK::WindowsQuickForgeEngineSystems& systems,
+		QFE::FRAMEWORK::WindowsEngineResources& resources, QFE::GRAPHIC::PSOHandle pso,
+		float x, float y, float width, float height, const QFE::MATH::Vector4& color) {
+		if (!systems.graphicEngine || width <= 0.0f || height <= 0.0f ||
+			resources.windowWidth == 0 || resources.windowHeight == 0 ||
+			pso == QFE::GRAPHIC::PSOHandle::Invalid ||
+			resources.spriteVertexBufferHandle == QFE::GRAPHIC::DirectXResourceHandle::Invalid) return;
+		auto* graphics = dynamic_cast<QFE::GRAPHIC::D3D12GraphicEngine*>(systems.graphicEngine.get());
+		if (!graphics) return;
+		auto* allocator = graphics->GetDirectXResourceAllocator();
+		const auto transformHandle = allocator->AllocateConstantBuffer<ObjectTransformGpuData>("ScreenOverlayTransform");
+		const auto materialHandle = allocator->AllocateConstantBuffer<MaterialGpuData>("ScreenOverlayMaterial");
+		auto* material = graphics->GetConstantBufferData<MaterialGpuData>(materialHandle);
+		if (!material) return;
+		material->color = color;
+		material->uvTransform = QFE::MATH::Matrix4x4::MakeIdentity4x4();
+		material->metallic = 0.0f;
+		material->smoothness = 0.0f;
+		QFE::MATH::EulerTransform transform{};
+		transform.scale = { width, height, 1.0f };
+		transform.translate = { x + width * 0.5f, y + height * 0.5f, 0.0f };
+		const auto projection = QFE::MATH::Matrix4x4::MakeOrthographicMatrix(0.0f, 0.0f,
+			static_cast<float>(resources.windowWidth), static_cast<float>(resources.windowHeight), 0.0f, 1.0f);
+		QFE::GRAPHIC::UpdateObject3dWVPMatrix(systems.graphicEngine.get(), transformHandle,
+			QFE::MATH::Matrix4x4::MakeAffineMatrix(transform), projection);
+		QFE::GRAPHIC::DirectXResourceHandle texture;
+		QFE::GRAPHIC::GetWhite1x1TextureHandle(systems.graphicEngine.get(), texture);
+		QFE::GRAPHIC::DrawGraphicPSO(systems.graphicEngine.get(), pso, resources.viewportHandle,
+			resources.scissorRectHandle, resources.spriteVertexBufferHandle,
+			{ transformHandle, materialHandle, texture }, { resources.finalRenderTargetHandle });
+	}
 
 	// スプライトは各シーンの ECS から準備し、メニュー等を順番に重ねる。
 	void PrepareSceneSprites(
@@ -138,7 +203,7 @@ namespace {
 			if (!textureName.empty()) {
 				if (!QFE::FRAMEWORK::LoadTexture(
 					systems, resources.assetDir, textureName,
-					resources.textureHandleMap, resources.textureGpuIndexMap)) {
+						resources.textureHandleMap)) {
 					sprite.renderErrorMessage = "Failed to load texture: " + textureName;
 					return;
 				}
@@ -366,7 +431,7 @@ namespace {
 				if (!textureName.empty()) {
 					if (!QFE::FRAMEWORK::LoadTexture(
 						systems, resources.assetDir, textureName,
-						resources.textureHandleMap, resources.textureGpuIndexMap)) {
+						resources.textureHandleMap)) {
 						emitter.renderErrorMessage = "Failed to load particle texture: " + textureName;
 						return;
 					}
@@ -440,7 +505,7 @@ bool QFE::FRAMEWORK::CreateWindowsQuickForgeEngineSystems(
 	HINSTANCE hInstance, 
 	const std::string& mainWindowName, uint32_t mainWindowWidth, uint32_t mainWindowHeight,
 	WindowsQuickForgeEngineSystems& outSystems,
-	ComponentRegistrationCallback registerApplicationComponents) {
+	IGameSystem* gameSystem, uint32_t meshCapacity) {
 
 	// デバッグログの初期化
 	QFE::MyDebugLog::GetInstance()->Initialize();
@@ -457,12 +522,12 @@ bool QFE::FRAMEWORK::CreateWindowsQuickForgeEngineSystems(
 	QFE::FRAMEWORK::GraphicEngineFeatureState graphicFeatures;
 	graphicFeatures.isTextureLoaderEnabled = true;
 	graphicFeatures.isComputeEnabled = true;
-	graphicFeatures.isRaytracingEnabled = true;
+	// 通常描画はG-bufferとCSで完結するため、DXRの初期化は要求しない。
 	graphicFeatures.isBuildInPipelineStateObjectsEnabled = true;
 	graphicFeatures.isBuildInComputePipelineStateObjectsEnabled = true;
 	graphicFeatures.isLineRenderingEnabled = true;
 	outSystems.graphicEngine =
-		QFE::FRAMEWORK::CreateGraphicEngine(*outSystems.windowManager, graphicFeatures);
+		QFE::FRAMEWORK::CreateGraphicEngine(*outSystems.windowManager, graphicFeatures, meshCapacity);
 	// グラフィックエンジンの初期化に失敗した場合はエラーを報告して終了
 	if(outSystems.graphicEngine == nullptr) {
 		QFE_REPORT_SYSTEM_ERROR("Failed to create D3D12GraphicEngine.",QFE::SystemError::Abort);
@@ -495,8 +560,7 @@ bool QFE::FRAMEWORK::CreateWindowsQuickForgeEngineSystems(
 	if (!QFE::RegisterEngineComponents(*outSystems.componentRegistry)) {
 		return false;
 	}
-	if (registerApplicationComponents != nullptr &&
-		!registerApplicationComponents(*outSystems.componentRegistry)) {
+	if (gameSystem && !gameSystem->RegisterGameComponents(*outSystems.componentRegistry)) {
 		return false;
 	}
 	outSystems.componentRegistry->Freeze();
@@ -516,104 +580,154 @@ bool QFE::FRAMEWORK::CreateWindowsQuickForgeEngineSystems(
 	return true;
 }
 
-bool QFE::FRAMEWORK::ReloadWindowsGameModule(
-	WindowsGameModule& gameModule,
-	WindowsQuickForgeEngineSystems& systems) {
-	if (!gameModule.IsLoaded() || gameModule.GetSourcePath().empty() ||
-		!systems.sceneManager || !systems.componentRegistry) {
-		return false;
-	}
-
-	// 旧DLLを残したまま、新しいshadow copyのexportとAPIバージョンを先に検証する。
-	WindowsGameModule candidateModule;
-	if (!candidateModule.Load(gameModule.GetSourcePath().wstring())) {
-		return false;
-	}
-
-	auto candidateRegistry = std::make_shared<QFE::StaticComponentRegistry>();
-	if (!QFE::RegisterEngineComponents(*candidateRegistry)) {
-		return false;
-	}
-	const ComponentRegistrationCallback registerComponents =
-		candidateModule.GetComponentRegistrationFunction();
-	if (registerComponents == nullptr || !registerComponents(*candidateRegistry)) {
-		return false;
-	}
-	candidateRegistry->Freeze();
-
-	QFE::SCENE::SceneSnapshot snapshot;
-	try {
-		snapshot = systems.sceneManager->CreateSnapshot();
-	}
-	catch (const std::exception& exception) {
-		QFE_LOG(std::string("Failed to snapshot scene before GameModule reload: ") + exception.what());
-		return false;
-	}
-
-	const std::shared_ptr<QFE::StaticComponentRegistry> oldRegistry = systems.componentRegistry;
-	// 復元後のシーンに、旧 DLL で進行中だったフェード要求を適用しない。
-	systems.sceneChangeTransition.Reset();
-	systems.sceneManager->ReleaseComponentRegistryForReload();
-	systems.componentRegistry = candidateRegistry;
-
-	try {
-		if (!systems.sceneManager->RestoreAfterComponentReload(candidateRegistry, snapshot)) {
-			throw std::runtime_error("Failed to restore scene with the new component registry");
-		}
-	}
-	catch (const std::exception& exception) {
-		QFE_LOG(std::string("GameModule reload was rolled back: ") + exception.what());
-
-		// 新DLL由来のStorageとfactoryを、新DLLをアンロードする前に破棄する。
-		systems.sceneManager->ReleaseComponentRegistryForReload();
-		systems.componentRegistry = oldRegistry;
-		candidateRegistry.reset();
-		try {
-			systems.sceneManager->RestoreAfterComponentReload(oldRegistry, snapshot);
-		}
-		catch (const std::exception& rollbackException) {
-			QFE_LOG(std::string("Failed to restore the previous GameModule state: ") +
-				rollbackException.what());
-		}
-		return false;
-	}
-
-	if (systems.audioEngine) {
-		systems.audioComponents.Reset(*systems.audioEngine);
-		for (auto& [id, audio] : systems.subSceneAudio) { (void)id; audio->Reset(*systems.audioEngine); }
-		systems.subSceneAudio.clear();
-	}
-
-	// swap後はcandidateModuleが旧DLLを所有する。旧Registryを先に破棄してから
-	// candidateModuleのデストラクタで旧DLLをアンロードする。
-	gameModule.Swap(candidateModule);
-	return true;
-}
-
 bool QFE::FRAMEWORK::BeginWindowsEngineFrame(WindowsQuickForgeEngineSystems& systems) {
-	if (!systems.fpsCounter || !systems.inputInterface) {
+	if (!systems.fpsCounter || !systems.inputInterface || !systems.guiManager) {
 		return false;
 	}
 	systems.fpsCounter->FrameStart();
 	systems.inputInterface->Update();
+	// エディター更新でも同じフレームの ImGui 入力を参照できるようにする。
+	QFE::FRAMEWORK::PreDrawGui(*systems.guiManager);
 	return true;
 }
 
-void QFE::FRAMEWORK::UpdateWindowsSceneSystems(WindowsQuickForgeEngineSystems& systems, float deltaTime) {
+void QFE::FRAMEWORK::UpdateMovieComponents(WindowsQuickForgeEngineSystems& systems, WindowsEngineResources& resources, float deltaTime) {
 	if (!systems.sceneManager) return;
 	auto& scene = *systems.sceneManager;
 	auto& entities = scene.GetCurrentSceneEntityManager();
+	std::vector<uint32_t> ids;
+	entities.Each<SCENE::MovieComponent>([&](uint32_t id, SCENE::MovieComponent&) { ids.push_back(id); });
+	for (const auto id : ids) {
+		auto* movie = entities.GetComponentPtr<SCENE::MovieComponent>(id);
+		if (!movie || !movie->enabled) continue;
+		if (!movie->initialized || movie->request) {
+			const bool start = movie->request || (!movie->initialized && movie->playOnStart);
+			movie->initialized = true;
+			movie->request = false;
+			movie->playing = start;
+			movie->completed = false;
+			movie->elapsed = 0.0f;
+			movie->spawnedUuids.clear();
+			movie->executed.assign(movie->movieCommands.is_array() ? movie->movieCommands.size() : 0, false);
+			if (movie->playing) SeekEvent(entities, id, 0.0f);
+		}
+		if (!movie->playing) continue;
+		const float duration = std::isfinite(movie->duration) ? (std::max)(0.0f, movie->duration) : 0.0f;
+		const bool skip = GetActionTrigger(systems.inputInterface.get(), resources.inputActions, movie->skipActionName);
+		const float endTime = skip ? duration : (std::min)(duration, movie->elapsed + (std::max)(0.0f, deltaTime));
+		// 一度の更新で複数の時刻を越えても順番を保ち、スキップ時も同じ処理を通す。
+		std::vector<std::pair<float, size_t>> due;
+		for (size_t i = 0; i < movie->executed.size(); ++i) {
+			const auto& command = movie->movieCommands[i];
+			if (!command.is_object() || !command.contains("time") || !command["time"].is_number()) continue;
+			const float time = command["time"].get<float>();
+			if (!movie->executed[i] && std::isfinite(time) && time >= 0.0f && time <= endTime) due.emplace_back(time, i);
+		}
+		std::stable_sort(due.begin(), due.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+		for (const auto& [time, index] : due) {
+			movie = entities.GetComponentPtr<SCENE::MovieComponent>(id);
+			if (!movie || index >= movie->executed.size()) break;
+			const auto command = movie->movieCommands[index];
+			movie->executed[index] = true;
+			SeekEvent(entities, id, time, &movie->spawnedUuids);
+			const std::string type = command.value("type", std::string{});
+			if (type == "Destroy") {
+				uint32_t target = UINT32_MAX;
+				std::string uuid = command.value("targetUuid", std::string{});
+				if (const auto found = movie->spawnedUuids.find(uuid); found != movie->spawnedUuids.end()) uuid = found->second;
+				if (SCENE::TryGetEntityIdByUuid(entities, uuid, target) && target != id)
+					entities.RemoveEntity(target);
+			} else if (type == "Spawn") {
+				const std::string name = command.value("entityPath", std::string{});
+				const std::filesystem::path relative(std::u8string(reinterpret_cast<const char8_t*>(name.data()), name.size()));
+				const auto base = ASSETS::GetProjectAssets();
+				const auto path = base / relative;
+				if (relative.empty() || relative.is_absolute() || relative.extension() != ".entity" || !ASSETS::IsPathWithin(path, base)) {
+					QFE_LOG("Invalid movie entity asset: " + name, QFE::LogLevel::Error);
+					continue;
+				}
+				const auto utf8 = path.u8string();
+				const uint32_t spawned = LoadSceneEntity(scene, std::string(reinterpret_cast<const char*>(utf8.data()), utf8.size()));
+				movie = entities.GetComponentPtr<SCENE::MovieComponent>(id);
+				const std::string alias = command.value("spawnUuid", std::string{});
+				// 情報コンポーネントのないアセットにも、後続トラック用の識別子を付ける。
+				if (!alias.empty() && entities.IsActiveEntity(spawned) && !entities.HasComponent<SCENE::ObjectInfoComponent>(spawned) &&
+					entities.HasComponentStorage<SCENE::ObjectInfoComponent>()) entities.AddDefaultComponent<SCENE::ObjectInfoComponent>(spawned);
+				const auto* info = entities.GetComponentPtr<SCENE::ObjectInfoComponent>(spawned);
+				if (movie && info && !alias.empty()) movie->spawnedUuids[alias] = info->uuid;
+				if (auto* transform = entities.GetComponentPtr<SCENE::TransformComponent>(spawned)) {
+					const auto position = command.value("position", nlohmann::json::object());
+					if (position.is_object()) transform->transform.translate = { position.value("x", 0.0f), position.value("y", 0.0f), position.value("z", 0.0f) };
+				}
+			}
+		}
+		movie = entities.GetComponentPtr<SCENE::MovieComponent>(id);
+		if (!movie) continue;
+		SeekEvent(entities, id, endTime, &movie->spawnedUuids);
+		movie->elapsed = endTime;
+		if (endTime >= duration) {
+			movie->playing = false;
+			movie->completed = true;
+			const std::string next = movie->nextScene;
+			if (!next.empty() && entities.HasComponentStorage<SCENE::SceneChangeComponent>()) {
+				auto* change = entities.GetComponentPtr<SCENE::SceneChangeComponent>(id);
+				if (!change) change = &entities.AddDefaultComponent<SCENE::SceneChangeComponent>(id);
+				change->sceneNames = { next }; change->nextSceneNumber = 0; change->request = true;
+			}
+		}
+	}
+}
+
+void QFE::FRAMEWORK::UpdateWindowsSceneSystems(WindowsQuickForgeEngineSystems& systems, WindowsEngineResources& resources, float deltaTime,
+	RoomRegionProvider collectRoomRegions) {
+	if (!systems.sceneManager) return;
+	auto& scene = *systems.sceneManager;
+	auto& entities = scene.GetCurrentSceneEntityManager();
+	if (resources.gamePaused) {
+		// タイトルへのフェードだけは実時間で進め、置き換え後は古いサブシーンを破棄する。
+		const auto id = scene.GetCurrentSceneId();
+		const auto revision = scene.GetSceneRevision(id);
+		systems.sceneChangeTransition.Update(scene, deltaTime, id);
+		if (resources.pauseReturningTitle && id == SCENE::MainSceneId && scene.GetSceneRevision(id) != revision) {
+			// 削除したサブシーンに紐づく音声も残さない。
+			if (systems.audioEngine) for (auto& [sceneId, audio] : systems.subSceneAudio) {
+				(void)sceneId;
+				if (audio) audio->Reset(*systems.audioEngine);
+			}
+			systems.subSceneAudio.clear();
+			scene.ClearSubScenes();
+			resources.gamePaused = false;
+			resources.pauseReturningTitle = false;
+		}
+		return;
+	}
+	if (HasActiveDeathScreen(scene)) {
+		// 演出中は遷移や生成を起こさず、見た目の動きを時間倍率に合わせる。
+		UpdateAnimationComponents(entities, deltaTime);
+		UpdateSplineMovement(entities, deltaTime);
+		if (collectRoomRegions) UpdateRoomCameras(entities, deltaTime, collectRoomRegions(entities));
+		return;
+	}
+	const bool movieWasActive = HasActiveMovie(scene);
+	UpdateMovieComponents(systems, resources, deltaTime);
+	if (movieWasActive) {
+		// ムービーの位置を他のイベントやカメラ追跡で上書きしない。
+		UpdateAnimationComponents(entities, deltaTime);
+		systems.sceneChangeTransition.Update(scene, deltaTime, scene.GetCurrentSceneId());
+		return;
+	}
 	// ゲーム固有の更新で出たイベント要求を受け、エンジン共通処理を本体側で実行する。
 	UpdateEventComponents(entities, deltaTime);
 	UpdateSceneControlRequests(scene);
 	UpdateSceneSpawnRequests(scene);
 	UpdateAnimationComponents(entities, deltaTime);
 	UpdateSplineMovement(entities, deltaTime);
+	if (collectRoomRegions) UpdateRoomCameras(entities, deltaTime, collectRoomRegions(entities));
 	// 置き換えによって EntityManager が無効になり得るため、遷移は最後に行う。
 	systems.sceneChangeTransition.Update(scene, deltaTime, scene.GetCurrentSceneId());
 }
 
-void QFE::FRAMEWORK::EndWindowsEngineFrame(WindowsQuickForgeEngineSystems& systems, WindowsEngineResources* resources) {
+void QFE::FRAMEWORK::EndWindowsEngineFrame(WindowsQuickForgeEngineSystems& systems) {
 	if (systems.sceneManager && systems.audioEngine) {
 		for (const auto id : systems.sceneManager->GetSceneIds()) {
 			AudioComponentSystem* audio = &systems.audioComponents;
@@ -630,19 +744,7 @@ void QFE::FRAMEWORK::EndWindowsEngineFrame(WindowsQuickForgeEngineSystems& syste
 		systems.audioEngine->Update();
 	}
 	if (systems.guiManager) QFE::FRAMEWORK::PostDrawGui(*systems.guiManager);
-	const bool gpuComplete = systems.graphicEngine && QFE::FRAMEWORK::PostDrawGraphicEngine(systems.graphicEngine.get());
-	if (gpuComplete && resources) {
-		// PostDrawはコマンドを送信し、GPUの完了を待つ。古い版はこの後でのみ解放する。
-		auto* graphics = dynamic_cast<QFE::GRAPHIC::D3D12GraphicEngine*>(systems.graphicEngine.get());
-		if (graphics) {
-			auto* container = graphics->GetDirectXResourceContainer();
-			if (container) {
-				for (const auto handle : resources->retiredAnimatedVertexBuffers) container->RemoveResource(handle);
-				resources->retiredAnimatedVertexBuffers.clear();
-			}
-
-		}
-	}
+	if (systems.graphicEngine) QFE::FRAMEWORK::PostDrawGraphicEngine(systems.graphicEngine.get());
 	if (systems.sceneManager) systems.sceneManager->EndFrame();
 	if (systems.fpsCounter) systems.fpsCounter->FrameEnd();
 	if (systems.inputInterface) systems.inputInterface->EndFrame();
@@ -663,11 +765,16 @@ void QFE::FRAMEWORK::ShutdownWindowsQuickForgeEngineSystems(WindowsQuickForgeEng
 
 void QFE::FRAMEWORK::EngineInitialize(WindowsQuickForgeEngineSystems& systems, WindowsEngineResources& resources) {
 	auto& graphicEngine = systems.graphicEngine;
+	// ゲームごとの設定がない旧プロジェクトには従来のキー割り当てを使う。
+	const auto projectRoot = QFE::FRAMEWORK::ASSETS::GetProjectRoot();
+	if (!projectRoot.empty() && !QFE::FRAMEWORK::LoadGameInputActions(projectRoot / "project.json", resources.inputActions))
+		QFE_LOG("Failed to load game input actions; using defaults.", QFE::LogLevel::Warning);
+	if (!projectRoot.empty() && !QFE::FRAMEWORK::LoadCollisionGroups(projectRoot / "project.json", resources.collisionGroups))
+		QFE_LOG("Failed to load collision groups; using defaults.", QFE::LogLevel::Warning);
 
 	std::string psDirName = resources.psDirName;
 	std::string vsDirName = resources.vsDirName;
 	std::string csDirName = resources.csDirName;
-	std::string rtDirName = resources.rtDirName;
 
 	//====================
 	// ここから描画の準備
@@ -678,9 +785,8 @@ void QFE::FRAMEWORK::EngineInitialize(WindowsQuickForgeEngineSystems& systems, W
 	// パイプラインステートオブジェクトを生成
 	
 	QFE::GRAPHIC::CreateGraphicPSO(graphicEngine.get(), resources.shaderPairHandle,
-		QFE::GRAPHIC::RasterizerType::Default, QFE::GRAPHIC::BlendMode::kBlendModeNormal,
+		QFE::GRAPHIC::RasterizerType::Default, QFE::GRAPHIC::BlendMode::kBlendModeGBuffer,
 		QFE::GRAPHIC::DepthStencilDescType::Default, resources.psoHandle);
-	QFE::GRAPHIC::GetGraphicPSORootParameterTypeList(graphicEngine.get(), resources.psoHandle, resources.rootParameterTypes);
 
 	// 画面合成用スプライトのシェーダーとPSOを準備する。
 	QFE::GRAPHIC::CreateShaderPair(
@@ -721,11 +827,6 @@ void QFE::FRAMEWORK::EngineInitialize(WindowsQuickForgeEngineSystems& systems, W
 
 	QFE::GRAPHIC::GetBlackCubeMapTextureHandle(graphicEngine.get(), resources.textureHandleMap["BlackCubeMap"]);
 	QFE::GRAPHIC::GetWhite1x1TextureHandle(graphicEngine.get(), resources.textureHandleMap["White1x1"]);
-	if (auto* graphics = dynamic_cast<QFE::GRAPHIC::D3D12GraphicEngine*>(graphicEngine.get())) {
-		auto* container = graphics->GetDirectXResourceContainer();
-		resources.textureGpuIndexMap["BlackCubeMap"] = container->GetTextureDescriptorIndex(resources.textureHandleMap["BlackCubeMap"]);
-		resources.textureGpuIndexMap["White1x1"] = container->GetTextureDescriptorIndex(resources.textureHandleMap["White1x1"]);
-	}
 
 	// オフスクリーンレンダーターゲットの作成
 	for (int i = 0; i < 4; ++i) {
@@ -740,14 +841,20 @@ void QFE::FRAMEWORK::EngineInitialize(WindowsQuickForgeEngineSystems& systems, W
 	QFE::GRAPHIC::CreateScissorRect(graphicEngine.get(), resources.scissorRectHandle, 0, 0,
 		static_cast<int32_t>(resources.windowWidth), static_cast<int32_t>(resources.windowHeight));
 
-	// UAVバッファの作成とルートリソースの設定
-	QFE::GRAPHIC::CreateUAVBuffer(graphicEngine.get(), resources.uavBufferHandle, resources.windowWidth, resources.windowHeight, L"UAVBuffer");
-
-	// レイトレーシングパイプラインステートオブジェクトの作成
-	QFE::GRAPHIC::CreateRayTracingPSO(graphicEngine.get(), resources.rtpsoHandle, rtDirName, "ShadowRaytracing.hlsl");
+	// シーン合成の出力をポストプロセスへ渡せるようにする。
+	const bool postProcessEnabled = resources.config.postProcess.IsEnabled();
+	if (!resources.sceneLighting.Initialize(*graphicEngine, vsDirName, psDirName, csDirName,
+		resources.windowWidth, resources.windowHeight, postProcessEnabled)) {
+		QFE_LOG("Failed to initialize scene lighting.", QFE::LogLevel::Error);
+	}
+	if (postProcessEnabled && !resources.scenePostProcess.Initialize(
+		*graphicEngine, csDirName, resources.windowWidth, resources.windowHeight)) {
+		QFE_LOG("Failed to initialize scene post-processing; using the original scene color.", QFE::LogLevel::Warning);
+	}
 }
 
-void QFE::FRAMEWORK::EnginePreDraw(WindowsQuickForgeEngineSystems& systems, WindowsEngineResources& resources) {
+void QFE::FRAMEWORK::EnginePreDraw(WindowsQuickForgeEngineSystems& systems, WindowsEngineResources& resources,
+	[[maybe_unused]] RoomRegionProvider collectRoomRegions) {
 	auto& graphicEngine = systems.graphicEngine;
 	auto& guiManager = systems.guiManager;
 	auto& fpsCounter = systems.fpsCounter;
@@ -758,23 +865,47 @@ void QFE::FRAMEWORK::EnginePreDraw(WindowsQuickForgeEngineSystems& systems, Wind
 	}
 	QFE::SCENE::SceneManager& sceneManager = *systems.sceneManager;
 	QFE::EntityManager& entityManager = sceneManager.GetCurrentSceneEntityManager();
-	auto* accelerationStructure = d3d12GraphicEngine->GetRaytracingAccelerationStructure();
+	const DeathScreenView deathScreen = FindDeathScreen(sceneManager);
+	if (resources.showCinematicBars) {
+		// ゲーム実行中は一部の操作だけが禁止された場合も黒帯を進める。
+		const bool inputBlocked = QFE::FRAMEWORK::HasBlockedGameInput(sceneManager);
+		const float deltaTime = systems.fpsCounter ? systems.fpsCounter->GetDeltaTime() : 0.0f;
+		for (const auto sceneId : sceneManager.GetSceneIds()) {
+			auto* sceneEntities = sceneManager.GetSceneEntityManager(sceneId);
+			if (!sceneEntities) continue;
+			sceneEntities->Each<QFE::SCENE::CinematicBarsComponent>([&](uint32_t, QFE::SCENE::CinematicBarsComponent& bars) {
+				QFE::FRAMEWORK::UpdateCinematicBars(bars, inputBlocked || bars.gameInputLocked, deltaTime);
+			});
+		}
+	}
+	resources.debugLines.clear();
 
-	if (sceneManager.IsSceneVisible(QFE::SCENE::MainSceneId)) QFE::FRAMEWORK::DrawSplineMovementPaths(
+	if (resources.showSplinePaths && sceneManager.IsSceneVisible(QFE::SCENE::MainSceneId)) QFE::FRAMEWORK::DrawSplineMovementPaths(
 		entityManager,
-		[d3d12GraphicEngine](
+		[&resources](
 			const QFE::MATH::Vector3& start,
 			const QFE::MATH::Vector3& end,
 			const QFE::MATH::Vector4& color) {
-			d3d12GraphicEngine->DrawLine(start, end, color);
+			resources.debugLines.push_back({ start, end, color });
 		});
 
 #if defined(QFE_MODE_DEBUG) || defined(QFE_MODE_DEVELOPMENT)
+	if (resources.showRoomBounds && collectRoomRegions && sceneManager.IsSceneVisible(QFE::SCENE::MainSceneId)) {
+		// カメラ切り替えと同じ中心・範囲を使い、デバッグ表示の境界を一致させる。
+		for (const auto& room : collectRoomRegions(entityManager)) {
+			QFE::MATH::EulerTransform boxTransform{};
+			boxTransform.translate = room.center;
+			QFE::FRAMEWORK::ColliderDebugDraw::Box(boxTransform, room.halfExtents, false,
+				[&resources](const QFE::MATH::Vector3& start, const QFE::MATH::Vector3& end) {
+					resources.debugLines.push_back({ start, end, { 1.0f, 0.75f, 0.1f, 1.0f } });
+				});
+		}
+	}
 	if (resources.showColliders && sceneManager.IsSceneVisible(QFE::SCENE::MainSceneId)) {
 	// Use the same local Transform and unscaled dimensions as CollisionSystem.
-	const auto drawColliderLine = [d3d12GraphicEngine](const QFE::MATH::Vector3& start,
+	const auto drawColliderLine = [&resources](const QFE::MATH::Vector3& start,
 		const QFE::MATH::Vector3& end) {
-		d3d12GraphicEngine->DrawLine(start, end, { 0.2f, 1.0f, 0.3f, 1.0f });
+		resources.debugLines.push_back({ start, end, { 0.2f, 1.0f, 0.3f, 1.0f } });
 	};
 	entityManager.Each<QFE::SCENE::SphereColliderComponent, QFE::SCENE::TransformComponent>(
 		[&](uint32_t, const QFE::SCENE::SphereColliderComponent& collider,
@@ -815,7 +946,7 @@ void QFE::FRAMEWORK::EnginePreDraw(WindowsQuickForgeEngineSystems& systems, Wind
 				return;
 			}
 			if (!QFE::FRAMEWORK::LoadTexture(systems, resources.assetDir, textureName,
-				resources.textureHandleMap, resources.textureGpuIndexMap)) {
+				resources.textureHandleMap)) {
 				skyBox.renderErrorMessage = "Failed to load cubemap: " + textureName;
 				return;
 			}
@@ -824,35 +955,35 @@ void QFE::FRAMEWORK::EnginePreDraw(WindowsQuickForgeEngineSystems& systems, Wind
 			skyBox.renderErrorMessage.clear();
 		});
 
-	// 各エンティティのModelRenderComponentを更新
-	std::vector<QFE::GRAPHIC::RaytracingInstance> raytracingInstances;
-	std::vector<RaytracingVertexAttribute> globalVertexAttributes;
-	std::vector<uint32_t> globalTriIndices;
-	std::vector<RaytracingInstanceMeta> instanceMetaAligned;
-	std::unordered_map<std::string, RaytracingInstanceMeta> staticModelMeta;
+	auto& meshes = d3d12GraphicEngine->GetMeshManager();
+	const auto loadedScenes = sceneManager.GetSceneIds();
+	// サブシーンが破棄された場合も、専用のメッシュスロットを GPU の完了後に返す。
+	std::erase_if(resources.modelScenes, [&](const auto& entry) {
+		if (std::ranges::find(loadedScenes, entry.first) != loadedScenes.end()) return false;
+		for (const auto& [entity, handle] : entry.second.animatedMeshesByEntity) {
+			(void)entity;
+			meshes.Remove(handle);
+		}
+		return true;
+	});
 	// モデルの処理とアニメーション用 GPU リソースはシーンごとに分離する。
-	for (const auto sceneId : sceneManager.GetSceneIds()) {
+	for (const auto sceneId : loadedScenes) {
 		if (!sceneManager.IsSceneVisible(sceneId) || !sceneManager.SetCurrentScene(sceneId)) continue;
 		auto& sceneEntities = sceneManager.GetCurrentSceneEntityManager();
 		auto& modelState = resources.modelScenes[sceneId];
-		if (modelState.animatedBlasSceneRevision != sceneManager.GetSceneRevision()) {
-			for (const auto& [entityId, handle] : modelState.animatedVertexBuffersByEntity) {
+		if (modelState.animatedVertexSceneRevision != sceneManager.GetSceneRevision()) {
+			for (const auto& [entityId, handle] : modelState.animatedMeshesByEntity) {
 				if (auto* model = sceneEntities.GetComponentPtr<QFE::SCENE::ModelRenderComponent>(entityId)) {
-					if (model->animatedVertexResourceHandle == static_cast<uint32_t>(handle)) {
-						model->animatedVertexResourceHandle = UINT32_MAX;
+					if (model->animatedMeshHandle == static_cast<uint32_t>(handle)) {
+						model->animatedMeshHandle = UINT32_MAX;
 						model->animatedBufferModelName.clear();
 					}
 				}
-				resources.retiredAnimatedVertexBuffers.push_back(handle);
+				meshes.Remove(handle);
 			}
-			modelState.animatedVertexBuffersByEntity.clear();
-			for (const auto& [entityId, blas] : modelState.animatedBlasByEntity) {
-				accelerationStructure->RemoveBLAS(blas.handle);
-			}
-			modelState.animatedBlasByEntity.clear();
-			modelState.animatedBlasSceneRevision = sceneManager.GetSceneRevision();
+			modelState.animatedMeshesByEntity.clear();
+			modelState.animatedVertexSceneRevision = sceneManager.GetSceneRevision();
 		}
-		std::unordered_set<uint32_t> activeAnimatedEntities;
 		std::unordered_set<uint32_t> activeAnimatedVertices;
 		sceneEntities.Each<QFE::SCENE::ModelRenderComponent>([&](uint32_t, QFE::SCENE::ModelRenderComponent& model) {
 			// Transformを失ったEntityにも前フレームの描画ハンドルを残さない。
@@ -895,9 +1026,29 @@ void QFE::FRAMEWORK::EnginePreDraw(WindowsQuickForgeEngineSystems& systems, Wind
 				materialData->metallic = materialComp.metallic;
 				materialData->smoothness = materialComp.smoothness;
 				materialData->uvTransform = QFE::MATH::Matrix4x4::MakeAffineMatrix(materialComp.uvTransform);
+				materialData->outlineMask = 0u;
+				const auto& postProcess = resources.config.postProcess;
+				if (!deathScreen.active && postProcess.HasOutlines()) {
+					if (const auto* info = sceneEntities.GetComponentPtr<QFE::SCENE::ObjectInfoComponent>(entityId)) {
+						const auto& styles = postProcess.outlineStyles;
+						const size_t count = (std::min)(styles.size(), static_cast<size_t>(ScenePostProcessSettings::maxOutlineStyles));
+						// 一つのモデルに複数の輪郭を重ねるため、一致したタグをすべて残す。
+						for (size_t i = 0; i < count; ++i) {
+							if (std::ranges::find(info->tags, styles[i].tag) == info->tags.end()) continue;
+							materialData->outlineMask |= (1u << i);
+						}
+					}
+				}
 				const QFE::SCENE::ShaderComponent* shader = sceneEntities.HasComponent<QFE::SCENE::ShaderComponent>(entityId)
 					? &sceneEntities.GetComponent<QFE::SCENE::ShaderComponent>(entityId) : nullptr;
-				materialData->receiveShadow = shader == nullptr || shader->receiveShadow ? 1.0f : 0.0f;
+				if (deathScreen.active) {
+					// G-buffer に対象識別値を入れ、最終映像で対象だけを赤くする。
+					const bool selected = sceneId == deathScreen.sceneId &&
+						(entityId == deathScreen.playerId || entityId == deathScreen.causeId || entityId == deathScreen.attackerId);
+					materialData->receiveShadow = selected ? 3.0f : 2.0f;
+				} else {
+					materialData->receiveShadow = shader == nullptr || shader->receiveShadow ? 1.0f : 0.0f;
+				}
 				modelRenderComp.materialResourceHandle = static_cast<uint32_t>(materialBufferHandle);
 
 				// 頂点バッファの更新
@@ -909,16 +1060,22 @@ void QFE::FRAMEWORK::EnginePreDraw(WindowsQuickForgeEngineSystems& systems, Wind
 				}
 				const auto& modelData = *modelAsset->data;
 				const std::string& modelKey = modelRenderComp.modelName;
-				if (resources.vertexBufferMap.find(modelKey) != resources.vertexBufferMap.end()) {
-					modelRenderComp.vertexResourceHandle = static_cast<uint32_t>(resources.vertexBufferMap[modelKey]);
-				} else {
-					if (QFE::FRAMEWORK::LoadModelVertexData(systems, resources.modelDir, modelKey, resources.vertexBufferMap)) {
-						modelRenderComp.vertexResourceHandle = static_cast<uint32_t>(resources.vertexBufferMap[modelKey]);
-					} else {
-						modelRenderComp.renderErrorMessage = "Failed to load vertex buffer for model: " + modelRenderComp.modelName;
+				if (modelData.meshes.empty()) {
+					modelRenderComp.renderErrorMessage = "Model has no meshes: " + modelKey;
+					return;
+				}
+				const auto& cpuMesh = modelData.meshes[0];
+				auto mesh = meshes.Find(modelKey);
+				auto& source = resources.meshSources[modelKey];
+				if (mesh == QFE::GRAPHIC::MeshHandle::Invalid || source.lock() != modelAsset) {
+					mesh = meshes.Register(modelKey, cpuMesh.vertices.GetInternalVector(), cpuMesh.indices.GetInternalVector());
+					if (mesh == QFE::GRAPHIC::MeshHandle::Invalid) {
+						modelRenderComp.renderErrorMessage = "Failed to register mesh (check Mesh Max Num and mesh data): " + modelKey;
 						return;
 					}
+					source = modelAsset;
 				}
+				modelRenderComp.meshHandle = static_cast<uint32_t>(mesh);
 				const std::string& pathText = modelAsset->sourcePath.empty() ? modelRenderComp.modelName : modelAsset->sourcePath;
 				const std::filesystem::path modelPath(std::u8string(reinterpret_cast<const char8_t*>(pathText.data()), pathText.size()));
 				std::string extension = modelPath.extension().string();
@@ -939,12 +1096,12 @@ void QFE::FRAMEWORK::EnginePreDraw(WindowsQuickForgeEngineSystems& systems, Wind
 							return;
 						}
 						if (modelRenderComp.animatedBufferModelName != modelKey) {
-							const auto previous = modelState.animatedVertexBuffersByEntity.find(entityId);
-							if (previous != modelState.animatedVertexBuffersByEntity.end()) {
-								resources.retiredAnimatedVertexBuffers.push_back(previous->second);
-								modelState.animatedVertexBuffersByEntity.erase(previous);
+							const auto previous = modelState.animatedMeshesByEntity.find(entityId);
+							if (previous != modelState.animatedMeshesByEntity.end()) {
+								meshes.Remove(previous->second);
+								modelState.animatedMeshesByEntity.erase(previous);
 							}
-							modelRenderComp.animatedVertexResourceHandle = UINT32_MAX;
+							modelRenderComp.animatedMeshHandle = UINT32_MAX;
 							modelRenderComp.animatedBufferModelName = modelKey;
 							skeleton->glbAnimationTime = 0.0;
 						}
@@ -952,9 +1109,9 @@ void QFE::FRAMEWORK::EnginePreDraw(WindowsQuickForgeEngineSystems& systems, Wind
 							skeleton->glbAnimationTime = 0.0;
 							skeleton->activeGlbAnimationName = skeleton->glbAnimationName;
 						}
-						if (skeleton->playGlbAnimation && sceneManager.IsSceneUpdating(sceneId)) {
+						if (!resources.gamePaused && skeleton->playGlbAnimation && sceneManager.IsSceneUpdating(sceneId)) {
 							skeleton->glbAnimationTime +=
-								static_cast<double>(fpsCounter->GetDeltaTime()) * (std::max)(0.0f, skeleton->glbAnimationSpeed);
+								static_cast<double>(fpsCounter->GetDeltaTime() * deathScreen.timeScale) * (std::max)(0.0f, skeleton->glbAnimationSpeed);
 							if (duration > 0.0) {
 								skeleton->glbAnimationTime = skeleton->loopGlbAnimation
 									? std::fmod(skeleton->glbAnimationTime, duration)
@@ -970,48 +1127,31 @@ void QFE::FRAMEWORK::EnginePreDraw(WindowsQuickForgeEngineSystems& systems, Wind
 							modelRenderComp.renderErrorMessage = "GLB animation vertex count changed";
 							return;
 						}
-						if (modelRenderComp.animatedVertexResourceHandle == UINT32_MAX) {
-							QFE::GRAPHIC::DirectXResourceHandle handle;
-							if (!QFE::GRAPHIC::CreateVertexBuffer(graphicEngine.get(), sampledVertices,
-								modelRenderComp.modelName + "_animated", handle)) {
-								modelRenderComp.renderErrorMessage = "Failed to create animated vertex buffer";
+						auto animatedMesh = static_cast<QFE::GRAPHIC::MeshHandle>(modelRenderComp.animatedMeshHandle);
+						if (animatedMesh == QFE::GRAPHIC::MeshHandle::Invalid) {
+							// 同じモデルでも姿勢が異なるので、アニメーションの頂点はシーンと個体で分ける。
+							const auto name = "\x1f" "Animated:" + std::to_string(sceneId) + ":" + std::to_string(entityId);
+							animatedMesh = meshes.Register(name, sampledVertices, cpuMesh.indices.GetInternalVector());
+							if (animatedMesh == QFE::GRAPHIC::MeshHandle::Invalid) {
+								modelRenderComp.renderErrorMessage = "Failed to register animated mesh: " + modelKey;
 								return;
 							}
-							modelRenderComp.animatedVertexResourceHandle = static_cast<uint32_t>(handle);
-						} else {
-							MeshVertexData* mapped =
-								d3d12GraphicEngine->GetDirectXResourceContainer()->GetMappedData<MeshVertexData>(
-									static_cast<QFE::GRAPHIC::DirectXResourceHandle>(
-										modelRenderComp.animatedVertexResourceHandle));
-							if (!mapped) {
-								modelRenderComp.renderErrorMessage = "Animated vertex buffer is not mapped";
-								return;
-							}
-							std::memcpy(mapped, sampledVertices.data(), sampledVertices.size() * sizeof(MeshVertexData));
+							modelRenderComp.animatedMeshHandle = static_cast<uint32_t>(animatedMesh);
+						} else if (!meshes.UpdateVertices(animatedMesh, sampledVertices)) {
+							modelRenderComp.renderErrorMessage = "Failed to update animated mesh: " + modelKey;
+							return;
 						}
-						modelRenderComp.vertexResourceHandle = modelRenderComp.animatedVertexResourceHandle;
-						modelState.animatedVertexBuffersByEntity[entityId] = static_cast<QFE::GRAPHIC::DirectXResourceHandle>(modelRenderComp.animatedVertexResourceHandle);
+						modelRenderComp.meshHandle = static_cast<uint32_t>(animatedMesh);
+						modelState.animatedMeshesByEntity[entityId] = animatedMesh;
 						activeAnimatedVertices.insert(entityId);
 					}
 				}
 				if (!animatedGlb) {
 					modelRenderComp.animatedBufferModelName.clear();
-					modelRenderComp.animatedVertexResourceHandle = UINT32_MAX;
+					modelRenderComp.animatedMeshHandle = UINT32_MAX;
 					if (skeleton) {
 						skeleton->activeGlbAnimationName.clear();
 						skeleton->glbAnimationTime = 0.0;
-					}
-				}
-
-				// インデックスバッファの更新
-				if (resources.indexBufferMap.find(modelKey) != resources.indexBufferMap.end()) {
-					modelRenderComp.indexResourceHandle = static_cast<uint32_t>(resources.indexBufferMap[modelKey]);
-				} else {
-					if (QFE::FRAMEWORK::LoadModelIndexBuffer(systems, resources.modelDir, modelKey, resources.indexBufferMap)) {
-						modelRenderComp.indexResourceHandle = static_cast<uint32_t>(resources.indexBufferMap[modelKey]);
-					} else {
-						modelRenderComp.renderErrorMessage = "Failed to load index buffer for model: " + modelRenderComp.modelName;
-						return;
 					}
 				}
 
@@ -1043,14 +1183,11 @@ void QFE::FRAMEWORK::EnginePreDraw(WindowsQuickForgeEngineSystems& systems, Wind
 								modelRenderComp.renderErrorMessage = "Failed to load embedded texture: " + effectiveTextureName;
 								return;
 							}
-							const auto index = d3d12GraphicEngine->GetDirectXResourceContainer()->GetTextureDescriptorIndex(loaded);
-							if (index == UINT32_MAX) { modelRenderComp.renderErrorMessage = "Missing embedded texture descriptor."; return; }
 							resources.textureHandleMap[effectiveTextureName] = loaded;
-							resources.textureGpuIndexMap[effectiveTextureName] = index;
 						}
 						textureHandle = resources.textureHandleMap[effectiveTextureName];
 					} else {
-						if (QFE::FRAMEWORK::LoadTexture(systems, resources.assetDir, effectiveTextureName, resources.textureHandleMap, resources.textureGpuIndexMap)) {
+						if (QFE::FRAMEWORK::LoadTexture(systems, resources.assetDir, effectiveTextureName, resources.textureHandleMap)) {
 							textureHandle = resources.textureHandleMap[effectiveTextureName];
 						} else {
 							modelRenderComp.renderErrorMessage = "Failed to load texture: " + effectiveTextureName;
@@ -1060,101 +1197,21 @@ void QFE::FRAMEWORK::EnginePreDraw(WindowsQuickForgeEngineSystems& systems, Wind
 				}
 				modelRenderComp.textureResourceHandle = static_cast<uint32_t>(textureHandle);
 
-				// 頂点変形のあるGLBはエンティティごとに更新可能なBLASを所有する。
-				const auto& mesh = modelData.meshes[0];
-				const auto& indices = mesh.indices.GetInternalVector();
-				const auto& vertices = animatedGlb ? sampledVertices : mesh.vertices.GetInternalVector();
-				QFE::GRAPHIC::BLASHandle blasHandle = QFE::GRAPHIC::BLASHandle::Invalid;
-				if (animatedGlb) {
-					auto existing = modelState.animatedBlasByEntity.find(entityId);
-					if (existing != modelState.animatedBlasByEntity.end() && existing->second.modelName != modelKey) {
-						accelerationStructure->RemoveBLAS(existing->second.handle);
-						modelState.animatedBlasByEntity.erase(existing);
-						existing = modelState.animatedBlasByEntity.end();
-					}
-					if (existing == modelState.animatedBlasByEntity.end()) {
-						if (!QFE::GRAPHIC::CreateBLAS(graphicEngine.get(), vertices, indices,
-							"animated_entity_" + std::to_string(entityId), blasHandle, true)) {
-							modelRenderComp.renderErrorMessage = "Failed to create animated BLAS";
-							return;
-						}
-						modelState.animatedBlasByEntity[entityId] = { modelKey, blasHandle };
-					} else {
-						blasHandle = existing->second.handle;
-						const auto positions = QFE::GRAPHIC::GetModelVertexPositions(vertices.data(), vertices.size());
-						if (!accelerationStructure->UpdateBLAS(
-							blasHandle,
-							d3d12GraphicEngine->GetDirectXCommandManager()->GetCommandList4(
-								D3D12_COMMAND_LIST_TYPE_DIRECT),
-							positions)) {
-							modelRenderComp.renderErrorMessage = "Failed to update animated BLAS";
-							return;
-						}
-					}
-					activeAnimatedEntities.insert(entityId);
-				} else {
-					if (!resources.blasHandleMap.contains(modelKey) &&
-						!QFE::FRAMEWORK::LoadModelAndCreateBLAS(systems, resources.modelDir,
-							modelKey, resources.blasHandleMap)) {
-						modelRenderComp.renderErrorMessage = "Failed to load BLAS for model: " + modelRenderComp.modelName;
-						return;
-					}
-					blasHandle = resources.blasHandleMap.at(modelKey);
-				}
-
-				RaytracingInstanceMeta instanceMeta{};
-				if (!animatedGlb && staticModelMeta.contains(modelKey)) {
-					instanceMeta = staticModelMeta.at(modelKey);
-				} else {
-					instanceMeta.vertexBase = static_cast<uint32_t>(globalVertexAttributes.size());
-					instanceMeta.vertexCount = static_cast<uint32_t>(vertices.size());
-					instanceMeta.primitiveBase = static_cast<uint32_t>(globalTriIndices.size() / 3);
-					for (const auto& vertex : vertices) {
-						RaytracingVertexAttribute attribute{};
-						attribute.texcoord = vertex.texcoord;
-						attribute.normal = vertex.normal;
-						globalVertexAttributes.push_back(attribute);
-					}
-					globalTriIndices.insert(globalTriIndices.end(), indices.begin(), indices.end());
-					if (!animatedGlb) staticModelMeta[modelKey] = instanceMeta;
-				}
-				instanceMeta.baseColor = materialData->color;
-				instanceMeta.uvTransform = materialData->uvTransform;
-				instanceMeta.metallic = materialData->metallic;
-				instanceMeta.smoothness = materialData->smoothness;
-				instanceMeta.padding[0] = shader == nullptr || shader->receiveShadow ? 1.0f : 0.0f;
-				const auto textureIndex = resources.textureGpuIndexMap.find(effectiveTextureName);
-				instanceMeta.materialIndex = textureIndex != resources.textureGpuIndexMap.end() ? textureIndex->second : resources.textureGpuIndexMap.at("White1x1");
-				instanceMetaAligned.push_back(instanceMeta);
-				raytracingInstances.push_back({ blasHandle, worldMatrix,
-					static_cast<uint8_t>(shader == nullptr || shader->castShadow ? 0x03 : 0x01) });
-
-				// レンダリング可能
+				// 通常描画とシャドウマップで使うバッファがすべて揃った。
 				modelRenderComp.canRender = true;
 				modelRenderComp.renderErrorMessage = "";
 			});
 
 
 		// コンポーネント削除・Entity削除・静的モデルへの切り替えも含めて回収する。
-		for (const auto& [entityId, handle] : CollectUnusedAnimatedBuffers(modelState.animatedVertexBuffersByEntity, activeAnimatedVertices)) {
+		for (const auto& [entityId, handle] : CollectUnusedAnimatedBuffers(modelState.animatedMeshesByEntity, activeAnimatedVertices)) {
 			if (auto* model = sceneEntities.GetComponentPtr<QFE::SCENE::ModelRenderComponent>(entityId)) {
-				if (model->animatedVertexResourceHandle == static_cast<uint32_t>(handle)) {
-					model->animatedVertexResourceHandle = UINT32_MAX;
+				if (model->animatedMeshHandle == static_cast<uint32_t>(handle)) {
+					model->animatedMeshHandle = UINT32_MAX;
 					model->animatedBufferModelName.clear();
 				}
 			}
-			resources.retiredAnimatedVertexBuffers.push_back(handle);
-		}
-
-
-		// シーンから消えたモデルやアニメーションを外したモデルのBLASを解放する。
-		for (auto it = modelState.animatedBlasByEntity.begin(); it != modelState.animatedBlasByEntity.end();) {
-			if (!activeAnimatedEntities.contains(it->first)) {
-				accelerationStructure->RemoveBLAS(it->second.handle);
-				it = modelState.animatedBlasByEntity.erase(it);
-			} else {
-				++it;
-			}
+			meshes.Remove(handle);
 		}
 
 	}
@@ -1166,38 +1223,7 @@ void QFE::FRAMEWORK::EnginePreDraw(WindowsQuickForgeEngineSystems& systems, Wind
 		PrepareSceneSprites(systems, resources, *sceneManager.GetSceneEntityManager(sceneId), d3d12GraphicEngine);
 	}
 
-	// BLASインスタンスと同じ順序で属性、インデックス、マテリアルをアップロードする。
-	size_t vertexAttributeBytes = globalVertexAttributes.size() * sizeof(RaytracingVertexAttribute);
-	size_t triBytes = globalTriIndices.size() * sizeof(uint32_t);
-	size_t metaBytes = instanceMetaAligned.size() * sizeof(RaytracingInstanceMeta);
-
-	// 空シーンではSRV用バッファが作られないため、このフレームのDXR描画を省略する。
-	resources.hasRayTracingGeometry = !raytracingInstances.empty() &&
-		!globalVertexAttributes.empty() && !globalTriIndices.empty() &&
-		instanceMetaAligned.size() == raytracingInstances.size();
-	if (resources.hasRayTracingGeometry) {
-		if (!QFE::GRAPHIC::EnsureBufferCapacityAndUpload(
-			graphicEngine.get(), resources.globalUVHandle, globalVertexAttributes.data(),
-			vertexAttributeBytes, sizeof(RaytracingVertexAttribute), "GlobalVertexAttributes")) {
-			assert(false && "Failed to ensure/upload GlobalVertexAttributes");
-			resources.hasRayTracingGeometry = false;
-		}
-		if (!QFE::GRAPHIC::EnsureBufferCapacityAndUpload(graphicEngine.get(), resources.globalTriHandle, globalTriIndices.data(), triBytes, sizeof(uint32_t) * 3, "GlobalTriIndices")) {
-			assert(false && "Failed to ensure/upload GlobalTriIndices");
-			resources.hasRayTracingGeometry = false;
-		}
-		if (!QFE::GRAPHIC::EnsureBufferCapacityAndUpload(graphicEngine.get(), resources.instanceMetaHandle, instanceMetaAligned.data(), metaBytes, sizeof(RaytracingInstanceMeta), "InstanceMeta")) {
-			assert(false && "Failed to ensure/upload InstanceMeta");
-			resources.hasRayTracingGeometry = false;
-		}
-
-		if (resources.hasRayTracingGeometry) {
-			QFE::GRAPHIC::UpdateBLASInstanceBuffer(graphicEngine.get(), raytracingInstances);
-		}
-	}
-
 	QFE::FRAMEWORK::PreDrawGraphicEngine(graphicEngine.get());
-	QFE::FRAMEWORK::PreDrawGui(*guiManager);
 }
 
 void QFE::FRAMEWORK::EnginePostDraw(WindowsQuickForgeEngineSystems& systems, WindowsEngineResources& resources) {
@@ -1208,93 +1234,84 @@ void QFE::FRAMEWORK::EnginePostDraw(WindowsQuickForgeEngineSystems& systems, Win
 		return;
 	}
 	QFE::SCENE::SceneManager& sceneManager = *systems.sceneManager;
+	const DeathScreenView deathScreen = FindDeathScreen(sceneManager);
+	const bool deathScreenActive = deathScreen.active;
 	// 更新を止めたシーンは GPU 上の粒子状態も進めない。
 	for (const auto sceneId : sceneManager.GetSceneIds()) {
-		if (sceneManager.IsSceneUpdating(sceneId) && sceneManager.SetCurrentScene(sceneId)) UpdateParticleEmitters(systems, resources);
+		if (!deathScreenActive && !resources.gamePaused && sceneManager.IsSceneUpdating(sceneId) && sceneManager.SetCurrentScene(sceneId)) UpdateParticleEmitters(systems, resources);
 	}
 	sceneManager.SetCurrentScene(QFE::SCENE::MainSceneId);
 
+
+	// 表示中のシーンのライトを集め、既存と同じ順序で上限を適用する。
+	std::vector<std::pair<std::pair<uint64_t, uint32_t>, DirectionalLightGpu>> lights;
+	std::vector<QFE::GRAPHIC::MeshDrawItem> sceneModels, shadowCasters;
 	for (const auto sceneId : sceneManager.GetSceneIds()) {
-		if (!sceneManager.IsSceneVisible(sceneId) || !sceneManager.SetCurrentScene(sceneId)) continue;
-		QFE::FRAMEWORK::DrawSceneModels(
-			sceneManager, graphicEngine.get(), resources.psoHandle, resources.viewportHandle,
-			resources.scissorRectHandle, resources.renderTargets, resources.rootParameterTypes);
+		if (!sceneManager.IsSceneVisible(sceneId)) continue;
+		auto& entities = *sceneManager.GetSceneEntityManager(sceneId);
+		entities.Each<QFE::SCENE::DirectionalLightComponent>(
+			[&](uint32_t entityId, const QFE::SCENE::DirectionalLightComponent& light) {
+				const auto direction = QFE::SCENE::DirectionalLightComponent::NormalizeDirection(light.direction);
+				lights.push_back({ { sceneId, entityId }, { { direction.x, direction.y, direction.z,
+					(std::max)(0.0f, light.intensity) } } });
+			});
+		entities.Each<QFE::SCENE::ModelRenderComponent>(
+			[&](uint32_t entityId, const QFE::SCENE::ModelRenderComponent& model) {
+				if (!model.canRender) return;
+				using Handle = QFE::GRAPHIC::DirectXResourceHandle;
+				const QFE::GRAPHIC::MeshDrawItem item{
+					static_cast<QFE::GRAPHIC::MeshHandle>(model.meshHandle),
+					static_cast<Handle>(model.transformMatrixBufferHandle),
+					static_cast<Handle>(model.materialResourceHandle),
+					static_cast<Handle>(model.textureResourceHandle)
+				};
+				sceneModels.push_back(item);
+				const auto* shader = entities.GetComponentPtr<QFE::SCENE::ShaderComponent>(entityId);
+				if (!deathScreenActive && (!shader || shader->castShadow)) shadowCasters.push_back(item);
+			});
 	}
-	sceneManager.SetCurrentScene(QFE::SCENE::MainSceneId);
+	// 通常描画はブレンド順を保ち、深度だけの影はメッシュとテクスチャでまとめる。
+	if (!QFE::GRAPHIC::DrawMeshInstances(*graphicEngine, resources.psoHandle, resources.viewportHandle,
+		resources.scissorRectHandle, resources.renderTargets, sceneModels)) {
+		QFE_LOG("Failed to draw scene mesh instances.", QFE::LogLevel::Warning);
+	}
+	std::sort(shadowCasters.begin(), shadowCasters.end(), [](const auto& a, const auto& b) {
+		return std::pair{ a.mesh, a.texture } < std::pair{ b.mesh, b.texture };
+	});
+	std::sort(lights.begin(), lights.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+	const bool lightCapacityExceeded = lights.size() > resources.config.directionalLightMaxNum;
+	if (lightCapacityExceeded && !resources.directionalLightCapacityWarning) {
+		QFE::DebugLog("Directional light capacity exceeded; additional lights are ignored.", QFE::LogLevel::Warning);
+	}
+	resources.directionalLightCapacityWarning = lightCapacityExceeded;
+	std::vector<DirectionalLightGpu> activeLights;
+	const size_t lightCount = (std::min)(lights.size(), static_cast<size_t>(resources.config.directionalLightMaxNum));
+	activeLights.reserve(lightCount);
+	for (size_t i = 0; i < lightCount; ++i) activeLights.push_back(lights[i].second);
 
-	if (resources.hasRayTracingGeometry) {
-		std::vector<QFE::GRAPHIC::DirectXResourceHandle> rayTracingRootResources(4);
-		for (std::size_t i = 0; i < 4; ++i) {
-			QFE::GRAPHIC::GetRenderResourceHandle(graphicEngine.get(), resources.renderTargets[i], rayTracingRootResources[i]);
+	// 背景は描画モデルのないシーンでも生成し、ポストプロセスには既存のG-bufferを渡す。
+	std::array<QFE::GRAPHIC::DirectXResourceHandle, 4> gBuffer;
+	for (size_t i = 0; i < gBuffer.size(); ++i) {
+		QFE::GRAPHIC::GetRenderResourceHandle(graphicEngine.get(), resources.renderTargets[i], gBuffer[i]);
+	}
+	auto sceneColor = resources.sceneLighting.Render(*graphicEngine, gBuffer, resources.viewProj,
+		resources.cameraPosition, resources.skyBoxTextureHandle, resources.skyBoxVisible, deathScreenActive,
+		activeLights, shadowCasters);
+	if (sceneColor != QFE::GRAPHIC::DirectXResourceHandle::Invalid) {
+		if (!deathScreenActive) {
+			auto depth = QFE::GRAPHIC::DirectXResourceHandle::Invalid;
+			QFE::GRAPHIC::GetDepthStencilResourceHandle(graphicEngine.get(), depth);
+			sceneColor = resources.scenePostProcess.Apply(*graphicEngine, resources.config.postProcess,
+				sceneColor, gBuffer[0], gBuffer[1], depth, resources.viewProj, resources.cameraPosition);
 		}
-
-		// カメラの位置をGPUに送るための定数バッファを作成
-		QFE::GRAPHIC::DirectXResourceHandle cameraBufferHandle;
-		cameraBufferHandle = d3d12GraphicEngine->GetDirectXResourceAllocator()
-			->AllocateConstantBuffer<CameraForGPU>("CameraBuffer");
-		CameraForGPU* cameraPos =
-			d3d12GraphicEngine->GetConstantBufferData<CameraForGPU>(cameraBufferHandle);
-		if(cameraPos == nullptr) {
-			assert(false && "Failed to get CameraForGPU constant buffer data.");
-			return;
-		}
-		cameraPos->cameraPosition = resources.cameraPosition;
-		cameraPos->inverseViewProjection = resources.viewProj.Inverse();
-		cameraPos->padding = resources.skyBoxVisible ? 1.0f : 0.0f;
-
-		std::vector<std::pair<std::pair<uint64_t, uint32_t>, DirectionalLightGpu>> lights;
-		// 同じ ID のライトもシーン別に並べ、表示中のシーンから集める。
-		for (const auto sceneId : sceneManager.GetSceneIds()) {
-			if (!sceneManager.IsSceneVisible(sceneId)) continue;
-			sceneManager.GetSceneEntityManager(sceneId)->Each<QFE::SCENE::DirectionalLightComponent>(
-				[&](uint32_t entityId, QFE::SCENE::DirectionalLightComponent& light) {
-					const auto direction = QFE::SCENE::DirectionalLightComponent::NormalizeDirection(light.direction);
-					lights.push_back({ { sceneId, entityId }, { { direction.x, direction.y, direction.z,
-						(std::max)(0.0f, light.intensity) } } });
-				});
-		}
-		std::sort(lights.begin(), lights.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
-		const bool lightCapacityExceeded = lights.size() > resources.config.directionalLightMaxNum;
-		if (lightCapacityExceeded && !resources.directionalLightCapacityWarning) {
-			QFE::DebugLog("Directional light capacity exceeded; additional lights are ignored.", QFE::LogLevel::Warning);
-		}
-		resources.directionalLightCapacityWarning = lightCapacityExceeded;
-		const uint32_t lightCount = static_cast<uint32_t>((std::min)(lights.size(),
-			static_cast<size_t>(resources.config.directionalLightMaxNum)));
-		const auto lightBufferHandle = d3d12GraphicEngine->GetDirectXResourceAllocator()
-			->AllocateConstantBuffer<DirectionalLightConstants>("DirectionalLightBuffer");
-		auto* lightBuffer = d3d12GraphicEngine->GetConstantBufferData<DirectionalLightConstants>(lightBufferHandle);
-		const auto lightDataHandle = d3d12GraphicEngine->GetDirectXResourceAllocator()
-			->AllocateStructuredBuffer<DirectionalLightGpu>(resources.config.directionalLightMaxNum, "DirectionalLights");
-		auto* lightData = d3d12GraphicEngine->GetDirectXResourceContainer()->GetMappedData<DirectionalLightGpu>(lightDataHandle);
-		if (lightBuffer == nullptr || lightData == nullptr) {
-			assert(false && "Failed to get directional light constant buffer data.");
-			return;
-		}
-		lightBuffer->count = lightCount;
-		for (uint32_t i = 0; i < lightCount; ++i) lightData[i] = lights[i].second;
-
-		QFE::GRAPHIC::DirectXResourceHandle textureFirstResourceHandle;
-		QFE::GRAPHIC::GetBlackCubeMapTextureHandle(graphicEngine.get(), textureFirstResourceHandle);
-
-		QFE::GRAPHIC::ShadowSpecularRayTracingPSO(
-			graphicEngine.get(), resources.rtpsoHandle, resources.uavBufferHandle,
-			cameraBufferHandle, lightBufferHandle, lightDataHandle, resources.globalTriHandle, resources.globalUVHandle,
-			resources.instanceMetaHandle, textureFirstResourceHandle, resources.skyBoxTextureHandle,
-			rayTracingRootResources,
-			resources.finalRenderTargetHandle);
+		QFE::GRAPHIC::CopySceneColorToRenderTarget(graphicEngine.get(), sceneColor, resources.finalRenderTargetHandle);
 	}
 
 	// 表示を止めたシーンはその粒子を描かない。
 	for (const auto sceneId : sceneManager.GetSceneIds()) {
-		if (sceneManager.IsSceneVisible(sceneId) && sceneManager.SetCurrentScene(sceneId)) DrawParticleEmitters(systems, resources);
+		if (!deathScreenActive && sceneManager.IsSceneVisible(sceneId) && sceneManager.SetCurrentScene(sceneId)) DrawParticleEmitters(systems, resources);
 	}
 	sceneManager.SetCurrentScene(QFE::SCENE::MainSceneId);
-
-	// 線はレイトレーシングの影計算には含めず、3D深度テスト付きで結果に重ねる。
-	d3d12GraphicEngine->RenderLines(
-		resources.viewProj, resources.viewportHandle, resources.scissorRectHandle,
-		resources.finalRenderTargetHandle);
 
 	const QFE::GRAPHIC::PSOHandle spritePsoHandle =
 		resources.finalRenderTargetHandle == QFE::GRAPHIC::RenderTargetHandle::SwapChain
@@ -1302,13 +1319,34 @@ void QFE::FRAMEWORK::EnginePostDraw(WindowsQuickForgeEngineSystems& systems, Win
 		: resources.spriteUnormPsoHandle;
 	// メインを先に描き、読み込み順にサブシーンを重ねる。
 	for (const auto sceneId : sceneManager.GetSceneIds()) {
-		if (!sceneManager.IsSceneVisible(sceneId) || !sceneManager.SetCurrentScene(sceneId)) continue;
+		if (deathScreenActive || !sceneManager.IsSceneVisible(sceneId) || !sceneManager.SetCurrentScene(sceneId)) continue;
 		QFE::FRAMEWORK::DrawSceneSprites(
 			sceneManager, graphicEngine.get(), spritePsoHandle,
 			resources.viewportHandle, resources.scissorRectHandle,
 			resources.spriteVertexBufferHandle, resources.finalRenderTargetHandle);
 	}
 	sceneManager.SetCurrentScene(QFE::SCENE::MainSceneId);
+	if (resources.showCinematicBars && !deathScreenActive) {
+		// 黒帯はゲーム実行時の演出として、全シーンのスプライトの上に重ねる。
+		for (const auto sceneId : sceneManager.GetSceneIds()) {
+			if (!sceneManager.IsSceneVisible(sceneId)) continue;
+			auto* sceneEntities = sceneManager.GetSceneEntityManager(sceneId);
+			if (!sceneEntities) continue;
+			sceneEntities->Each<QFE::SCENE::CinematicBarsComponent>([&](uint32_t, QFE::SCENE::CinematicBarsComponent& bars) {
+				const float height = static_cast<float>(resources.windowHeight) * QFE::FRAMEWORK::GetCinematicBarHeightRatio(bars);
+				const float width = static_cast<float>(resources.windowWidth);
+				DrawScreenRectangle(systems, resources, spritePsoHandle, 0.0f, 0.0f, width, height, { 0.0f, 0.0f, 0.0f, 1.0f });
+				DrawScreenRectangle(systems, resources, spritePsoHandle, 0.0f,
+					static_cast<float>(resources.windowHeight) - height, width, height, { 0.0f, 0.0f, 0.0f, 1.0f });
+			});
+		}
+	}
+	if (!deathScreenActive && resources.finalRenderTargetHandle == QFE::GRAPHIC::RenderTargetHandle::SwapChain) {
+		// 実行画面では ImGui の foreground に重ね、エディターでは各ビューがそれぞれ描画する。
+		const auto displaySize = ImGui::GetIO().DisplaySize;
+		QFE::FRAMEWORK::DrawDebugLines(resources.debugLines, resources.viewProj,
+			{ 0.0f, 0.0f }, { displaySize.x, displaySize.y }, true);
+	}
 
 	// 全画面フェードをメニューの上に重ねると別シーンまで暗くなる。
 	// 個別レンダーターゲットがない間は、サブシーン表示中の全画面フェードを省く。
@@ -1317,11 +1355,17 @@ void QFE::FRAMEWORK::EnginePostDraw(WindowsQuickForgeEngineSystems& systems, Win
 		if (sceneId != QFE::SCENE::MainSceneId && sceneManager.IsSceneVisible(sceneId)) hasVisibleSubScene = true;
 	}
 	const float sceneFadeAlpha = hasVisibleSubScene ? 0.0f : systems.sceneChangeTransition.GetFadeAlpha();
-	if (sceneFadeAlpha > 0.0f) {
-		const ImVec2 displaySize = ImGui::GetIO().DisplaySize;
-		const ImU32 fadeColor = IM_COL32(0, 0, 0, static_cast<int>(sceneFadeAlpha * 255.0f));
-		ImGui::GetForegroundDrawList()->AddRectFilled(
-			ImVec2(0.0f, 0.0f), displaySize, fadeColor);
+	if (deathScreenActive && deathScreen.fade > 0.0f) {
+		// 背景だけでなく赤く強調した対象も、ゲーム描画の上から黒へ消す。
+		DrawScreenRectangle(systems, resources, spritePsoHandle, 0.0f, 0.0f,
+			static_cast<float>(resources.windowWidth), static_cast<float>(resources.windowHeight),
+			{ 0.0f, 0.0f, 0.0f, deathScreen.fade });
+	}
+	if (!deathScreenActive && sceneFadeAlpha > 0.0f) {
+		// フェードもゲーム画面の演出なので ImGui ではなくスプライトで描画する。
+		DrawScreenRectangle(systems, resources, spritePsoHandle, 0.0f, 0.0f,
+			static_cast<float>(resources.windowWidth), static_cast<float>(resources.windowHeight),
+			{ 0.0f, 0.0f, 0.0f, sceneFadeAlpha });
 	}
 
 	// Editorの最終映像はImGuiからSRVとして読むため、スプライト描画後に読み取り状態へ戻す。
@@ -1338,62 +1382,10 @@ void QFE::FRAMEWORK::EnginePostDraw(WindowsQuickForgeEngineSystems& systems, Win
 	QFE::FRAMEWORK::SetSwapChainRenderTarget(*graphicEngine);
 }
 
-bool QFE::FRAMEWORK::LoadModelVertexData(
-	WindowsQuickForgeEngineSystems& systems, 
-	const std::string& modelDir, const std::string& modelName,
-	std::unordered_map<std::string, QFE::GRAPHIC::DirectXResourceHandle>& vertexBuffers) {
-
-	std::string error;
-	const auto asset = systems.modelLoader->LoadModel(modelName, modelDir, error);
-	if (asset && asset->data) {
-		bool result = QFE::GRAPHIC::CreateVertexBuffer(
-			systems.graphicEngine.get(),
-			asset->data->meshes[0].vertices.GetInternalVector(),
-			modelName, vertexBuffers[modelName]);
-		return result;
-	}
-	return false;
-}
-
-bool QFE::FRAMEWORK::LoadModelIndexBuffer(
-	WindowsQuickForgeEngineSystems& systems, 
-	const std::string& modelDir, const std::string& modelName,
-	std::unordered_map<std::string, QFE::GRAPHIC::DirectXResourceHandle>& indexBuffers) {
-
-	std::string error;
-	const auto asset = systems.modelLoader->LoadModel(modelName, modelDir, error);
-	if (asset && asset->data) {
-		bool result = QFE::GRAPHIC::CreateIndexBuffer(
-			systems.graphicEngine.get(),
-			asset->data->meshes[0].indices.GetInternalVector(),
-			modelName, indexBuffers[modelName]);
-		return result;
-	}
-	return false;
-}
-
-bool QFE::FRAMEWORK::LoadModelAndCreateBLAS(
-	WindowsQuickForgeEngineSystems& systems, 
-	const std::string& modelDir, const std::string& modelName,
-	std::unordered_map<std::string, QFE::GRAPHIC::BLASHandle>& blasHandles) {
-
-	std::string error;
-	const auto asset = systems.modelLoader->LoadModel(modelName, modelDir, error);
-	if (asset && asset->data) {
-		bool result = QFE::GRAPHIC::CreateBLAS(
-			systems.graphicEngine.get(), asset->data->meshes[0].vertices.GetInternalVector(),
-			asset->data->meshes[0].indices.GetInternalVector(),
-			modelName, blasHandles[modelName]);
-		return result;
-	}
-	return false;
-}
-
 bool QFE::FRAMEWORK::LoadTexture(
 	WindowsQuickForgeEngineSystems& systems, 
 	const std::string& textureDir, const std::string& textureName, 
-	std::map<std::string, QFE::GRAPHIC::DirectXResourceHandle>& textureHandles,
-	std::map<std::string, uint32_t>& textureGpuIndexMap) {
+	std::map<std::string, QFE::GRAPHIC::DirectXResourceHandle>& textureHandles) {
 	
 	// すでに読み込まれている場合はスキップ
 	if (textureHandles.find(textureName) != textureHandles.end()) {	
@@ -1407,12 +1399,8 @@ bool QFE::FRAMEWORK::LoadTexture(
 	QFE::GRAPHIC::DirectXResourceHandle textureHandle;
 	bool result = QFE::GRAPHIC::LoadTextureFromFile(systems.graphicEngine.get(), texturePath, textureHandle);
 	if (result) {
-		auto* graphics = dynamic_cast<QFE::GRAPHIC::D3D12GraphicEngine*>(systems.graphicEngine.get());
-		if (!graphics || !graphics->GetDirectXResourceContainer()) return false;
-		const auto index = graphics->GetDirectXResourceContainer()->GetTextureDescriptorIndex(textureHandle);
-		if (index == UINT32_MAX) return false;
+		// 描画パスはテクスチャのハンドルを直接バインドする。
 		textureHandles[textureName] = textureHandle;
-		textureGpuIndexMap[textureName] = index;
 	}
 	return result;
 }

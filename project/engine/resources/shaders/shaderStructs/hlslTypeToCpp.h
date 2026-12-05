@@ -198,7 +198,8 @@ struct MaterialGpuData {
 		, uvTransform(QFE::MATH::Matrix4x4::MakeIdentity4x4())
 		, smoothness(0.0f)
 		, metallic(0.0f)
-		, receiveShadow(1.0f) {
+		, receiveShadow(1.0f)
+		, outlineMask(0u) {
 	}
 #endif
 
@@ -207,6 +208,8 @@ struct MaterialGpuData {
 	float32_t smoothness;
 	float32_t metallic;
 	float32_t receiveShadow;
+	// ビットごとに有効なタグ設定を示す。0 は輪郭なし。
+	uint32_t outlineMask;
 };
 
 struct GrayscaleParameters {
@@ -368,8 +371,15 @@ struct MeshVertexData {
 #endif
 };
 
+// 同じメッシュを使っても、行列やマテリアルはインスタンスごとに保持する。
+struct MeshInstanceGpuData {
+	ObjectTransformGpuData transform;
+	MaterialGpuData material;
+};
+
 #ifdef __cplusplus
 static_assert(sizeof(MeshVertexData) == 48);
+static_assert(sizeof(MeshInstanceGpuData) == 224);
 static_assert(offsetof(MeshVertexData, texcoord) == 16);
 static_assert(offsetof(MeshVertexData, normal) == 24);
 #endif

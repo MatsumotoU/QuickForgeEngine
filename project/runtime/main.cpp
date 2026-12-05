@@ -2,7 +2,8 @@
 #include <Windows.h>
 
 #include "framework/application/WindowsEngineFramework.h"
-#include "framework/application/WindowsGameModule.h"
+#include "game/shooting/SlimeShotGame.h"
+#include "game/shooting/room/RoomSystem.h"
 #include "framework/window/WindowCoreFrameWork.h"
 #include "framework/window/WindowDialogFramework.h"
 #include "framework/application/WindowsEngineResources.h"
@@ -71,6 +72,8 @@ namespace {
 		std::optional<std::string> scene;
 		std::filesystem::path project;
 		std::optional<bool> showColliders;
+		std::optional<bool> showRoomBounds;
+		std::optional<bool> showSplinePaths;
 		std::string logHost;
 		std::string logPort;
 	};
@@ -83,6 +86,11 @@ namespace {
 			else if (arg == L"--scene" && i + 1 < args.size()) result.scene = QFE::ConvertString(args[++i]);
 			else if (arg == L"--colliders=on") result.showColliders = true;
 			else if (arg == L"--colliders=off") result.showColliders = false;
+			// 以前のエディターから渡される引数も同じ範囲表示として扱う。
+			else if (arg == L"--room-bounds=on" || arg == L"--camera-rooms=on") result.showRoomBounds = true;
+			else if (arg == L"--room-bounds=off" || arg == L"--camera-rooms=off") result.showRoomBounds = false;
+			else if (arg == L"--spline-paths=on") result.showSplinePaths = true;
+			else if (arg == L"--spline-paths=off") result.showSplinePaths = false;
 			else if (arg == L"--log-host" && i + 1 < args.size()) result.logHost = QFE::ConvertString(args[++i]);
 			else if (arg == L"--log-port" && i + 1 < args.size()) result.logPort = QFE::ConvertString(args[++i]);
 			else if (!arg.starts_with(L"--") && !result.scene) result.scene = QFE::ConvertString(args[i]);
@@ -163,22 +171,23 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
 	const bool engineConfigLoaded = engineResources.config.Load();
 	engineResources.ApplyConfig(false);
 	if (arguments.showColliders.has_value()) engineResources.showColliders = *arguments.showColliders;
+	// エディターから起動した実行画面にも表示設定を引き継ぐ。
+	if (arguments.showRoomBounds.has_value()) engineResources.showRoomBounds = *arguments.showRoomBounds;
+	if (arguments.showSplinePaths.has_value()) engineResources.showSplinePaths = *arguments.showSplinePaths;
 	if (!QFE::FRAMEWORK::ASSETS::GetProjectRoot().empty()) {
 		engineResources.assetDir = QFE::ConvertString(QFE::FRAMEWORK::ASSETS::GetProjectAssets().wstring()) + "/";
 		engineResources.modelDir = engineResources.assetDir;
 	}
-	QFE::FRAMEWORK::WindowsGameModule gameModule;
-	if (!gameModule.Load(L"ShootingGame.dll")) {
-		return -1;
-	}
 	// QuickForgeエンジンのシステムを生成
 	QFE::FRAMEWORK::WindowsQuickForgeEngineSystems engineSystems;
+	// 登録に使うゲームを、参照先のシステムとリソースより後に作る。
+	QFE::GAME::SlimeShotGame slimeShotGame(engineSystems, engineResources);
 	if (!QFE::FRAMEWORK::CreateWindowsQuickForgeEngineSystems(
 		hInstance,
 		engineResources.windowName,
 		engineResources.windowWidth, engineResources.windowHeight,
 		engineSystems,
-		gameModule.GetComponentRegistrationFunction())) {
+		&slimeShotGame, engineResources.config.meshMaxNum)) {
 		return -1;
 	}
 	// エディタから接続先を渡された場合だけ通信し、単独起動時は従来通り動作する。
@@ -234,41 +243,48 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
 	QFE::FRAMEWORK::LoadScene(*engineSystems.sceneManager, QFE::ConvertString(startupScene->wstring()));
 
 	auto& fpsCounter = engineSystems.fpsCounter;
-	QFE::SCENE::SceneManager& sceneManager = *engineSystems.sceneManager;
+	auto& sceneManager = *engineSystems.sceneManager;
 	// EntityManager は Core の型なので、フレームワーク経由で取得した後は直接利用できる。
 	QFE::EntityManager& entityManager = QFE::FRAMEWORK::GetSceneEntities(sceneManager);
 
+	// ゲーム固有の更新と描画前処理は、Core の共通インターフェースを通して呼ぶ。
+	QFE::IGameSystem& gameSystem = slimeShotGame;
+
 	// メインループ
-	while (QFE::FRAMEWORK::CanLoopWindowManager(*engineSystems.windowManager)) {
+	while (!engineResources.quitRequested && QFE::FRAMEWORK::CanLoopWindowManager(*engineSystems.windowManager)) {
 		if (!QFE::FRAMEWORK::BeginWindowsEngineFrame(engineSystems)) {
 			break;
 		}
 
-		float deltaTime = fpsCounter->GetDeltaTime();
+		bool sceneChanged = false;
+		const float timeScale = QFE::FRAMEWORK::UpdateDeathScreen(sceneManager, fpsCounter->GetDeltaTime(), sceneChanged);
+		if (sceneChanged) engineSystems.sceneChangeTransition.Reset();
+		const float deltaTime = fpsCounter->GetDeltaTime() * timeScale;
+		// ゲーム更新より先に展開し、初フレームから生成先を参照できるようにする。
+		QFE::FRAMEWORK::UpdateAllSceneEntitySpawners(sceneManager);
 
 		// フレーム開始時の一覧を使い、新しく読み込んだシーンは次フレームから更新する。
-		bool updateSucceeded = true;
-		for (const auto sceneId : sceneManager.GetSceneIds()) {
-			if (!sceneManager.IsSceneUpdating(sceneId) || !sceneManager.SetCurrentScene(sceneId)) continue;
-			if (!gameModule.Update(engineSystems, engineResources, deltaTime)) {
-				updateSucceeded = false;
-				break;
-			}
-			// シーンの生成やイベントはゲーム DLL に依存せずフレームワークが処理する。
-			QFE::FRAMEWORK::UpdateWindowsSceneSystems(engineSystems, deltaTime);
-		}
-		sceneManager.SetCurrentScene(QFE::SCENE::MainSceneId);
-		if (!updateSucceeded) break;
+		QFE::FRAMEWORK::ForEachUpdatingScene(sceneManager, [&] {
+			gameSystem.UpdateGame(deltaTime);
+			// シーンの生成やイベントはフレームワークが処理する。
+			// このフレームに死亡した場合も、アニメーションには即座にスローを適用する。
+			const float animationDeltaTime = fpsCounter->GetDeltaTime() * QFE::FRAMEWORK::GetDeathScreenTimeScale(sceneManager);
+			QFE::FRAMEWORK::UpdateWindowsSceneSystems(engineSystems, engineResources, animationDeltaTime,
+				QFE::GAME::CollectRoomRegions);
+		});
+		// 更新中に読み込まれたサブシーンも最初の描画前に展開する。
+		QFE::FRAMEWORK::UpdateAllSceneEntitySpawners(sceneManager);
 
 		// カメラの更新
 		engineResources.viewProj = QFE::FRAMEWORK::UpdateMainCamera(sceneManager, &engineResources.cameraPosition);
 
-		// エンジンの描画前処理（フレーム開始時の共通処理）
-		QFE::FRAMEWORK::EnginePreDraw(engineSystems, engineResources);
+		// ゲーム固有の表示を反映してから、エンジン共通の描画前処理を行う。
+		gameSystem.PreDraw();
+		QFE::FRAMEWORK::EnginePreDraw(engineSystems, engineResources, QFE::GAME::CollectRoomRegions);
 
 		// エンジンの描画後処理（フレーム終了時の共通処理）
 		QFE::FRAMEWORK::EnginePostDraw(engineSystems, engineResources);
-		QFE::FRAMEWORK::EndWindowsEngineFrame(engineSystems, &engineResources);
+		QFE::FRAMEWORK::EndWindowsEngineFrame(engineSystems);
 		sendRuntimeLogs();
 
 		// FPSが60fps付近のオブジェクト数をカウント

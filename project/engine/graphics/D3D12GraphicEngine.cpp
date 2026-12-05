@@ -4,6 +4,7 @@
 #include "dx12/checker/DirectX12DebugCore.h"
 
 #include "dx12/vram/descriptors/DescriptorHeapManager.h"
+#include "dx12/MeshManager.h"
 #include "dx12/command/DirectXCommandManager.h"
 #include "dx12/RenderPass.h"
 #include "dx12/Fence.h"
@@ -40,7 +41,7 @@ D3D12GraphicEngine::~D3D12GraphicEngine() {
 	Shutdown();
 }
 
-bool QFE::GRAPHIC::D3D12GraphicEngine::SetUpCoreSystem() {
+bool QFE::GRAPHIC::D3D12GraphicEngine::SetUpCoreSystem(uint32_t meshCapacity) {
 	if (IsCoreSystemAvailable()) {
 		return true;
 	}
@@ -80,7 +81,8 @@ bool QFE::GRAPHIC::D3D12GraphicEngine::SetUpCoreSystem() {
 	// シェーダーコンパイルに必要なDXCデバイスの初期化
 	shaderCompiler_->Initialize();
 	// DescriptorHeapManagerの初期化
-	descriptorHeapManager_->Initialize(directXDevice_->GetDevice());
+	meshCapacity = (std::min)(meshCapacity, MaxMeshCount);
+	descriptorHeapManager_->Initialize(directXDevice_->GetDevice(), meshCapacity);
 	// CommandManagerの初期化
 	commandManager_->Initialize(directXDevice_->GetDevice());
 
@@ -97,6 +99,9 @@ bool QFE::GRAPHIC::D3D12GraphicEngine::SetUpCoreSystem() {
 	resourceContainerInfo.assignTextureFunc = [&](ID3D12Resource* resource, const D3D12_SHADER_RESOURCE_VIEW_DESC* desc)
 		{return descriptorHeapManager_->AssignTexture(directXDevice_->GetDevice(), resource, *desc); };
 	resourceContainer_->Initialize(resourceContainerInfo);
+	meshManager_ = std::make_unique<MeshManager>();
+	meshManager_->Initialize(*directXDevice_->GetDevice(), *resourceContainer_,
+		descriptorHeapManager_->ReserveMeshDescriptors(meshCapacity));
 
 	// リソースアロケータの初期化
 	resourceAllocator_->Initialize(resourceContainer_.get(), directXDevice_->GetDevice());
@@ -176,7 +181,15 @@ bool QFE::GRAPHIC::D3D12GraphicEngine::SetUpCoreSystem() {
 	graphicPipelineManagerInfo.getInputLayoutFunc =
 		[&](IDxcBlob* shaderBlob) { return shaderReflection_->GetInputLayoutElement(shaderBlob); };
 	graphicPipelineManagerInfo.getRootParameterFunc =
-		[&](IDxcBlob* shaderBlob) { return shaderReflection_->GetRootParameterElement(shaderBlob); };
+		[this, meshCapacity](IDxcBlob* shaderBlob) {
+			auto elements = shaderReflection_->GetRootParameterElement(shaderBlob);
+			// HLSL のメッシュ配列を、起動時に確保した SRV の数に合わせる。
+			for (auto& element : elements) {
+				if (element.friendlyName == "meshVertices") element.descriptorCount = static_cast<int>(meshCapacity);
+				if (element.friendlyName == "MeshDraw") element.rootConstantCount = 2;
+			}
+			return elements;
+		};
 	graphicPipelineManagerInfo.compileFunc =
 		[&](const std::wstring& filePath, const wchar_t* profile) { return shaderCompiler_->CompileShader(filePath, profile); };
 	graphicPipelineManagerInfo.getRenderTargetCountFunc =
@@ -391,6 +404,8 @@ void D3D12GraphicEngine::PostDraw() {
 	fence_->Wait();
 	// コマンドリストをリセット
 	commandManager_->ResetCommandList();
+	// 使用済みの SRV を差し替えられるのは、GPU がこのフレームを完了した後だけ。
+	meshManager_->EndFrame();
 
 	// 中間リソースの解放
 	resourceContainer_->EndFrame();
@@ -540,6 +555,7 @@ void D3D12GraphicEngine::Shutdown() {
 	commandManager_.reset();
 	descriptorHeapManager_.reset();
 	resourceAllocator_.reset();
+	meshManager_.reset();
 	resourceContainer_.reset();
 	directXDevice_.reset();
 	debugCore_.reset();
@@ -590,6 +606,10 @@ DirectXResourceContainer* QFE::GRAPHIC::D3D12GraphicEngine::GetDirectXResourceCo
 DirectXResourceAllocator* QFE::GRAPHIC::D3D12GraphicEngine::GetDirectXResourceAllocator() const {
 	assert(resourceAllocator_ != nullptr);
 	return resourceAllocator_.get();
+}
+
+MeshManager& D3D12GraphicEngine::GetMeshManager() const {
+	return *meshManager_;
 }
 
 DescriptorHeapManager* QFE::GRAPHIC::D3D12GraphicEngine::GetDescriptorHeapManager() const {

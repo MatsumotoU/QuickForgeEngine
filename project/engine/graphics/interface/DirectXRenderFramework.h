@@ -10,6 +10,7 @@
 #include <Windows.h>
 #include <d3d12.h>
 #include <memory>
+#include <span>
 #include <string>
 #include <vector>
 #include <utility>
@@ -18,6 +19,19 @@ struct MeshVertexData;
 
 namespace QFE::GRAPHIC {
 	class IGraphicEngine;
+	struct MeshDrawItem {
+		MeshHandle mesh;
+		DirectXResourceHandle transform;
+		DirectXResourceHandle material;
+		DirectXResourceHandle texture;
+	};
+
+	// 頂点 SRV を共有し、連続する同じメッシュとテクスチャの描画を一回にまとめる。
+	bool DrawMeshInstances(IGraphicEngine& engine, PSOHandle pipeline, ViewPortHandle viewport, ScissorRectHandle scissor,
+		const std::vector<RenderTargetHandle>& renderTargets, std::span<const MeshDrawItem> items,
+		DirectXResourceHandle depthTarget = DirectXResourceHandle::Invalid,
+		DirectXResourceHandle lightView = DirectXResourceHandle::Invalid);
+
 }
 
 /// @file DirectXRenderFramework.h
@@ -150,7 +164,8 @@ namespace QFE::GRAPHIC {
 		const QFE::GRAPHIC::DirectXResourceHandle& indexBufferHandle,
 		const std::vector<QFE::GRAPHIC::DirectXResourceHandle>& rootResources,
 		const std::vector<QFE::GRAPHIC::RenderTargetHandle>& renderTargets,
-		const std::vector<D3D12_ROOT_PARAMETER_TYPE>& rootParameterTypes);
+		const std::vector<D3D12_ROOT_PARAMETER_TYPE>& rootParameterTypes,
+		QFE::GRAPHIC::DirectXResourceHandle depthTarget = QFE::GRAPHIC::DirectXResourceHandle::Invalid);
 
 	/// @brief レイトレーシングパイプラインを使用して描画
 	bool DrawRayTracingPSO(
@@ -168,8 +183,8 @@ namespace QFE::GRAPHIC {
 		const std::vector<QFE::GRAPHIC::DirectXResourceHandle>& rootResources,
 		const QFE::GRAPHIC::DirectXResourceHandle& renderTargetResourceHandle);
 
-	/// @brief レイトレーシングパイプラインを使用して描画.レンダーターゲットを指定するバージョン.インデックスバッファとUVバッファを指定するバージョン
-	bool ShadowSpecularRayTracingPSO(
+	/// @brief レイトレーシングでシーンの色をUAVに描画し、後続のCSへ渡す。
+	bool DispatchShadowSpecularRayTracingPSO(
 		QFE::GRAPHIC::IGraphicEngine* graphicEngine,
 		const QFE::GRAPHIC::RTPSOHandle& rtpsoHandle,
 		QFE::GRAPHIC::DirectXResourceHandle renderUavBuffer,
@@ -181,6 +196,20 @@ namespace QFE::GRAPHIC {
 		const QFE::GRAPHIC::DirectXResourceHandle& instanceMetaBufferHandle,
 		const QFE::GRAPHIC::DirectXResourceHandle& firstTextureBufferHandle,
 		const QFE::GRAPHIC::DirectXResourceHandle& skyBoxTextureHandle,
-		const std::vector<QFE::GRAPHIC::DirectXResourceHandle>& rootResources,
+		const std::vector<QFE::GRAPHIC::DirectXResourceHandle>& rootResources);
+
+	/// @brief 処理済みのシーンを描画先へコピーする。スワップチェーン用の色変換もここで行う。
+	bool CopySceneColorToRenderTarget(
+		QFE::GRAPHIC::IGraphicEngine* graphicEngine,
+		QFE::GRAPHIC::DirectXResourceHandle renderUavBuffer,
 		QFE::GRAPHIC::RenderTargetHandle finalRenderTargetHandle);
+
+	/// @brief ポストプロセスを挟まず、レイトレーシングの出力を描画先へコピーする。
+	bool ShadowSpecularRayTracingPSO(
+		IGraphicEngine* graphicEngine, const RTPSOHandle& rtpsoHandle, DirectXResourceHandle renderUavBuffer,
+		const DirectXResourceHandle& cameraPositionBufferHandle, const DirectXResourceHandle& lightBufferHandle,
+		const DirectXResourceHandle& lightDataHandle, const DirectXResourceHandle& indexBufferHandle,
+		const DirectXResourceHandle& uvBufferHandle, const DirectXResourceHandle& instanceMetaBufferHandle,
+		const DirectXResourceHandle& firstTextureBufferHandle, const DirectXResourceHandle& skyBoxTextureHandle,
+		const std::vector<DirectXResourceHandle>& rootResources, RenderTargetHandle finalRenderTargetHandle);
 }

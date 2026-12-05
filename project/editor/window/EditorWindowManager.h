@@ -1,4 +1,5 @@
 #pragma once
+#include "components/CollisionGroupSettings.h"
 #include <string>
 #include <memory>
 #include <vector>
@@ -9,6 +10,7 @@
 #include <unordered_map>
 #include "math/MathInclude.h"
 #include "framework/application/EngineConfig.h"
+#include "framework/input/InputFrameWork.h"
 #include "framework/network/NetworkCoreFrame.h"
 #include <chrono>
 
@@ -18,6 +20,7 @@ namespace QFE::SCENE {
 namespace QFE::WINDOW {
 	class IGameWindowManager;
 }
+namespace QFE::FRAMEWORK { class WindowsEngineResources; }
 namespace QFE::ASSET { class AssetManager; class ModelLoader; }
 
 namespace QFE::EDITOR {
@@ -48,9 +51,8 @@ namespace QFE::EDITOR {
 			ComponentInspectorRegistry* componentInspectorRegistry,
 			const QFE::FRAMEWORK::EngineConfig& config);
 		void Update();
-		void Draw(EditorCommandList& commandList, bool& showColliders);
-		/// @brief Fileメニューから要求されたGameModule DLLのビルドとリロードを取得する。
-		bool ConsumeGameModuleBuildAndReloadRequest();
+		void Draw(EditorCommandList& commandList, QFE::FRAMEWORK::WindowsEngineResources& resources,
+			float currentFps, float averageFps);
 
 		/// @brief 指定されたウィンドウタイプのウィンドウにフォーカスがあるかどうかを返す
 		bool IsWindowFocused(EditorWindowType windowType);
@@ -64,6 +66,7 @@ namespace QFE::EDITOR {
 			bool isOrthographic = false);
 		/// @brief 表示中のカメラ行列をアセットのドロップ位置計算に使用する。
 		void SetAssetDropViewProjection(const QFE::MATH::Matrix4x4& viewProjection);
+		bool TryGetGameViewerRoomPreview(QFE::MATH::Matrix4x4& viewProjection, QFE::MATH::Vector3& cameraPosition) const;
 		/// @brief SceneViewerのギズモがマウス入力を使用しているかを返す
 		bool IsSceneGizmoCapturingMouse() const;
 
@@ -79,10 +82,18 @@ namespace QFE::EDITOR {
 		QFE::WINDOW::IGameWindowManager* windowManager_ = nullptr;
 		SCENE::SceneManager* sceneManager_;
 		std::string projectName_;
-		bool gameModuleBuildAndReloadRequested_ = false;
 		QFE::FRAMEWORK::EngineConfig engineConfig_;
 		bool showEngineConfig_ = false;
 		std::string engineConfigStatus_;
+		// Inspector と同じ一覧を参照し、ゲームごとのタグ選択を即座に反映する。
+		std::vector<std::string> gameTags_{ "Default" };
+		QFE::SCENE::CollisionGroupSettings collisionGroups_;
+		std::string newCollisionGroup_;
+		std::vector<QFE::FRAMEWORK::GameInputAction> gameInputActions_;
+		std::string newInputAction_;
+		std::string newGameTag_;
+		std::string gameConfigStatus_;
+		bool showGameConfig_ = false;
 		// ランタイムごとに接続と未完成メッセージを破棄し、前回のログが混ざるのを防ぐ。
 		std::unique_ptr<QFE::NETWORK::INetworkCore> runtimeNetwork_;
 		QFE::NETWORK::ConnectHandle runtimeConnection_{};

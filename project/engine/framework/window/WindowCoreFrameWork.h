@@ -2,7 +2,7 @@
 #include <memory>
 #include <string>
 #include <cstdint>
-#include "window/interface/IGameWindowManager.h"
+#include "core/module-interface/IGameWindowManager.h"
 
 namespace QFE::FRAMEWORK {
 	/// @brief WindowManagerを作りながらメインウィンドウを表示する

@@ -1,4 +1,7 @@
 #include "DirectXRenderFramework.h"
+#include "ComputePostProcess.h"
+#include "graphics/dx12/MeshManager.h"
+#include <bit>
 
 #include "graphics/D3D12GraphicEngine.h"
 #include "graphics/dx12/pipeline/GraphicPipelineManager.h"
@@ -85,8 +88,9 @@ namespace {
 		const QFE::GRAPHIC::ComputePSOHandle linearToSrgbPsoHandle =
 			d3d12GraphicEngine->GetComputePipelineManager()->GetBuiltInComputePSOHandle(
 				QFE::GRAPHIC::BuiltInComputePSOType::LinearToSRGB);
-		return QFE::GRAPHIC::DispatchComputePSO(
-			graphicEngine, linearToSrgbPsoHandle, uavHandle);
+		// 色変換は1画素内で完結するため、レイトレーシングの出力をその場で更新する。
+		return QFE::GRAPHIC::ComputePostProcess(*graphicEngine).ExecuteInPlace(
+			linearToSrgbPsoHandle, uavHandle);
 	}
 }
 
@@ -598,12 +602,7 @@ bool QFE::GRAPHIC::DrawGraphicPSO(
 
 	ID3D12GraphicsCommandList* commandList = commandManager->GetCommandList(D3D12_COMMAND_LIST_TYPE_DIRECT);
 
-	for (QFE::GRAPHIC::RenderTargetHandle renderTargetHandle : renderTargets) {
-		const QFE::GRAPHIC::DirectXResourceHandle renderTargetResourceHandle =
-			renderPass->GetRenderTargetResourceHandle(renderTargetHandle);
-		resourceContainer->TransitionResource(
-			renderTargetResourceHandle, commandList, D3D12_RESOURCE_STATE_RENDER_TARGET);
-	}
+	// 描画先の状態遷移は RenderPass に任せる。SwapChain は通常のリソースハンドルを持たない。
 	renderPass->SetRenderTarget(
 		commandList, depthStencilBufferHandle, renderTargets);
 
@@ -696,12 +695,7 @@ bool QFE::GRAPHIC::DrawGraphicPSO(
 
 	ID3D12GraphicsCommandList* commandList = commandManager->GetCommandList(D3D12_COMMAND_LIST_TYPE_DIRECT);
 
-	// レンダーターゲットのバリアをレンダーターゲットに設定する前に、必要に応じてリソースの状態を遷移させる
-	for (QFE::GRAPHIC::RenderTargetHandle renderTargetHandle : renderTargets) {
-		QFE::GRAPHIC::DirectXResourceHandle renderTargetResourceHandle = renderPass->GetRenderTargetResourceHandle(renderTargetHandle);
-		resourceContainer->TransitionResource(renderTargetResourceHandle, commandList, D3D12_RESOURCE_STATE_RENDER_TARGET);
-	}
-
+	// SwapChain とオフスクリーンの違いは RenderPass が処理する。
 	renderPass->SetRenderTarget(
 		commandList, depthStencilBufferHandle, renderTargets);
 
@@ -759,7 +753,7 @@ bool QFE::GRAPHIC::DrawGraphicPSO(
 	const QFE::GRAPHIC::ViewPortHandle& viewportHandle, const QFE::GRAPHIC::ScissorRectHandle& scissorRectHandle,
 	const QFE::GRAPHIC::DirectXResourceHandle& vertexBufferHandle, const QFE::GRAPHIC::DirectXResourceHandle& indexBufferHandle,
 	const std::vector<QFE::GRAPHIC::DirectXResourceHandle>& rootResources, const std::vector<QFE::GRAPHIC::RenderTargetHandle>& renderTargets,
-	const std::vector<D3D12_ROOT_PARAMETER_TYPE>& rootParameterTypes) {
+	const std::vector<D3D12_ROOT_PARAMETER_TYPE>& rootParameterTypes, DirectXResourceHandle depthTarget) {
 
 	// 使用機能の取得
 	QFE::GRAPHIC::DirectXCommandManager* commandManager = ResolveD3D12GraphicEngine(graphicEngine)->GetDirectXCommandManager();
@@ -769,16 +763,13 @@ bool QFE::GRAPHIC::DrawGraphicPSO(
 	QFE::UniqueContainer<D3D12_VIEWPORT>& viewports = ResolveD3D12GraphicEngine(graphicEngine)->GetViewports();
 	QFE::UniqueContainer<D3D12_RECT>& scissorRects = ResolveD3D12GraphicEngine(graphicEngine)->GetScissorRects();
 
-	QFE::GRAPHIC::DirectXResourceHandle depthStencilBufferHandle = ResolveD3D12GraphicEngine(graphicEngine)->GetDepthStencilBufferHandle();
+	// シャドウマップは画面用の深度とは別のテクスチャに描く。
+	const auto depthStencilBufferHandle = depthTarget != DirectXResourceHandle::Invalid
+		? depthTarget : ResolveD3D12GraphicEngine(graphicEngine)->GetDepthStencilBufferHandle();
 
 	ID3D12GraphicsCommandList* commandList = commandManager->GetCommandList(D3D12_COMMAND_LIST_TYPE_DIRECT);
 
-	// 必要ならレンダーターゲットの状態遷移
-	for (QFE::GRAPHIC::RenderTargetHandle renderTargetHandle : renderTargets) {
-		QFE::GRAPHIC::DirectXResourceHandle renderTargetResourceHandle = renderPass->GetRenderTargetResourceHandle(renderTargetHandle);
-		resourceContainer->TransitionResource(renderTargetResourceHandle, commandList, D3D12_RESOURCE_STATE_RENDER_TARGET);
-	}
-
+	// SwapChain とオフスクリーンの違いは RenderPass が処理する。
 	renderPass->SetRenderTarget(
 		commandList, depthStencilBufferHandle, renderTargets);
 
@@ -834,6 +825,64 @@ bool QFE::GRAPHIC::DrawGraphicPSO(
 	UINT indexCountUINT = static_cast<UINT>(indexCount);
 	commandList->DrawIndexedInstanced(indexCountUINT, 1, 0, 0, 0);
 
+	return true;
+}
+
+bool QFE::GRAPHIC::DrawMeshInstances(IGraphicEngine& engine, PSOHandle pipeline, ViewPortHandle viewport,
+	ScissorRectHandle scissor, const std::vector<RenderTargetHandle>& renderTargets, std::span<const MeshDrawItem> items,
+	DirectXResourceHandle depthTarget, DirectXResourceHandle lightView) {
+	if (items.empty()) return true;
+	auto* graphics = ResolveD3D12GraphicEngine(&engine);
+	if (!graphics || items.size() > UINT32_MAX / 2u) return false;
+	auto& meshes = graphics->GetMeshManager();
+	auto& resources = *graphics->GetDirectXResourceContainer();
+	auto& pipelines = *graphics->GetGraphicPipelineManager();
+	if (pipeline == PSOHandle::Invalid || meshes.GetVertexTable().ptr == 0) return false;
+
+	// 実体ごとのデータを一つの SRV に詰め、バッチにはその先頭位置だけを渡す。
+	const auto instances = graphics->GetDirectXResourceAllocator()->AllocateStructuredBuffer<MeshInstanceGpuData>(
+		std::bit_ceil(items.size()), "MeshInstances");
+	auto* mapped = resources.GetMappedData<MeshInstanceGpuData>(instances);
+	if (!mapped) return false;
+	for (size_t i = 0; i < items.size(); ++i) {
+		const auto* transform = resources.GetMappedData<ObjectTransformGpuData>(items[i].transform);
+		const auto* material = resources.GetMappedData<MaterialGpuData>(items[i].material);
+		if (!transform || !material || !meshes.Get(items[i].mesh)) return false;
+		mapped[i] = { *transform, *material };
+	}
+
+	auto* commands = graphics->GetDirectXCommandManager()->GetCommandList(D3D12_COMMAND_LIST_TYPE_DIRECT);
+	if (depthTarget == DirectXResourceHandle::Invalid) depthTarget = graphics->GetDepthStencilBufferHandle();
+	graphics->GetRenderPass()->SetRenderTarget(commands, depthTarget, renderTargets);
+	commands->RSSetViewports(1, graphics->GetViewports().GetData(static_cast<uint32_t>(viewport)));
+	commands->RSSetScissorRects(1, graphics->GetScissorRects().GetData(static_cast<uint32_t>(scissor)));
+	commands->SetPipelineState(pipelines.GetPipelineState(pipeline));
+	commands->SetGraphicsRootSignature(pipelines.GetRootSignature(pipeline));
+	commands->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+	commands->SetGraphicsRootDescriptorTable(pipelines.GetRootParameterIndex(pipeline, "meshVertices"), meshes.GetVertexTable());
+	commands->SetGraphicsRootDescriptorTable(pipelines.GetRootParameterIndex(pipeline, "meshInstances"),
+		resources.GetDescriptorHandleGPU(instances, ViewTypeFlags::ShaderResourceView));
+	if (lightView != DirectXResourceHandle::Invalid) {
+		commands->SetGraphicsRootConstantBufferView(pipelines.GetRootParameterIndex(pipeline, "LightView"),
+			resources.GetGpuVirtualAddress(lightView));
+	}
+	const UINT drawRoot = pipelines.GetRootParameterIndex(pipeline, "MeshDraw");
+	const UINT textureRoot = pipelines.GetRootParameterIndex(pipeline, "albedoTexture");
+	for (size_t first = 0; first < items.size();) {
+		const auto& item = items[first];
+		size_t end = first + 1;
+		// G-buffer の半透明が前後で入れ替わらないよう、呼び出し元の順番を保つ。
+		while (end < items.size() && items[end].mesh == item.mesh && items[end].texture == item.texture) ++end;
+		const auto& mesh = *meshes.Get(item.mesh);
+		const auto indices = resources.GetIndexBufferView(mesh.indices);
+		commands->IASetIndexBuffer(&indices);
+		commands->SetGraphicsRootDescriptorTable(textureRoot,
+			resources.GetDescriptorHandleGPU(item.texture, ViewTypeFlags::ShaderResourceView));
+		const UINT drawConstants[] = { mesh.descriptorIndex, static_cast<UINT>(first) };
+		commands->SetGraphicsRoot32BitConstants(drawRoot, 2, drawConstants, 0);
+		commands->DrawIndexedInstanced(mesh.indexCount, static_cast<UINT>(end - first), 0, 0, 0);
+		first = end;
+	}
 	return true;
 }
 
@@ -1017,7 +1066,7 @@ bool QFE::GRAPHIC::DrawRayTracingPSO(QFE::GRAPHIC::IGraphicEngine* graphicEngine
 	return true;
 }
 
-bool QFE::GRAPHIC::ShadowSpecularRayTracingPSO(
+bool QFE::GRAPHIC::DispatchShadowSpecularRayTracingPSO(
 	QFE::GRAPHIC::IGraphicEngine* graphicEngine,
 	const QFE::GRAPHIC::RTPSOHandle& rtpsoHandle,
 	QFE::GRAPHIC::DirectXResourceHandle renderUavBuffer,
@@ -1029,11 +1078,13 @@ bool QFE::GRAPHIC::ShadowSpecularRayTracingPSO(
 	const QFE::GRAPHIC::DirectXResourceHandle& instanceMetaBufferHandle,
 	const QFE::GRAPHIC::DirectXResourceHandle& firstTextureBufferHandle,
 	const QFE::GRAPHIC::DirectXResourceHandle& skyBoxTextureHandle,
-	const std::vector<QFE::GRAPHIC::DirectXResourceHandle>& rootResources,
-	QFE::GRAPHIC::RenderTargetHandle finalRenderTargetHandle) {
+	const std::vector<QFE::GRAPHIC::DirectXResourceHandle>& rootResources) {
 
+	// 出力の確保に失敗した場合は、無効なUAVをコマンドリストへ渡さない。
+	if (renderUavBuffer == DirectXResourceHandle::Invalid) {
+		return false;
+	}
 	// 使用機能の取得
-	QFE::GRAPHIC::RenderPass* renderPass = ResolveD3D12GraphicEngine(graphicEngine)->GetRenderPass();
 	QFE::GRAPHIC::DirectXCommandManager* commandManager = ResolveD3D12GraphicEngine(graphicEngine)->GetDirectXCommandManager();
 	QFE::GRAPHIC::RaytracingPipelineManager* raytracingPipelineManager = ResolveD3D12GraphicEngine(graphicEngine)->GetRayTracingPipelineManager();
 	QFE::GRAPHIC::DirectXResourceContainer* resourceContainer = ResolveD3D12GraphicEngine(graphicEngine)->GetDirectXResourceContainer();
@@ -1088,9 +1139,9 @@ bool QFE::GRAPHIC::ShadowSpecularRayTracingPSO(
 		rootParameters.GetRootParameterIndex("g_directionalLights"),
 		resourceContainer->GetDescriptorHandleGPU(lightDataHandle, QFE::GRAPHIC::ViewTypeFlags::ShaderResourceView));
 
-	// レンダーターゲットのバリアをレンダーターゲットに設定する前に、必要に応じてリソースの状態を遷移させる
+	// G-bufferはレイ生成シェーダーから読み、位置は続くフォグのCSでも使う。
 	for (QFE::GRAPHIC::DirectXResourceHandle renderTargetHandle : rootResources) {
-		resourceContainer->TransitionResource(renderTargetHandle, commandList, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+		resourceContainer->TransitionResource(renderTargetHandle, commandList, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 	}
 
 	commandList4->SetComputeRootDescriptorTable(
@@ -1142,12 +1193,22 @@ bool QFE::GRAPHIC::ShadowSpecularRayTracingPSO(
 
 	// 5. コマンド発行
 	commandList4->DispatchRays(&dispatchDesc);
+	return true;
+}
 
-	// 6. 出力先へコピー
-	if (finalRenderTargetHandle == QFE::GRAPHIC::RenderTargetHandle::Invalid) {
+bool QFE::GRAPHIC::CopySceneColorToRenderTarget(
+	QFE::GRAPHIC::IGraphicEngine* graphicEngine,
+	QFE::GRAPHIC::DirectXResourceHandle renderUavBuffer,
+	QFE::GRAPHIC::RenderTargetHandle finalRenderTargetHandle) {
+	auto* engine = ResolveD3D12GraphicEngine(graphicEngine);
+	if (engine == nullptr || renderUavBuffer == DirectXResourceHandle::Invalid ||
+		finalRenderTargetHandle == RenderTargetHandle::Invalid) {
 		return false;
 	}
-	// SRGB変換
+	auto* renderPass = engine->GetRenderPass();
+	auto* resourceContainer = engine->GetDirectXResourceContainer();
+	auto* commandList = engine->GetDirectXCommandManager()->GetCommandList(D3D12_COMMAND_LIST_TYPE_DIRECT);
+	// 効果の合成中はリニア色を保ち、スワップチェーンへコピーする直前にsRGBへ変換する。
 	if (finalRenderTargetHandle == QFE::GRAPHIC::RenderTargetHandle::SwapChain) {
 		if (!DispatchBuiltInLinearToSrgb(graphicEngine, renderUavBuffer)) {
 			return false;
@@ -1175,4 +1236,18 @@ bool QFE::GRAPHIC::ShadowSpecularRayTracingPSO(
 
 		return true;
 	}
+}
+
+bool QFE::GRAPHIC::ShadowSpecularRayTracingPSO(
+	IGraphicEngine* graphicEngine, const RTPSOHandle& rtpsoHandle, DirectXResourceHandle renderUavBuffer,
+	const DirectXResourceHandle& cameraPositionBufferHandle, const DirectXResourceHandle& lightBufferHandle,
+	const DirectXResourceHandle& lightDataHandle, const DirectXResourceHandle& indexBufferHandle,
+	const DirectXResourceHandle& uvBufferHandle, const DirectXResourceHandle& instanceMetaBufferHandle,
+	const DirectXResourceHandle& firstTextureBufferHandle, const DirectXResourceHandle& skyBoxTextureHandle,
+	const std::vector<DirectXResourceHandle>& rootResources, RenderTargetHandle finalRenderTargetHandle) {
+	// 従来の一括描画も、CSを挟む場合と同じ描画・転送処理を通す。
+	return DispatchShadowSpecularRayTracingPSO(graphicEngine, rtpsoHandle, renderUavBuffer,
+		cameraPositionBufferHandle, lightBufferHandle, lightDataHandle, indexBufferHandle, uvBufferHandle,
+		instanceMetaBufferHandle, firstTextureBufferHandle, skyBoxTextureHandle, rootResources) &&
+		CopySceneColorToRenderTarget(graphicEngine, renderUavBuffer, finalRenderTargetHandle);
 }

@@ -7,13 +7,12 @@ namespace QFE::SCENE {
 	struct ModelRenderComponent {
 		std::string modelName = "Primitive/Box"; ///< モデルまたは組み込みプリミティブの名前
 		std::string textureName; ///< 空ならモデル内蔵、内蔵もなければWhite1x1
-		uint32_t animatedVertexResourceHandle = UINT32_MAX;
+		uint32_t animatedMeshHandle = UINT32_MAX;
 		std::string animatedBufferModelName;
 
 		bool canRender = false; ///< レンダリング可能かどうかのフラグ
 
-		uint32_t vertexResourceHandle = 0; ///< 頂点リソースハンドル
-		uint32_t indexResourceHandle = 0; ///< インデックスリソースハンドル
+		uint32_t meshHandle = UINT32_MAX; ///< メッシュ管理クラスが発行した描画ハンドル。
 		uint32_t transformMatrixBufferHandle = 0; ///< ワールド行列バッファハンドル
 		uint32_t materialResourceHandle = 0; ///< マテリアルリソースハンドル
 		uint32_t textureResourceHandle = 0; ///< テクスチャリソースハンドル

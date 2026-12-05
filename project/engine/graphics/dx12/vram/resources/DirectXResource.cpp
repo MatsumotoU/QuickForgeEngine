@@ -118,8 +118,10 @@ bool DirectXResource::TransitionResource(ID3D12GraphicsCommandList* commandList,
 		QFE_REPORT_SYSTEM_ERROR("Resource dimension is unknown in DirectXResource::TransitionResource", SystemError::Abort);
 		return false;
 	}
-	// 同じ状態への遷移は不要
-	if (currentState_ == newState) {
+	// UPLOAD上のライト用SRVなどはGENERIC_READのままCSから読める。
+	// すでに含まれる読み取り状態へはバリアを出さず、実際の状態を保持する。
+	if (currentState_ == newState || (currentState_ == D3D12_RESOURCE_STATE_GENERIC_READ &&
+		newState != D3D12_RESOURCE_STATE_COMMON && (currentState_ & newState) == newState)) {
 		beforeState_ = currentState_;
 		return true;
 	}

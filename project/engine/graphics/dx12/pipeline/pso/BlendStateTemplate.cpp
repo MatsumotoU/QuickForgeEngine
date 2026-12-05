@@ -49,6 +49,14 @@ void BlendStateTemplate::Initialize() {
 	rtbd.DestBlend = D3D12_BLEND_ONE;
 	rtbd.BlendOp = D3D12_BLEND_OP_ADD; // スクリーン
 	blendDescMap_[BlendMode::kBlendModeScreen] = blendDesc;
+
+	// 位置と法線のアルファにタグのマスクを格納するため、両方とも値を混ぜずに上書きする。
+	auto gBufferBlend = blendDescMap_.at(BlendMode::kBlendModeNormal);
+	gBufferBlend.IndependentBlendEnable = TRUE;
+	for (auto& target : gBufferBlend.RenderTarget) target = gBufferBlend.RenderTarget[0];
+	gBufferBlend.RenderTarget[0].BlendEnable = FALSE;
+	gBufferBlend.RenderTarget[1].BlendEnable = FALSE;
+	blendDescMap_[BlendMode::kBlendModeGBuffer] = gBufferBlend;
 }
 
 D3D12_BLEND_DESC BlendStateTemplate::GetBlendDesc(BlendMode mode) const {

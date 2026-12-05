@@ -1,6 +1,6 @@
 #include "framework/network/NetworkCoreFrame.h"
-#include "network/interface/INetworkCore.h"
-#include "network/interface/ITransceiver.h"
+#include "core/module-interface/INetworkCore.h"
+#include "core/module-interface/ITransceiver.h"
 #include "network/windows/WindowsNetworkCore.h"
 #include <array>
 #include <cstdint>
