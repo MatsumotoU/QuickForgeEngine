@@ -33,6 +33,7 @@
 #include "SplineMoveToPointComponent.h"
 #include "SplineMovementComponent.h"
 #include "SpriteRenderComponent.h"
+#include "TextRenderComponent.h"
 #include "TransformComponent.h"
 #include "VertexComponent.h"
 #include "ecs/component/StaticComponentRegistry.h"
@@ -50,6 +51,8 @@ namespace QFE {
 			registry.RegisterComponent<SCENE::ShaderComponent>("ShaderComponent", "Rendering") &&
 			registry.RegisterComponent<SCENE::SkyBoxComponent>("SkyBoxComponent", "Rendering") &&
 			registry.RegisterComponent<SCENE::SpriteRenderComponent>("SpriteRenderComponent", "Rendering") &&
+			registry.RegisterComponent<SCENE::Text2DComponent>("Text2DComponent", "Rendering") &&
+			registry.RegisterComponent<SCENE::Text3DComponent>("Text3DComponent", "Rendering") &&
 			registry.RegisterComponent<SCENE::CinematicBarsComponent>("CinematicBarsComponent", "Rendering") &&
 			registry.RegisterComponent<SCENE::DeathScreenComponent>("DeathScreenComponent", "Rendering") &&
 			registry.RegisterComponent<SCENE::CameraComponent>("CameraComponent", "Rendering") &&

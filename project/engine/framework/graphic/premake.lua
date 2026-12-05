@@ -22,6 +22,7 @@ project "GraphicFramework"
             -- DirectXのフレーム用リソースを使う実装はWindowsでのみビルドする。
             path.join(_sourceDirectory, "windows/ScenePostProcess.cpp"),
             path.join(_sourceDirectory, "windows/SceneLighting.cpp"),
+            path.join(_sourceDirectory, "windows/MsdfTextRenderer.cpp"),
         }
     filter {}
     architecture ("x64")

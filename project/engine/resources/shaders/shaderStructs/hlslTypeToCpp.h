@@ -409,11 +409,10 @@ struct VignetteOffset {
 };
 
 struct MsdfFontParameters {
+	float32_t4 Color;
 	float32_t2 AtlasSize;
 	float32_t DistanceRange;
-#ifdef __cplusplus
-	float32_t padding;
-#endif
+	float32_t DistanceCenter;
 };
 
 struct GlyphForGPU

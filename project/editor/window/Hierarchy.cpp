@@ -271,6 +271,15 @@ void QFE::EDITOR::Hierarchy::Draw(std::set<uint32_t>& selectedEntities, EditorCo
 					commandList.AddCommand(std::make_unique<CreateEntityCommand>(
 						"New Sprite", QFE::MATH::Vector3(640.0f, 360.0f, 0.0f), entityManager_, std::string{}, true));
 				}
+				const auto createText = [&](const char* name, QFE::MATH::Vector3 position, CreateEntityCommand::TextSpace space) {
+					if (!ImGui::MenuItem(name)) return;
+					// 最初のフォントを割り当て、追加した文字をすぐ確認できるようにする。
+					auto fonts = QFE::FRAMEWORK::ASSETS::GetMsdfFontNames();
+					commandList.AddCommand(std::make_unique<CreateEntityCommand>(
+						name, position, entityManager_, space, fonts.empty() ? std::string{} : std::move(fonts.front())));
+				};
+				createText("2D Text", { 32.0f, 32.0f, 0.0f }, CreateEntityCommand::TextSpace::Screen);
+				createText("3D Text", { 0.0f, 0.0f, 0.0f }, CreateEntityCommand::TextSpace::World);
 				if (ImGui::BeginMenu("3D Object")) {
 					for (const std::string& modelName : QFE::FRAMEWORK::ASSETS::GetPrimitiveMeshNames()) {
 						const std::string entityName = MakeEntityName(modelName);

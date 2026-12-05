@@ -52,6 +52,8 @@ namespace QFE::GRAPHIC {
 
 		/// @brief 画像ファイルを読み込む、返り値はリソースハンドル
 		[[nodiscard]] DirectXResourceHandle LoadTexture(const std::string& filePath);
+		/// @brief MSDF の距離値を線形のまま読み込み、離れた文字が混ざるのでミップを作らない。
+		[[nodiscard]] DirectXResourceHandle LoadMsdfAtlas(const std::string& filePath, uint32_t width, uint32_t height);
 		/// @brief PNG/JPEG 等の画像ファイルをメモリから読み込む
 		[[nodiscard]] DirectXResourceHandle LoadTextureFromMemory(
 			const std::string& key, const uint8_t* data, size_t size);

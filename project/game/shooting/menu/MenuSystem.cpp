@@ -8,6 +8,7 @@
 #include "components/MaterialComponent.h"
 #include "components/SceneChangeComponent.h"
 #include "components/SpriteRenderComponent.h"
+#include "components/TextRenderComponent.h"
 #include "ecs/entity/EntityManager.h"
 #include "core/logger/MyDebugLog.h"
 #include "game/shooting/menu/PauseMenuComponent.h"
@@ -68,18 +69,24 @@ void QFE::GAMESYSTEM::UpdateTitleMenu(QFE::FRAMEWORK::WindowsQuickForgeEngineSys
 			}
 		}
 		const int volume = std::clamp(static_cast<int>(std::lround(FRAMEWORK::GetMasterVolume(systems) * 10.0f)), 0, 10);
-		entities.Each<SCENE::SpriteRenderComponent>([&](uint32_t spriteId, SCENE::SpriteRenderComponent& sprite) {
-			const auto* info = entities.GetComponentPtr<SCENE::ObjectInfoComponent>(spriteId);
-			if (!info) return;
-			const bool start = info->name == "TitleStart", settings = info->name == "TitleSettings", sound = info->name == "TitleVolume";
-			const bool quit = info->name == "TitleQuit";
-			const bool mainHelp = info->name == "TitleHelp", volumeHelp = info->name == "TitleVolumeHelp";
+		entities.Each<SCENE::ObjectInfoComponent>([&](uint32_t itemId, const SCENE::ObjectInfoComponent& info) {
+			const bool start = info.name == "TitleStart", settings = info.name == "TitleSettings", sound = info.name == "TitleVolume";
+			const bool quit = info.name == "TitleQuit";
+			const bool mainHelp = info.name == "TitleHelp", volumeHelp = info.name == "TitleVolumeHelp";
 			if (!start && !settings && !quit && !sound && !mainHelp && !volumeHelp) return;
-			sprite.visible = (sound || volumeHelp) ? menu.settingsOpen : !menu.settingsOpen;
-			if (sound) sprite.textureName = "images/title-volume-" + std::to_string(volume) + ".png";
-			if (auto* material = entities.GetComponentPtr<SCENE::MaterialComponent>(spriteId)) {
-				const bool selected = (start && menu.selected == 0) || (settings && menu.selected == 1) || (quit && menu.selected == 2) || sound;
-				material->albedoColor = selected ? MATH::Vector4{ 1.0f, 0.85f, 0.2f, 1.0f } : MATH::Vector4{ 1.0f, 1.0f, 1.0f, 1.0f };
+			const bool visible = (sound || volumeHelp) ? menu.settingsOpen : !menu.settingsOpen;
+			const bool selected = (start && menu.selected == 0) || (settings && menu.selected == 1) || (quit && menu.selected == 2) || sound;
+			const MATH::Vector4 color = selected ? MATH::Vector4{ 1.0f, 0.85f, 0.2f, 1.0f } : MATH::Vector4{ 1.0f, 1.0f, 1.0f, 1.0f };
+			if (auto* text = entities.GetComponentPtr<SCENE::Text2DComponent>(itemId)) {
+				text->visible = visible;
+				text->color = color;
+				// 設定値は画像を差し替えず、MSDF で表示する文字列に反映する。
+				if (sound) text->text = "VOLUME  " + std::to_string(volume * 10) + "%";
+			} else if (auto* sprite = entities.GetComponentPtr<SCENE::SpriteRenderComponent>(itemId)) {
+				// 画像で作った既存のタイトルシーンも、以前と同じ選択操作で使える。
+				sprite->visible = visible;
+				if (sound) sprite->textureName = "images/title-volume-" + std::to_string(volume) + ".png";
+				if (auto* material = entities.GetComponentPtr<SCENE::MaterialComponent>(itemId)) material->albedoColor = color;
 			}
 		});
 	});

@@ -8,6 +8,7 @@
 #include "framework/scene/SceneCoreFramework.h"
 #include "components/AllComponent.h"
 #include "components/EngineComponentRegistration.h"
+#include "components/TextRenderComponent.h"
 #include <dinput.h>
 #include "ecs/component/StaticComponentRegistry.h"
 #include <cassert>
@@ -108,15 +109,31 @@ int main() {
 	uint32_t menuId = UINT32_MAX;
 	entities.Each<STG::TitleMenuComponent>([&](uint32_t id, STG::TitleMenuComponent&) { menuId = id; });
 	assert(menuId != UINT32_MAX);
+	const auto findTitleText = [&](const char* name) -> const SCENE::Text2DComponent& {
+		const SCENE::Text2DComponent* result = nullptr;
+		entities.Each<SCENE::ObjectInfoComponent, SCENE::Text2DComponent>(
+			[&](uint32_t, const SCENE::ObjectInfoComponent& info, const SCENE::Text2DComponent& text) {
+				if (info.name == name) result = &text;
+			});
+		assert(result);
+		return *result;
+	};
+	// 本番のタイトルアセットで、選択色・設定表示・音量の文字列を確認する。
+	assert(entities.GetComponent<SCENE::Text2DComponent>(menuId).fontName == "TitleTest");
 	inputPtr->key = DIK_S;
 	game.UpdateGame(0.016f);
 	assert(entities.GetComponent<STG::TitleMenuComponent>(menuId).selected == 1);
+	assert(findTitleText("TitleSettings").color.z < findTitleText("TitleStart").color.z);
 	inputPtr->key = DIK_D;
 	game.UpdateGame(0.016f);
 	assert(entities.GetComponent<STG::TitleMenuComponent>(menuId).settingsOpen);
+	assert(!findTitleText("TitleStart").visible && !findTitleText("TitleHelp").visible);
+	assert(findTitleText("TitleVolumeHelp").visible && findTitleText("TitleVolume").visible);
+	assert(findTitleText("TitleVolume").text.starts_with("VOLUME  ") && findTitleText("TitleVolume").text.ends_with("%"));
 	inputPtr->key = DIK_A;
 	game.UpdateGame(0.016f);
 	assert(!entities.GetComponent<STG::TitleMenuComponent>(menuId).settingsOpen);
+	assert(findTitleText("TitleStart").visible && !findTitleText("TitleVolume").visible);
 	inputPtr->key = DIK_W;
 	game.UpdateGame(0.016f);
 	inputPtr->key = DIK_D;

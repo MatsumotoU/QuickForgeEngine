@@ -922,6 +922,28 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, std::string& va
 			false, skyBox ? nullptr : "Auto (Embedded / White1x1)");
 		return;
 	}
+	if (componentType_ == "Text2DComponent" || componentType_ == "Text3DComponent") {
+		if (name == "text") {
+			// シーンに保存できる改行を Inspector からも入力できるようにする。
+			ImGui::InputTextMultiline(MakeLabel(name).c_str(), &value);
+			return;
+		}
+		if (name == "fontName") {
+			if (ImGui::BeginCombo(MakeLabel(name).c_str(), value.empty() ? "Select font" : value.c_str())) {
+				const auto fonts = QFE::FRAMEWORK::ASSETS::GetMsdfFontNames();
+				if (fonts.empty()) ImGui::TextDisabled("Add matching MSDF PNG and JSON files to assets/fonts.");
+				if (ImGui::Selectable("None##ClearMsdfFont", value.empty())) value.clear();
+				// 見つからない保存済みフォント名も、ユーザーが選び直すまでは保持する。
+				for (const auto& font : fonts) {
+					const bool selected = font == value;
+					if (ImGui::Selectable(font.c_str(), selected)) value = font;
+					if (selected) ImGui::SetItemDefaultFocus();
+				}
+				ImGui::EndCombo();
+			}
+			return;
+		}
+	}
 	if (name == "glbAnimationName") {
 		std::vector<std::string> options;
 		if (modelLoader_ && entityManager_ && entityManager_->HasComponent<QFE::SCENE::ModelRenderComponent>(entityId_)) {

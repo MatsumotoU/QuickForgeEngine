@@ -78,6 +78,21 @@ DirectXResourceHandle TextureLoader::LoadTexture(const std::string& filePath) {
 	return CreateTextureFromScratchImage(std::move(scratchImage), fileName, dimension);
 }
 
+DirectXResourceHandle TextureLoader::LoadMsdfAtlas(const std::string& filePath, uint32_t width, uint32_t height) {
+	// 同じ PNG を通常のスプライトにも使えるよう、線形で読み込む場合は別のキーを使う。
+	const std::string key = std::format("msdf:{}x{}:{}", width, height, filePath);
+	if (const auto existing = textureDataMap_.find(key); existing != textureDataMap_.end()) {
+		return existing->second.resourceHandle;
+	}
+	DirectX::ScratchImage image;
+	const auto path = Utf8Path(filePath);
+	if (FAILED(DirectX::LoadFromWICFile(path.c_str(), DirectX::WIC_FLAGS_IGNORE_SRGB, nullptr, image)) ||
+		image.GetMetadata().width != width || image.GetMetadata().height != height) {
+		return DirectXResourceHandle::Invalid;
+	}
+	return CreateTextureFromScratchImage(std::move(image), key, D3D12_SRV_DIMENSION_TEXTURE2D);
+}
+
 DirectXResourceHandle TextureLoader::LoadTextureFromMemory(
 	const std::string& key, const uint8_t* data, size_t size) {
 	if (const auto existing = textureDataMap_.find(key); existing != textureDataMap_.end()) {

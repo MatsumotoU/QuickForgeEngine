@@ -216,6 +216,27 @@ namespace {
 
 	}
 
+	template<typename TextComponent>
+	void DrawSceneText(QFE::GRAPHIC::IGraphicEngine& graphics, QFE::FRAMEWORK::WindowsEngineResources& resources,
+		QFE::EntityManager& entities, bool screenSpace, const QFE::MATH::Matrix4x4& projection) {
+		const auto pathFromUtf8 = [](const std::string& value) {
+			return std::filesystem::path(std::u8string(reinterpret_cast<const char8_t*>(value.data()), value.size()));
+		};
+		const auto fontRoot = pathFromUtf8(resources.assetDir) / L"fonts";
+		entities.Each<TextComponent, QFE::SCENE::TransformComponent>(
+			[&](uint32_t id, const TextComponent& text, const QFE::SCENE::TransformComponent&) {
+				if (!text.visible || text.text.empty() || text.fontName.empty()) return;
+				const auto name = pathFromUtf8(text.fontName);
+				// シーンにはフォントのファイル名だけを保存し、プロジェクトのフォントフォルダーから参照する。
+				if (name.has_root_path() || name != name.filename() || name == L"." || name == L"..") return;
+				const auto world = QFE::SCENE::GetWorldMatrix(entities, id);
+				resources.textRenderer.Draw(graphics, fontRoot / name, text.text, text.fontSize, text.color,
+					QFE::MATH::Matrix4x4::Multiply(world, projection), screenSpace,
+					resources.viewportHandle, resources.scissorRectHandle, resources.spriteVertexBufferHandle,
+					resources.finalRenderTargetHandle);
+			});
+	}
+
 	void UpdateParticleEmitters(
 		QFE::FRAMEWORK::WindowsQuickForgeEngineSystems& systems,
 		QFE::FRAMEWORK::WindowsEngineResources& resources) {
@@ -806,6 +827,9 @@ void QFE::FRAMEWORK::EngineInitialize(WindowsQuickForgeEngineSystems& systems, W
 	const std::vector<MeshVertexData> spriteVertices = QFE::ASSET::CreatePrimitiveMesh("Primitive/Quad");
 	QFE::GRAPHIC::CreateVertexBuffer(
 		graphicEngine.get(), spriteVertices, "SpriteQuad", resources.spriteVertexBufferHandle);
+	if (!resources.textRenderer.Initialize(*graphicEngine, vsDirName, psDirName)) {
+		QFE_LOG("Failed to initialize DirectX 12 MSDF text pipelines.", QFE::LogLevel::Warning);
+	}
 
 	// GPUパーティクル用の描画・コンピュートパイプラインを準備する。
 	QFE::GRAPHIC::CreateShaderPair(
@@ -1317,6 +1341,17 @@ void QFE::FRAMEWORK::EnginePostDraw(WindowsQuickForgeEngineSystems& systems, Win
 		resources.finalRenderTargetHandle == QFE::GRAPHIC::RenderTargetHandle::SwapChain
 		? resources.spriteSrgbPsoHandle
 		: resources.spriteUnormPsoHandle;
+	if (!deathScreenActive) {
+		// 3D テキストは不透明モデルの深度を使い、HUD より先に描く。
+		for (const auto sceneId : sceneManager.GetSceneIds()) {
+			if (!sceneManager.IsSceneVisible(sceneId)) continue;
+			if (auto* sceneEntities = sceneManager.GetSceneEntityManager(sceneId)) {
+				DrawSceneText<QFE::SCENE::Text3DComponent>(*graphicEngine, resources, *sceneEntities, false, resources.viewProj);
+			}
+		}
+	}
+	const auto screenProjection = QFE::MATH::Matrix4x4::MakeOrthographicMatrix(0.0f, 0.0f,
+		static_cast<float>(resources.windowWidth), static_cast<float>(resources.windowHeight), 0.0f, 1.0f);
 	// メインを先に描き、読み込み順にサブシーンを重ねる。
 	for (const auto sceneId : sceneManager.GetSceneIds()) {
 		if (deathScreenActive || !sceneManager.IsSceneVisible(sceneId) || !sceneManager.SetCurrentScene(sceneId)) continue;
@@ -1324,6 +1359,8 @@ void QFE::FRAMEWORK::EnginePostDraw(WindowsQuickForgeEngineSystems& systems, Win
 			sceneManager, graphicEngine.get(), spritePsoHandle,
 			resources.viewportHandle, resources.scissorRectHandle,
 			resources.spriteVertexBufferHandle, resources.finalRenderTargetHandle);
+		DrawSceneText<QFE::SCENE::Text2DComponent>(*graphicEngine, resources,
+			*sceneManager.GetSceneEntityManager(sceneId), true, screenProjection);
 	}
 	sceneManager.SetCurrentScene(QFE::SCENE::MainSceneId);
 	if (resources.showCinematicBars && !deathScreenActive) {

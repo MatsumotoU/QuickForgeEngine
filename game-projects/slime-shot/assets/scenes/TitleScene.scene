@@ -108,14 +108,14 @@
         "TransformComponent": {
           "transform": {
             "translate": {
-              "x": 640.0,
-              "z": 0.0,
-              "y": 300.0
+              "x": 375.0,
+              "y": 230.0,
+              "z": 0.0
             },
             "scale": {
-              "x": 800.0,
-              "z": 1.0,
-              "y": 200.0
+              "x": 1.0,
+              "y": 1.0,
+              "z": 1.0
             },
             "rotate": {
               "x": 0.0,
@@ -123,21 +123,6 @@
               "y": 0.0
             }
           }
-        },
-        "MaterialComponent": {
-          "albedoColor": {
-            "w": 1.0,
-            "x": 1.0,
-            "z": 1.0,
-            "y": 1.0
-          },
-          "smoothness": 0.0,
-          "metallic": 0.0
-        },
-        "SpriteRenderComponent": {
-          "textureName": "images/title-placeholder.png",
-          "visible": true,
-          "drawOrder": 0
         },
         "TitleMenuComponent": {
           "upActionName": "MenuUp",
@@ -151,26 +136,23 @@
             "MainGameScene.scene"
           ],
           "nextSceneNumber": 0
+        },
+        "Text2DComponent": {
+          "color": {
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "w": 1.0
+          },
+          "fontName": "TitleTest",
+          "fontSize": 88.0,
+          "text": "SLIME SHOT",
+          "visible": true
         }
       }
     },
     {
       "components": {
-        "SpriteRenderComponent": {
-          "textureName": "images/title-start.png",
-          "drawOrder": 1,
-          "visible": true
-        },
-        "MaterialComponent": {
-          "albedoColor": {
-            "w": 1.0,
-            "y": 1.0,
-            "x": 1.0,
-            "z": 1.0
-          },
-          "smoothness": 0.0,
-          "metallic": 0.0
-        },
         "ObjectInfoComponent": {
           "hierarchyGroup": "",
           "name": "TitleStart",
@@ -182,13 +164,13 @@
         "TransformComponent": {
           "transform": {
             "scale": {
-              "y": 62.5,
-              "x": 500.0,
+              "x": 1.0,
+              "y": 1.0,
               "z": 1.0
             },
             "translate": {
-              "y": 420.0,
-              "x": 640.0,
+              "x": 536.0,
+              "y": 394.0,
               "z": 0.0
             },
             "rotate": {
@@ -197,27 +179,24 @@
               "z": 0.0
             }
           }
+        },
+        "Text2DComponent": {
+          "color": {
+            "x": 1.0,
+            "y": 0.85,
+            "z": 0.2,
+            "w": 1.0
+          },
+          "fontName": "TitleTest",
+          "fontSize": 33.0,
+          "text": "GAME START",
+          "visible": true
         }
       },
       "id": 3
     },
     {
       "components": {
-        "SpriteRenderComponent": {
-          "textureName": "images/title-settings.png",
-          "drawOrder": 1,
-          "visible": true
-        },
-        "MaterialComponent": {
-          "albedoColor": {
-            "w": 1.0,
-            "y": 1.0,
-            "x": 1.0,
-            "z": 1.0
-          },
-          "smoothness": 0.0,
-          "metallic": 0.0
-        },
         "ObjectInfoComponent": {
           "hierarchyGroup": "",
           "name": "TitleSettings",
@@ -229,13 +208,13 @@
         "TransformComponent": {
           "transform": {
             "scale": {
-              "y": 62.5,
-              "x": 500.0,
+              "x": 1.0,
+              "y": 1.0,
               "z": 1.0
             },
             "translate": {
-              "y": 485.0,
-              "x": 640.0,
+              "x": 559.0,
+              "y": 459.0,
               "z": 0.0
             },
             "rotate": {
@@ -244,27 +223,24 @@
               "z": 0.0
             }
           }
+        },
+        "Text2DComponent": {
+          "color": {
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "w": 1.0
+          },
+          "fontName": "TitleTest",
+          "fontSize": 33.0,
+          "text": "SETTINGS",
+          "visible": true
         }
       },
       "id": 4
     },
     {
       "components": {
-        "SpriteRenderComponent": {
-          "textureName": "images/title-volume-10.png",
-          "drawOrder": 1,
-          "visible": true
-        },
-        "MaterialComponent": {
-          "albedoColor": {
-            "w": 1.0,
-            "y": 1.0,
-            "x": 1.0,
-            "z": 1.0
-          },
-          "smoothness": 0.0,
-          "metallic": 0.0
-        },
         "ObjectInfoComponent": {
           "hierarchyGroup": "",
           "name": "TitleVolume",
@@ -276,13 +252,13 @@
         "TransformComponent": {
           "transform": {
             "scale": {
-              "y": 62.5,
-              "x": 500.0,
+              "x": 1.0,
+              "y": 1.0,
               "z": 1.0
             },
             "translate": {
-              "y": 465.0,
-              "x": 640.0,
+              "x": 515.0,
+              "y": 438.0,
               "z": 0.0
             },
             "rotate": {
@@ -291,6 +267,18 @@
               "z": 0.0
             }
           }
+        },
+        "Text2DComponent": {
+          "color": {
+            "x": 1.0,
+            "y": 0.85,
+            "z": 0.2,
+            "w": 1.0
+          },
+          "fontName": "TitleTest",
+          "fontSize": 34.0,
+          "text": "VOLUME  100%",
+          "visible": false
         }
       },
       "id": 5
@@ -301,9 +289,9 @@
         "TransformComponent": {
           "transform": {
             "scale": {
-              "x": 720.0,
-              "z": 1.0,
-              "y": 57.6
+              "x": 1.0,
+              "y": 1.0,
+              "z": 1.0
             },
             "rotate": {
               "x": 0.0,
@@ -311,26 +299,11 @@
               "y": 0.0
             },
             "translate": {
-              "x": 640.0,
-              "z": 0.0,
-              "y": 640.0
+              "x": 418.0,
+              "y": 621.0,
+              "z": 0.0
             }
           }
-        },
-        "MaterialComponent": {
-          "metallic": 0.0,
-          "smoothness": 0.0,
-          "albedoColor": {
-            "x": 1.0,
-            "z": 1.0,
-            "w": 1.0,
-            "y": 1.0
-          }
-        },
-        "SpriteRenderComponent": {
-          "drawOrder": 1,
-          "visible": true,
-          "textureName": "images/title-help.png"
         },
         "ObjectInfoComponent": {
           "tags": [
@@ -339,6 +312,18 @@
           "hierarchyGroup": "",
           "name": "TitleHelp",
           "uuid": "6bc13e6e-7070-4b40-9171-a0fd80dcc9e8"
+        },
+        "Text2DComponent": {
+          "color": {
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "w": 1.0
+          },
+          "fontName": "TitleTest",
+          "fontSize": 22.0,
+          "text": "UP / DOWN: SELECT     CONFIRM: CHOOSE",
+          "visible": true
         }
       }
     },
@@ -348,9 +333,9 @@
         "TransformComponent": {
           "transform": {
             "scale": {
-              "x": 720.0,
-              "z": 1.0,
-              "y": 57.6
+              "x": 1.0,
+              "y": 1.0,
+              "z": 1.0
             },
             "rotate": {
               "x": 0.0,
@@ -358,26 +343,11 @@
               "y": 0.0
             },
             "translate": {
-              "x": 640.0,
-              "z": 0.0,
-              "y": 610.0
+              "x": 377.0,
+              "y": 591.0,
+              "z": 0.0
             }
           }
-        },
-        "MaterialComponent": {
-          "metallic": 0.0,
-          "smoothness": 0.0,
-          "albedoColor": {
-            "x": 1.0,
-            "z": 1.0,
-            "w": 1.0,
-            "y": 1.0
-          }
-        },
-        "SpriteRenderComponent": {
-          "drawOrder": 1,
-          "visible": true,
-          "textureName": "images/title-volume-help.png"
         },
         "ObjectInfoComponent": {
           "tags": [
@@ -386,27 +356,29 @@
           "hierarchyGroup": "",
           "name": "TitleVolumeHelp",
           "uuid": "ac1bf30d-3099-448a-82e3-5829da7a378f"
+        },
+        "Text2DComponent": {
+          "color": {
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "w": 1.0
+          },
+          "fontName": "TitleTest",
+          "fontSize": 22.0,
+          "text": "UP / DOWN: VOLUME     CONFIRM / CANCEL: BACK",
+          "visible": false
         }
       }
     },
     {
       "id": 8,
       "components": {
-        "MaterialComponent": {
-          "metallic": 0.0,
-          "smoothness": 0.0,
-          "albedoColor": {
-            "x": 1.0,
-            "w": 1.0,
-            "y": 1.0,
-            "z": 1.0
-          }
-        },
         "TransformComponent": {
           "transform": {
             "scale": {
-              "x": 500.0,
-              "y": 62.5,
+              "x": 1.0,
+              "y": 1.0,
               "z": 1.0
             },
             "rotate": {
@@ -415,16 +387,11 @@
               "z": 0.0
             },
             "translate": {
-              "x": 640.0,
-              "y": 550.0,
+              "x": 549.0,
+              "y": 521.0,
               "z": 0.0
             }
           }
-        },
-        "SpriteRenderComponent": {
-          "drawOrder": 1,
-          "visible": false,
-          "textureName": "images/title-quit.png"
         },
         "ObjectInfoComponent": {
           "uuid": "4b09d098-524e-436d-b913-427d556b3b47",
@@ -433,6 +400,18 @@
           ],
           "hierarchyGroup": "Menu",
           "name": "TitleQuit"
+        },
+        "Text2DComponent": {
+          "color": {
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "w": 1.0
+          },
+          "fontName": "TitleTest",
+          "fontSize": 33.0,
+          "text": "QUIT GAME",
+          "visible": true
         }
       }
     }

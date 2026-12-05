@@ -19,6 +19,8 @@ namespace QFE::FRAMEWORK::ASSETS {
 
 	/// 組み込みモデルの名前と、モデル内の GLB アニメーション名を取得する。
 	std::vector<std::string> GetPrimitiveMeshNames();
+	/// プロジェクトで PNG と JSON がそろっている MSDF フォントの名前を返す。
+	std::vector<std::string> GetMsdfFontNames();
 	std::vector<std::string> GetModelAnimationNames(QFE::ASSET::ModelLoader& models,
 		const std::string& name, const std::filesystem::path& directory, std::string& error);
 

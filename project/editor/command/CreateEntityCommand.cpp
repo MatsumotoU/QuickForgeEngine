@@ -8,6 +8,7 @@
 #include "components/TransformComponent.h"
 #include "components/ShaderComponent.h"
 #include "components/SkyBoxComponent.h"
+#include "components/TextRenderComponent.h"
 
 #include <utility>
 #include <algorithm>
@@ -21,6 +22,13 @@ QFE::EDITOR::CreateEntityCommand::CreateEntityCommand(std::string entityName,
 		entityName_(std::move(entityName)), modelName_(std::move(modelName)),
 		spriteTextureName_(std::move(spriteTextureName)),
 		createSprite_(createSprite), createSkyBox_(createSkyBox), position_(position) {
+}
+
+QFE::EDITOR::CreateEntityCommand::CreateEntityCommand(std::string entityName,
+	QFE::MATH::Vector3 position, EntityManager* entityManager, TextSpace textSpace, std::string fontName)
+	: CreateEntityCommand(std::move(entityName), position, entityManager) {
+	textSpace_ = textSpace;
+	fontName_ = std::move(fontName);
 }
 
 void QFE::EDITOR::CreateEntityCommand::Execute() {
@@ -67,6 +75,17 @@ void QFE::EDITOR::CreateEntityCommand::Execute() {
 	}
 	if (createSkyBox_) {
 		entityManager_->EmplaceComponent<QFE::SCENE::SkyBoxComponent>(entityId_);
+	}
+	if (textSpace_) {
+		// フォントが未導入でも、Inspector で後から編集できるテキストを作る。
+		QFE::SCENE::TextRenderSettings* text;
+		if (*textSpace_ == TextSpace::Screen) {
+			text = &entityManager_->AddDefaultComponent<QFE::SCENE::Text2DComponent>(entityId_);
+		} else {
+			text = &entityManager_->AddDefaultComponent<QFE::SCENE::Text3DComponent>(entityId_);
+		}
+		text->text = "Text";
+		text->fontName = fontName_;
 	}
 }
 

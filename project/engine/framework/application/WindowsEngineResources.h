@@ -12,6 +12,7 @@
 #include <d3d12.h>
 #include "EngineConfig.h"
 #include "framework/graphic/SceneLighting.h"
+#include "framework/graphic/MsdfTextRenderer.h"
 #include "framework/gui/GuiCoreFramework.h"
 #include "framework/input/InputFrameWork.h"
 #include "components/CollisionGroupSettings.h"
@@ -76,6 +77,8 @@ namespace QFE::FRAMEWORK {
 		QFE::GRAPHIC::PSOHandle spriteUnormPsoHandle = QFE::GRAPHIC::PSOHandle::Invalid;
 		QFE::GRAPHIC::PSOHandle spriteSrgbPsoHandle = QFE::GRAPHIC::PSOHandle::Invalid;
 		QFE::GRAPHIC::DirectXResourceHandle spriteVertexBufferHandle = QFE::GRAPHIC::DirectXResourceHandle::Invalid;
+		// フォントはシーンを切り替えても同じ GPU リソースを再利用する。
+		MsdfTextRenderer textRenderer;
 
 		QFE::GRAPHIC::ShaderPairHandle particleShaderPairHandle = QFE::GRAPHIC::ShaderPairHandle::Invalid;
 		QFE::GRAPHIC::PSOHandle particleUnormPsoHandle = QFE::GRAPHIC::PSOHandle::Invalid;

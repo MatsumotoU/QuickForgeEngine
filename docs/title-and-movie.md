@@ -4,6 +4,8 @@
 
 操作キーは Game Config の `MenuUp`、`MenuDown`、`MenuConfirm`、`MenuCancel` アクションで変更できます。タイトル画面の `TitleMenuComponent` から別のアクション名を選ぶこともできます。ゲーム本編の移動などとは別のアクションです。
 
+タイトル画面のロゴ、メニュー、設定、操作ガイドは `Text2DComponent` で描画します。サンプルフォント `TitleTest` は、[Noto Sans JP](https://github.com/google/fonts/tree/main/ofl/notosansjp) の太さ 700 から ASCII の表示用文字を生成したものです。PNG、JSON、SIL Open Font License は `game-projects/slime-shot/assets/fonts` に置いてあります。再生成には [msdf-atlas-gen 1.4](https://github.com/Chlumsky/msdf-atlas-gen/releases/tag/v1.4) の `-varfont "NotoSansJP.ttf?Weight=700" -type msdf -size 48 -pxrange 4` を使います。
+
 ゲーム中は Escape、またはコントローラーの左スティック押し込みでメニューを開きます。「ゲームに戻る」「設定」「タイトルに戻る」を選べます。表示中は戦闘・アニメーションなどのゲーム時間を止め、音声は再生を続けます。コントローラーでは十字キー上下で選択・音量変更、A で決定、B で戻ります。Game Config の `Menu` アクションでメニューを開く操作も変更できます。ムービーや死亡演出の間はメニューを開けません。
 
 ## ムービーの作り方
