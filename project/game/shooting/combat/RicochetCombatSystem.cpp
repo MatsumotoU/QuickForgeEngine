@@ -70,7 +70,6 @@ namespace {
 		ball.landingStart = position;
 		ball.landingElapsed = 0.0f;
 		ball.phase = RicochetBallPhase::Landing;
-		++ball.landingSequence;
 		ball.hitSpeedRemaining = 0.0f;
 		ball.empowered = false;
 	}
@@ -82,31 +81,6 @@ namespace {
 	bool IsInReturnRange(const Vector3& offset, float radius) {
 		// 打ち返しと予備動作で同じ水平方向・高さの判定を使う。
 		return std::abs(offset.y) <= radius && offset.x * offset.x + offset.z * offset.z <= radius * radius;
-	}
-
-	void SpawnLandingRing(EntityManager& entities, uint32_t ballId) {
-		const auto& ball = entities.GetComponent<STG::RicochetBallComponent>(ballId);
-		const auto* combat = entities.GetComponentPtr<STG::RicochetCombatComponent>(ball.ownerId);
-		const auto* sphere = entities.GetComponentPtr<SCENE::SphereColliderComponent>(ballId);
-		if (!combat || !sphere) return;
-
-		const uint32_t id = entities.CreateEntity();
-		entities.AddDefaultComponent<SCENE::ObjectInfoComponent>(id).name = "RicochetLandingRing";
-		auto& transform = entities.AddDefaultComponent<SCENE::TransformComponent>(id).transform;
-		// XY 平面のリングを上向きに寝かせ、床との重なりを避けて少し浮かせる。
-		transform.translate = ball.landingPosition + Vector3{ 0.0f, 0.02f - sphere->radius, 0.0f };
-		transform.rotate.x = MATH::DegreesToRadians(90.0f);
-		// 外周を打ち返し判定の半径に合わせ、表示と実際の距離を揃える。
-		const float radius = LandingReturnRadius(*combat, *sphere);
-		transform.scale = { radius, radius, 1.0f };
-		entities.AddDefaultComponent<SCENE::ModelRenderComponent>(id).modelName = "Primitive/Ring";
-		entities.AddDefaultComponent<SCENE::MaterialComponent>(id).albedoColor = { 0.2f, 0.95f, 1.0f, 1.0f };
-		auto& shader = entities.AddDefaultComponent<SCENE::ShaderComponent>(id);
-		shader.castShadow = false;
-		shader.receiveShadow = false;
-		auto& marker = entities.AddDefaultComponent<STG::RicochetLandingMarkerComponent>(id);
-		marker.ballId = ballId;
-		marker.landingSequence = ball.landingSequence;
 	}
 
 	bool CanReturnBall(const EntityManager& entities, uint32_t playerId,
@@ -565,37 +539,33 @@ void QFE::GAMESYSTEM::RicochetCombatSystem(FRAMEWORK::WindowsQuickForgeEngineSys
 	});
 }
 
-void QFE::GAMESYSTEM::UpdateRicochetLandingMarkers(FRAMEWORK::WindowsQuickForgeEngineSystems& systems,
-	const FRAMEWORK::WindowsEngineResources& resources) {
+void QFE::GAMESYSTEM::DrawRicochetLandingMarkers(FRAMEWORK::WindowsQuickForgeEngineSystems& systems,
+	FRAMEWORK::WindowsEngineResources& resources) {
 	if (!systems.sceneManager) return;
 	auto& scene = *systems.sceneManager;
 	const bool showMarkers = !resources.gamePaused && !FRAMEWORK::HasActiveMovie(scene) && !FRAMEWORK::HasActiveDeathScreen(scene);
-	// 非表示シーンも列挙し、表示に戻るまで古い目印が残らないようにする。
 	FRAMEWORK::ForEachSceneEntitiesWithVisibility(scene, [&](EntityManager& entities, bool visible) {
-		if (!entities.HasComponentStorage<STG::RicochetLandingMarkerComponent>()) return;
-		const bool showInScene = showMarkers && visible;
-		const auto canShow = [&](const STG::RicochetBallComponent* ball) {
-			if (!showInScene || !ball || ball->phase != RicochetBallPhase::Landing) return false;
-			const auto* room = entities.GetComponentPtr<STG::RoomComponent>(ball->roomId);
-			const auto* combat = entities.GetComponentPtr<STG::RicochetCombatComponent>(ball->ownerId);
-			return room && !room->cleared && combat && combat->enabled;
-		};
-		std::unordered_set<uint32_t> markedBalls;
-		entities.Each<STG::RicochetLandingMarkerComponent>([&](uint32_t id, const STG::RicochetLandingMarkerComponent& marker) {
-			const auto* ball = entities.GetComponentPtr<STG::RicochetBallComponent>(marker.ballId);
-			if (canShow(ball) && ball->landingSequence == marker.landingSequence) {
-				markedBalls.insert(marker.ballId);
-				return;
-			}
-			// エンティティ削除はフレーム終了時なので、着地したフレームから描画対象を外す。
+		// 旧形式の目印が読み込まれても、新しい描画要求と重ならないようすぐに外す。
+		entities.Each<STG::RicochetLandingMarkerComponent>([&](uint32_t id, const STG::RicochetLandingMarkerComponent&) {
 			entities.RemoveComponent<SCENE::ModelRenderComponent>(id);
 			entities.RemoveEntity(id);
 		});
-		std::vector<uint32_t> pending;
-		entities.Each<STG::RicochetBallComponent>([&](uint32_t ballId, const STG::RicochetBallComponent& ball) {
-			if (canShow(&ball) && !markedBalls.contains(ballId)) pending.push_back(ballId);
-		});
-		// 球の列挙が済んでから描画用エンティティを追加する。
-		for (uint32_t ballId : pending) SpawnLandingRing(entities, ballId);
+		if (!showMarkers || !visible) return;
+
+		entities.Each<STG::RicochetBallComponent, SCENE::SphereColliderComponent>(
+			[&](uint32_t, const STG::RicochetBallComponent& ball, const SCENE::SphereColliderComponent& sphere) {
+				if (ball.phase != RicochetBallPhase::Landing) return;
+				const auto* room = entities.GetComponentPtr<STG::RoomComponent>(ball.roomId);
+				const auto* combat = entities.GetComponentPtr<STG::RicochetCombatComponent>(ball.ownerId);
+				if (!room || room->cleared || !combat || !combat->enabled) return;
+
+				QFE::MATH::EulerTransform transform;
+				// XY 平面のリングを寝かせ、床から少し浮かせて外周を打ち返し判定に合わせる。
+				transform.translate = ball.landingPosition + Vector3{ 0.0f, 0.02f - sphere.radius, 0.0f };
+				transform.rotate.x = MATH::DegreesToRadians(90.0f);
+				const float radius = LandingReturnRadius(*combat, sphere);
+				transform.scale = { radius, radius, 1.0f };
+				resources.modelDrawQueue.DrawModel(transform, { 0.2f, 0.95f, 1.0f, 1.0f }, "Primitive/Ring", false, false);
+			});
 	});
 }

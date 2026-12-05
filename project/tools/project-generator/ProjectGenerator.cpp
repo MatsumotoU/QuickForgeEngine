@@ -4406,6 +4406,13 @@ void QFE::APPLICATION::ProjectGenerator::GenerateCentralPremake()
 			}
 		}
 		writeStringList(output, "links", internalLinks);
+		// Runtime のアセットとグラフィックスの実装は、Visual Studio が各 Framework の参照をたどって解決する。
+		if (relativeToRoot(node.directoryPath) == "runtime" && projectNames.at(node.id) == "Runtime") {
+			output << "    -- Visual Studio では Graphics とアセットの実装ライブラリを各 Framework 経由でリンクする。\n";
+			output << "    filter \"action:vs*\"\n";
+			writeStringList(output, "removelinks", { "GraphicEngine", "EngineAssetsFactory" }, "        ");
+			output << "    filter {}\n";
+		}
 
 		// Non-library nodes can still produce files required by a consuming
 		// project (for example a utility project which drives an external CMake

@@ -70,10 +70,10 @@ namespace QFE::GRAPHIC {
 		bool SetUpComputePipeline();
 		/// @brief レイトレーシングパイプラインをたちあげます.
 		bool SetUpRayTracingPipeline();
-		/// @brief ビルトインのパイプラインステートオブジェクトを生成します
-		bool SetUpBuildInPipelineStateObjects();
-		/// @brief ビルトインのコンピュートパイプラインステートオブジェクトを生成します
-		bool SetUpBuildInComputePipelineStateObjects();
+		/// @brief 組み込みの描画用 PSO を生成します。
+		bool SetUpBuiltInPipelineStateObjects();
+		/// @brief 組み込みのコンピュート PSO を生成します。
+		bool SetUpBuiltInComputePipelineStateObjects();
 		/// @brief 線描画用のパイプラインをたちあげます.
 		bool SetUpLineRenderingPipeline();
 
@@ -92,7 +92,7 @@ namespace QFE::GRAPHIC {
 		[[nodiscard]] bool IsRayTracingPipelineAvailable() const noexcept override;
 		[[nodiscard]] bool AreBuiltInPipelineStateObjectsAvailable() const noexcept override;
 		[[nodiscard]] bool IsLineRenderingAvailable() const noexcept override;
-		[[nodiscard]] bool IsBuildInComputePipelineStateObjectsAvailable() const noexcept override;
+		[[nodiscard]] bool AreBuiltInComputePipelineStateObjectsAvailable() const noexcept override;
 
 		/// @brief 次のフレームに描画するワールド空間の線を追加します。
 		void DrawLine(
@@ -193,7 +193,7 @@ namespace QFE::GRAPHIC {
 		bool isComputePipelineAvailable_ = false;
 		bool isRayTracingPipelineAvailable_ = false;
 		bool areBuiltInPipelineStateObjectsAvailable_ = false;
-		bool isBuildInComputePipelineStateObjectsAvailable_ = false;
+		bool areBuiltInComputePipelineStateObjectsAvailable_ = false;
 		bool isLineRenderingAvailable_ = false;
 
 #if defined(QFE_MODE_DEBUG) || defined(QFE_MODE_DEVELOPMENT)

@@ -136,5 +136,9 @@ project "Runtime"
         "Animation",
         "ShootingGame",
     }
+    -- Visual Studio では Graphics とアセットの実装ライブラリを各 Framework 経由でリンクする。
+    filter "action:vs*"
+        removelinks { "GraphicEngine", "EngineAssetsFactory" }
+    filter {}
     qfeAddDxcRuntime()
 

@@ -300,7 +300,7 @@ bool QFE::GRAPHIC::D3D12GraphicEngine::SetUpRayTracingPipeline() {
 	return true;
 }
 
-bool QFE::GRAPHIC::D3D12GraphicEngine::SetUpBuildInPipelineStateObjects() {
+bool QFE::GRAPHIC::D3D12GraphicEngine::SetUpBuiltInPipelineStateObjects() {
 	if (AreBuiltInPipelineStateObjectsAvailable()) {
 		return true;
 	}
@@ -313,15 +313,15 @@ bool QFE::GRAPHIC::D3D12GraphicEngine::SetUpBuildInPipelineStateObjects() {
 	return false;
 }
 
-bool QFE::GRAPHIC::D3D12GraphicEngine::SetUpBuildInComputePipelineStateObjects() {
-	if(IsBuildInComputePipelineStateObjectsAvailable()) {
+bool QFE::GRAPHIC::D3D12GraphicEngine::SetUpBuiltInComputePipelineStateObjects() {
+	if (AreBuiltInComputePipelineStateObjectsAvailable()) {
 		return true;
 	}
 
 	// BuiltInのComputePSOを生成する
 	if(IsComputePipelineAvailable()) {
-		computePipelineManager_->CreateBuildInComputePSOs();
-		isBuildInComputePipelineStateObjectsAvailable_ = true;
+		computePipelineManager_->CreateBuiltInComputePSOs();
+		areBuiltInComputePipelineStateObjectsAvailable_ = true;
 		return true;
 	}
 	QFE_LOG("D3D12GraphicEngine: Set up the compute pipeline before its built-in PSOs.");
@@ -589,8 +589,8 @@ bool QFE::GRAPHIC::D3D12GraphicEngine::IsLineRenderingAvailable() const noexcept
 	return isLineRenderingAvailable_;
 }
 
-bool QFE::GRAPHIC::D3D12GraphicEngine::IsBuildInComputePipelineStateObjectsAvailable() const noexcept {
-	return isBuildInComputePipelineStateObjectsAvailable_;
+bool QFE::GRAPHIC::D3D12GraphicEngine::AreBuiltInComputePipelineStateObjectsAvailable() const noexcept {
+	return areBuiltInComputePipelineStateObjectsAvailable_;
 }
 
 DirectXDevice* QFE::GRAPHIC::D3D12GraphicEngine::GetDirectXDevice() const {

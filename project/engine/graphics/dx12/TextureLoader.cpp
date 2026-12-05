@@ -13,7 +13,8 @@ using namespace QFE::GRAPHIC;
 
 namespace {
 	const std::string kDummyBlackCubeMapKey = "DummyBlackCubeMap";
-	const std::string kDummyDummyWhite1x1TextureMapKey = "DummyWhite1x1Texture";
+	// 白テクスチャの登録と取得で同じキーを使う。
+	const std::string kDummyWhite1x1TextureMapKey = "DummyWhite1x1Texture";
 	std::filesystem::path Utf8Path(const std::string& text) {
 		return std::filesystem::path(std::u8string(reinterpret_cast<const char8_t*>(text.data()), text.size()));
 	}
@@ -36,7 +37,7 @@ void TextureLoader::Initialize(TextureLoaderInitializeInfo info) {
 	// ダミーの黒いキューブマップを作成して保存する
 	CreateTextureFromScratchImage(CreateDummyBlackCubeMap(), kDummyBlackCubeMapKey, D3D12_SRV_DIMENSION_TEXTURECUBE);
 	// ダミーの白い1x1テクスチャを作成して保存する
-	CreateTextureFromScratchImage(CreateDummyWhite1x1Texture(), kDummyDummyWhite1x1TextureMapKey, D3D12_SRV_DIMENSION_TEXTURE2D);
+	CreateTextureFromScratchImage(CreateDummyWhite1x1Texture(), kDummyWhite1x1TextureMapKey, D3D12_SRV_DIMENSION_TEXTURE2D);
 }
 /// @brief 終了処理
 void TextureLoader::Finalize() {
@@ -67,6 +68,8 @@ DirectXResourceHandle TextureLoader::LoadTexture(const std::string& filePath) {
 
 	// ファイルからScratchImageをロードする
 	DirectX::ScratchImage scratchImage = LoadScratchImageFromFile(filePath);
+	// 読み込めなかった画像は登録せず、描画側がこの要求だけを飛ばせるようにする。
+	if (scratchImage.GetImageCount() == 0) return DirectXResourceHandle::Invalid;
 
 	// DDSかそれ以外かでSRVの形を判定
 	D3D12_SRV_DIMENSION dimension = D3D12_SRV_DIMENSION_TEXTURE2D;
@@ -129,13 +132,14 @@ DirectXResourceHandle TextureLoader::GetDummyBlackCubeMapHandle() const {
 }
 
 DirectXResourceHandle TextureLoader::GetDummyWhite1x1TextureHandle() const {
-	return textureDataMap_.at(kDummyDummyWhite1x1TextureMapKey).resourceHandle;
+	return textureDataMap_.at(kDummyWhite1x1TextureMapKey).resourceHandle;
 }
 
 DirectX::ScratchImage QFE::GRAPHIC::TextureLoader::LoadScratchImageFromFile(const std::string& filePath) {
 	// ファイルパスにファイルがあるかどうかを確認
 	if (!QFE::FILE::HasFile(filePath)) {
-		QFE_REPORT_SYSTEM_ERROR(std::string("TextureLoader: File not found - ") + filePath, SystemError::Abort);
+		QFE_LOG(std::string("TextureLoader: File not found - ") + filePath);
+		return {};
 	}
 
 	// テクスチャファイルを読み込んでScratchImageを作成する
@@ -151,7 +155,10 @@ DirectX::ScratchImage QFE::GRAPHIC::TextureLoader::LoadScratchImageFromFile(cons
 		QFE_LOG(std::format("TextureLoader: Loading WIC file '{}'", filePath));
 		hr = DirectX::LoadFromWICFile(filePathW.c_str(), DirectX::WIC_FLAGS_FORCE_SRGB, nullptr, image);
 	}
-	assert(SUCCEEDED(hr));
+	if (FAILED(hr)) {
+		QFE_LOG(std::string("TextureLoader: Failed to decode texture - ") + filePath);
+		return {};
+	}
 
 #ifdef QFE_OPTIMIZE_OFF
 	// 読み込んだテクスチャのメタデータをログに出力する（最適化オフのときのみ）
@@ -172,12 +179,12 @@ DirectX::ScratchImage QFE::GRAPHIC::TextureLoader::LoadScratchImageFromFile(cons
 				image.GetImages(), image.GetImageCount(), image.GetMetadata(),
 				DirectX::TEX_FILTER_SRGB, 0, finalImage);
 		}
-		assert(SUCCEEDED(hr));
 	} else {
 		// 1x1のテクスチャはそのまま
 		hr = finalImage.InitializeFromImage(*image.GetImage(0, 0, 0));
-		assert(SUCCEEDED(hr));
 	}
+	// ミップマップ生成や画像のコピーに失敗した場合も、不完全なデータを GPU に渡さない。
+	if (FAILED(hr)) return {};
 
 	return finalImage; // 読み込み・加工が済んだScratchImageをそのまま返す
 }

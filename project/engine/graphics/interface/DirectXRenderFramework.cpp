@@ -80,7 +80,7 @@ namespace {
 		QFE::GRAPHIC::DirectXResourceHandle uavHandle) {
 		auto* d3d12GraphicEngine = ResolveD3D12GraphicEngine(graphicEngine);
 		if (d3d12GraphicEngine == nullptr ||
-			!d3d12GraphicEngine->IsBuildInComputePipelineStateObjectsAvailable()) {
+			!d3d12GraphicEngine->AreBuiltInComputePipelineStateObjectsAvailable()) {
 			QFE_LOG("The built-in compute pipeline state objects are not available.");
 			return false;
 		}

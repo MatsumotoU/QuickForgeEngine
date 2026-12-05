@@ -172,23 +172,51 @@ int main() {
 	const auto savedBall = ball;
 	const auto savedTransform = ballTransform;
 	FRAMEWORK::WindowsEngineResources resources;
-	// Runtime と同じ描画前処理で、落下地点の目印を更新する。
+	const auto& requests = resources.modelDrawQueue.GetRequests();
+	// 位置だけを指定した場合の姿勢と、同じモデルを複数回登録できることを確認する。
+	resources.modelDrawQueue.DrawModel({ 1.0f, 2.0f, 3.0f }, { 1.0f, 0.0f, 0.0f, 1.0f }, "Primitive/Sphere");
+	const auto testPipeline = static_cast<FRAMEWORK::PSOHandle>(7);
+	resources.modelDrawQueue.DrawModel({ 4.0f, 5.0f, 6.0f }, { 0.0f, 1.0f, 0.0f, 1.0f }, "Primitive/Sphere", testPipeline);
+	assert(requests.size() == 2 && requests[0].transform.translate.x == 1.0f && requests[1].transform.translate.x == 4.0f);
+	assert(requests[0].transform.scale.x == 1.0f && requests[0].transform.rotate.x == 0.0f);
+	assert(requests[0].color.x == 1.0f && requests[1].color.y == 1.0f);
+	// 省略時の既定指定と、指定された PSO の ID は描画要求の中で区別する。
+	assert(requests[0].pipeline == FRAMEWORK::PSOHandle::Invalid && requests[1].pipeline == testPipeline);
+	assert(FRAMEWORK::CreateModelPSO(systems, resources, resources.modelShaderPair) == FRAMEWORK::PSOHandle::Invalid);
+
+	// 画像と文字も登録時点の値を持ち、サイズが無効な要求を受け付けない。
+	auto& screen = resources.screenDrawQueue;
+	const MATH::Vector4 white{ 1.0f, 1.0f, 1.0f, 1.0f };
+	std::string label = "START";
+	screen.DrawImage({ 10.0f, 20.0f }, { 200.0f, 50.0f }, white, "images/title-start.png");
+	screen.DrawImage({ 10.0f, 20.0f }, { 0.0f, 50.0f }, white, "images/title-start.png");
+	screen.DrawText2D({ 10.0f, 80.0f }, 24.0f, white, label, "TitleTest");
+	screen.DrawText2D({ 10.0f, 80.0f }, 0.0f, white, label, "TitleTest");
+	label.clear();
+	assert(screen.GetImages().size() == 1 && screen.GetImages()[0].imageName == "images/title-start.png");
+	assert(screen.GetImages()[0].position.y == 20.0f && screen.GetImages()[0].size.x == 200.0f);
+	assert(screen.GetTexts().size() == 1 && screen.GetTexts()[0].text == "START");
+	assert(screen.GetTexts()[0].fontSize == 24.0f && screen.GetTexts()[0].fontName == "TitleTest");
+	FRAMEWORK::EnginePostDraw(systems, resources);
+	assert(requests.empty());
+	assert(screen.GetImages().empty() && screen.GetTexts().empty());
+	// Runtime と同じ描画前処理で、落下地点の目印が 1 フレーム分だけ登録される。
 	GAME::SlimeShotGame game(systems, resources);
+	const auto entityCount = entities.GetActiveEntityIds().size();
 	game.PreDraw();
+	assert(requests.size() == 1 && requests[0].modelName == "Primitive/Ring");
+	// GPU のないテストでも描画終了時に要求を破棄する。
+	FRAMEWORK::EnginePostDraw(systems, resources);
+	assert(requests.empty());
 	game.PreDraw();
-	uint32_t markerId = UINT32_MAX;
-	entities.Each<STG::RicochetLandingMarkerComponent>([&](uint32_t id, STG::RicochetLandingMarkerComponent& marker) {
-		assert(markerId == UINT32_MAX && marker.ballId == ballId);
-		markerId = id;
-	});
-	assert(markerId != UINT32_MAX && resources.debugLines.empty());
-	assert(entities.GetComponent<SCENE::ModelRenderComponent>(markerId).modelName == "Primitive/Ring");
-	const auto& ringTransform = entities.GetComponent<SCENE::TransformComponent>(markerId).transform;
+	assert(requests.size() == 1 && entities.GetActiveEntityIds().size() == entityCount);
+	assert(!requests[0].castShadow && !requests[0].receiveShadow);
+	const auto& ringTransform = requests[0].transform;
 	assert(std::abs(ringTransform.translate.x - savedBall.landingPosition.x) < 1.0e-4f);
 	assert(std::abs(ringTransform.translate.y - 0.02f) < 1.0e-4f);
 	assert(std::abs(ringTransform.scale.x - combat.returnDistance) < 1.0e-4f);
 	assert(std::abs(ringTransform.scale.y - combat.returnDistance) < 1.0e-4f);
-	assert(!entities.HasComponent<SCENE::SphereColliderComponent>(markerId));
+	FRAMEWORK::EnginePostDraw(systems, resources);
 
 	// 発射中の味方球は、既存の衝突設定に従って敵弾を通過する。
 	const uint32_t hostile = FRAMEWORK::LoadSceneEntity(*systems.sceneManager, "game-projects/slime-shot/assets/entities/EnemyBullet.entity");
@@ -242,9 +270,7 @@ int main() {
 	assert(entities.GetComponent<STG::RicochetCombatComponent>(player).spinning);
 	assert(std::abs(activeBall.hitSpeedRemaining - 0.94f) < 1.0e-4f);
 	game.PreDraw();
-	assert(!entities.HasComponent<SCENE::ModelRenderComponent>(markerId));
-	entities.EndFrame();
-	assert(!entities.IsActiveEntity(markerId));
+	assert(requests.empty());
 
 	// 強化した球が次に当たると通常の 2 倍のダメージを与え、再び跳ね上がる。
 	room.ballLandingOffset = { 40.0f, 0.0f, -40.0f };
@@ -387,7 +413,7 @@ int main() {
 	const auto& triggerDeath = entities.GetComponent<SCENE::DeathScreenComponent>(player);
 	assert(triggerDeath.active && triggerDeath.causeId == enemy && triggerDeath.attackerId == enemy);
 
-	// 球が着地前に削除された場合も、目印のリングを回収する。
+	// 球が着地前に削除されたり、シーンが非表示になったりしたら、次の描画では目印を登録しない。
 	entities.GetComponent<SCENE::DeathScreenComponent>(player).active = false;
 	entities.GetComponent<STG::RicochetCombatComponent>(player).enabled = true;
 	auto& markerRoom = entities.GetComponent<STG::RoomComponent>(roomId);
@@ -398,25 +424,24 @@ int main() {
 	landingBall.ownerId = player;
 	landingBall.roomId = roomId;
 	landingBall.phase = STG::RicochetBallPhase::Landing;
+	const uint32_t oldMarker = entities.CreateEntity();
+	entities.AddDefaultComponent<STG::RicochetLandingMarkerComponent>(oldMarker);
+	entities.AddDefaultComponent<SCENE::ModelRenderComponent>(oldMarker);
 	game.PreDraw();
-	markerId = UINT32_MAX;
-	entities.Each<STG::RicochetLandingMarkerComponent>([&](uint32_t id, STG::RicochetLandingMarkerComponent&) { markerId = id; });
-	assert(markerId != UINT32_MAX);
-	assert(entities.GetComponent<SCENE::ModelRenderComponent>(markerId).modelName == "Primitive/Ring");
-	// 球がまだ落下中でも、シーンが非表示になれば既存の目印を取り除く。
+	assert(requests.size() == 1 && requests[0].modelName == "Primitive/Ring");
+	assert(!entities.HasComponent<SCENE::ModelRenderComponent>(oldMarker));
+	entities.EndFrame();
+	assert(!entities.IsActiveEntity(oldMarker));
+	FRAMEWORK::EnginePostDraw(systems, resources);
 	assert(systems.sceneManager->SetSceneVisible(SCENE::MainSceneId, false));
 	game.PreDraw();
-	assert(!entities.HasComponent<SCENE::ModelRenderComponent>(markerId));
-	entities.EndFrame();
-	assert(!entities.IsActiveEntity(markerId));
+	assert(requests.empty());
 	assert(systems.sceneManager->SetSceneVisible(SCENE::MainSceneId, true));
 	game.PreDraw();
-	markerId = UINT32_MAX;
-	entities.Each<STG::RicochetLandingMarkerComponent>([&](uint32_t id, STG::RicochetLandingMarkerComponent&) { markerId = id; });
-	assert(markerId != UINT32_MAX);
+	assert(requests.size() == 1);
+	FRAMEWORK::EnginePostDraw(systems, resources);
 	entities.RemoveEntity(markerOwner);
 	entities.EndFrame();
 	game.PreDraw();
-	entities.EndFrame();
-	assert(!entities.IsActiveEntity(markerId));
+	assert(requests.empty());
 }

@@ -33,7 +33,7 @@ namespace QFE::GAMESYSTEM {
 	/// @brief プレイヤーと敵の接触時にダメージと吹き飛ばしを適用する。
 	void ApplyRicochetPlayerContact(QFE::EntityManager& entities, uint32_t playerId, uint32_t otherId);
 
-	// 描画前に落下中の球に対応する目印をシーンへ反映する。
-	void UpdateRicochetLandingMarkers(FRAMEWORK::WindowsQuickForgeEngineSystems& systems,
-		const FRAMEWORK::WindowsEngineResources& resources);
+	// 落下中の球の目印を、このフレームの描画要求に加える。
+	void DrawRicochetLandingMarkers(FRAMEWORK::WindowsQuickForgeEngineSystems& systems,
+		FRAMEWORK::WindowsEngineResources& resources);
 }

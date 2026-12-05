@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <string>
 #include <memory>
 #include <cstdint>
@@ -11,6 +12,7 @@
 #include "graphics/dx12/pipeline/pso/PipelineDescTypes.h"
 #include <d3d12.h>
 #include "EngineConfig.h"
+#include "framework/graphic/GraphicEngineCoreFramework.h"
 #include "framework/graphic/SceneLighting.h"
 #include "framework/graphic/MsdfTextRenderer.h"
 #include "framework/gui/GuiCoreFramework.h"
@@ -48,6 +50,10 @@ namespace QFE::FRAMEWORK {
 		QFE::MATH::EulerTransform cameraTransform;
 		QFE::MATH::Vector3 cameraPosition{ 0.0f, 0.0f, 0.0f };
 
+		// アプリからの描画要求は、このエンジンのフレーム内で消費する。
+		ModelDrawQueue modelDrawQueue;
+		ScreenDrawQueue screenDrawQueue;
+
 		// 同名のアセットが再読み込みされた場合だけ、登録済みメッシュを差し替える。
 		std::unordered_map<std::string, std::weak_ptr<const QFE::ASSET::ModelAsset>> meshSources;
 		struct ModelSceneRuntime {
@@ -58,7 +64,8 @@ namespace QFE::FRAMEWORK {
 		// アニメーション用 GPU リソースの所有者をシーン別に保つ。
 		std::unordered_map<uint64_t, ModelSceneRuntime> modelScenes;
 
-		std::map<std::string, QFE::GRAPHIC::DirectXResourceHandle> textureHandleMap;
+		// 読み込み済みのテクスチャはフレームワークの型で共有する。
+		std::map<std::string, TextureHandle> textureHandleMap;
 
 		QFE::GRAPHIC::ViewPortHandle viewportHandle;
 		QFE::GRAPHIC::ScissorRectHandle scissorRectHandle;
@@ -70,8 +77,9 @@ namespace QFE::FRAMEWORK {
 
 		std::vector<QFE::GRAPHIC::RenderTargetHandle> renderTargets;
 
-		QFE::GRAPHIC::ShaderPairHandle shaderPairHandle;
-		QFE::GRAPHIC::PSOHandle psoHandle;
+		// アプリは初期化済みのモデル用シェーダーペアと PSO の ID を使う。
+		ShaderPairHandle modelShaderPair = ShaderPairHandle::Invalid;
+		std::array<PSOHandle, 3> modelPSOs{ PSOHandle::Invalid, PSOHandle::Invalid, PSOHandle::Invalid };
 
 		QFE::GRAPHIC::ShaderPairHandle spriteShaderPairHandle = QFE::GRAPHIC::ShaderPairHandle::Invalid;
 		QFE::GRAPHIC::PSOHandle spriteUnormPsoHandle = QFE::GRAPHIC::PSOHandle::Invalid;
@@ -105,7 +113,8 @@ namespace QFE::FRAMEWORK {
 		};
 		std::unordered_map<uint64_t, ParticleSceneRuntime> particleScenes;
 
-		QFE::GRAPHIC::RenderTargetHandle finalRenderTargetHandle = QFE::GRAPHIC::RenderTargetHandle::SwapChain;
+		// アプリはフレームワークの描画先 ID を指定する。
+		RenderTargetHandle finalRenderTargetHandle = RenderTargetHandle::SwapChain;
 
 		QFE::MATH::Matrix4x4 viewProj = QFE::MATH::Matrix4x4::MakeIdentity4x4();
 		bool showCinematicBars = true;

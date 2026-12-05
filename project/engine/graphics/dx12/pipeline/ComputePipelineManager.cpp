@@ -101,7 +101,7 @@ bool ComputePipelineManager::GetThreadGroupSize(const ComputePSOHandle& handle, 
 	return computePSOs_.at(static_cast<uint32_t>(handle))->IsThreadGroupSizeSet();
 }
 
-void QFE::GRAPHIC::ComputePipelineManager::CreateBuildInComputePSOs() {
+void QFE::GRAPHIC::ComputePipelineManager::CreateBuiltInComputePSOs() {
 	// ビルトインのComputePSOを生成し、ハンドルを保存
 	builtInComputePSOHandles_[BuiltInComputePSOType::LinearToSRGB] =
 		GenerateComputePipelineStateObject(kCSFilePath, "LinearToSRGB.CS.hlsl");

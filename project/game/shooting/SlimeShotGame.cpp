@@ -143,5 +143,6 @@ void QFE::GAME::SlimeShotGame::UpdateGame(float deltaTime) {
 }
 
 void QFE::GAME::SlimeShotGame::PreDraw() {
-	GAMESYSTEM::UpdateRicochetLandingMarkers(systems, resources);
+	// ゲーム固有の目印を、エンジンが描くこのフレームのモデルに加える。
+	GAMESYSTEM::DrawRicochetLandingMarkers(systems, resources);
 }

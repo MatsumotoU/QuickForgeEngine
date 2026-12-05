@@ -31,3 +31,7 @@ msdf-atlas-gen -font MyFont.ttf -type msdf -size 48 -pxrange 4 -format png -imag
 - `Text3DComponent` はエンティティのローカル XY 平面に貼り、ワールド座標の大きさと奥行きを使います。
 
 どちらも `TransformComponent` の位置が最初の行の左上です。基本の横書き、改行、アトラスに含まれるカーニングに対応します。
+
+## 描画設計
+
+シーンのコンポーネントからの描画、コードからの毎フレームの描画、シェーダーと PSO の扱いをまとめています。[モデル・画像・テキストの描画設計](docs/graphics-rendering.md)

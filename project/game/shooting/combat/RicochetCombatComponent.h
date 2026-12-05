@@ -73,20 +73,16 @@ namespace QFE::STG {
 		QFE::MATH::Vector3 landingPosition{};
 		float landingElapsed = 0.0f;
 		bool empowered = false; ///< 着地で打ち返した球の、次の敵への命中を強化する。
-		uint32_t landingSequence = 0; ///< 同じ球の次の落下と目印を区別する。
 		float hitSpeedRemaining = 0.0f; ///< 加速中の残り時間。シーンには保存しない。
 		QFE_REFLECT_BEGIN(RicochetBallComponent)
 			(void)ar; // 球の状態は実行時だけ使う。
 		QFE_REFLECT_END()
 	};
 
-	/// @brief 目印を表示している球と落下を記録し、球が消えた場合も目印を片付ける。
+	/// @brief 旧形式の目印を読み込み、描画前に取り除くためのコンポーネント。
 	struct RicochetLandingMarkerComponent {
-		uint32_t ballId = UINT32_MAX;
-		uint32_t landingSequence = 0;
-
 		QFE_REFLECT_BEGIN(RicochetLandingMarkerComponent)
-			(void)ar; // ランタイムで生成する目印の所有関係は保存しない。
+			(void)ar; // 旧形式でもランタイム用の所有関係は保存されていなかった。
 		QFE_REFLECT_END()
 	};
 }

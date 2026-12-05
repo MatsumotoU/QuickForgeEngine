@@ -17,7 +17,7 @@ namespace QFE::FRAMEWORK {
 		bool isComputeEnabled = false; ///< コンピュート機能が有効かどうか
 		bool isTextureLoaderEnabled = false; ///< テクスチャローダー機能が有効かどうか
 		bool isLineRenderingEnabled = false; ///< 線描画機能が有効かどうか
-		bool isBuildInPipelineStateObjectsEnabled = false; ///< ビルトインパイプラインステートオブジェクトが有効かどうか
-		bool isBuildInComputePipelineStateObjectsEnabled = false; ///< ビルトインコンピュートパイプラインステートオブジェクトが有効かどうか
+		bool isBuiltInPipelineStateObjectsEnabled = false; ///< 組み込みの描画用パイプラインを初期化する。
+		bool isBuiltInComputePipelineStateObjectsEnabled = false; ///< 組み込みのコンピュート用パイプラインを初期化する。
 	};
 }

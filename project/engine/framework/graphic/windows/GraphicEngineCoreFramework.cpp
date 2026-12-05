@@ -7,6 +7,39 @@
 #include "graphics/interface/DirectXRenderFramework.h"
 #include "window/GameWindowManager.h"
 
+#include <cmath>
+
+void QFE::FRAMEWORK::ModelDrawQueue::DrawModel(const QFE::MATH::Vector3& position,
+	const QFE::MATH::Vector4& color, const std::string& modelName, PSOHandle pipeline) {
+	QFE::MATH::EulerTransform transform;
+	transform.translate = position;
+	// 位置だけを指定した場合は等倍・回転なしで、通常のシーンモデルと同様に影を扱う。
+	DrawModel(transform, color, modelName, true, true, pipeline);
+}
+
+void QFE::FRAMEWORK::ModelDrawQueue::DrawModel(const QFE::MATH::EulerTransform& transform,
+	const QFE::MATH::Vector4& color, const std::string& modelName, bool castShadow, bool receiveShadow,
+	PSOHandle pipeline) {
+	// 呼び出し元のローカル変数が描画前に破棄されても使えるよう、値で保持する。
+	requests_.push_back({ transform, color, modelName, castShadow, receiveShadow, pipeline });
+}
+
+void QFE::FRAMEWORK::ScreenDrawQueue::DrawImage(const QFE::MATH::Vector2& position,
+	const QFE::MATH::Vector2& size, const QFE::MATH::Vector4& color, const std::string& imageName) {
+	// 空の画像や無効な座標を描画パスへ渡さず、テクスチャの読み込みも省く。
+	if (imageName.empty() || !std::isfinite(position.x) || !std::isfinite(position.y) ||
+		!std::isfinite(size.x) || !std::isfinite(size.y) || size.x <= 0.0f || size.y <= 0.0f) return;
+	images_.push_back({ position, size, color, imageName });
+}
+
+void QFE::FRAMEWORK::ScreenDrawQueue::DrawText2D(const QFE::MATH::Vector2& position,
+	float fontSize, const QFE::MATH::Vector4& color, const std::string& text, const std::string& fontName) {
+	// 呼び出し元の文字列がフレーム途中で変わっても、登録時点の内容を使う。
+	if (text.empty() || fontName.empty() || !std::isfinite(position.x) || !std::isfinite(position.y) ||
+		!std::isfinite(fontSize) || fontSize <= 0.0f) return;
+	texts_.push_back({ position, fontSize, color, text, fontName });
+}
+
 std::unique_ptr<QFE::GRAPHIC::IGraphicEngine> QFE::FRAMEWORK::CreateGraphicEngine(
 	const QFE::WINDOW::IGameWindowManager& windowManager, const QFE::FRAMEWORK::GraphicEngineFeatureState& featureState,
 	uint32_t meshCapacity) {
@@ -34,15 +67,15 @@ std::unique_ptr<QFE::GRAPHIC::IGraphicEngine> QFE::FRAMEWORK::CreateGraphicEngin
 	if (featureState.isComputeEnabled && !graphicEngine->SetUpComputePipeline()) {
 		QFE_LOG("Warning: The compute pipeline is unavailable.");
 	}
-	if (featureState.isBuildInComputePipelineStateObjectsEnabled &&
-		!graphicEngine->SetUpBuildInComputePipelineStateObjects()) {
+	if (featureState.isBuiltInComputePipelineStateObjectsEnabled &&
+		!graphicEngine->SetUpBuiltInComputePipelineStateObjects()) {
 		QFE_LOG("Warning: The built-in compute pipeline state objects are unavailable.");
 	}
 	if (featureState.isRaytracingEnabled && !graphicEngine->SetUpRayTracingPipeline()) {
 		QFE_LOG("Warning: The ray tracing pipeline is unavailable.");
 	}
-	if (featureState.isBuildInPipelineStateObjectsEnabled &&
-		!graphicEngine->SetUpBuildInPipelineStateObjects()) {
+	if (featureState.isBuiltInPipelineStateObjectsEnabled &&
+		!graphicEngine->SetUpBuiltInPipelineStateObjects()) {
 		QFE_LOG("Warning: The built-in pipeline state objects are unavailable.");
 	}
 	if (featureState.isLineRenderingEnabled && !graphicEngine->SetUpLineRenderingPipeline()) {
@@ -71,7 +104,7 @@ bool QFE::FRAMEWORK::IsGraphicEngineFeatureAvailable(
 	case GraphicEngineFeature::BuiltInPipelineStateObjects:
 		return graphicEngine->AreBuiltInPipelineStateObjectsAvailable();
 	case GraphicEngineFeature::BuiltInComputePipelineStateObjects:
-		return graphicEngine->IsBuildInComputePipelineStateObjectsAvailable();
+		return graphicEngine->AreBuiltInComputePipelineStateObjectsAvailable();
 	case GraphicEngineFeature::LineRendering:
 		return graphicEngine->IsLineRenderingAvailable();
 	default:
@@ -81,12 +114,19 @@ bool QFE::FRAMEWORK::IsGraphicEngineFeatureAvailable(
 
 bool QFE::FRAMEWORK::CreateEditorSceneTexture(
 	QFE::GRAPHIC::IGraphicEngine* graphicEngine,
-	QFE::GRAPHIC::RenderTargetHandle& outRenderTargetHandle,
+	RenderTargetHandle& outRenderTargetHandle,
 	uintptr_t& outGuiTextureId, uint32_t width, uint32_t height) {
-	// リソースのハンドルは内部処理にのみ必要で、エディターに公開する必要はない。
+	// 描画先 ID の値は共通にし、Graphics の型は境界でだけ使う。
+	static_assert(static_cast<QFE::GRAPHIC::RenderTargetHandle>(RenderTargetHandle::SwapChain) ==
+		QFE::GRAPHIC::RenderTargetHandle::SwapChain);
+	static_assert(static_cast<QFE::GRAPHIC::RenderTargetHandle>(RenderTargetHandle::Invalid) ==
+		QFE::GRAPHIC::RenderTargetHandle::Invalid);
+	QFE::GRAPHIC::RenderTargetHandle target = QFE::GRAPHIC::RenderTargetHandle::Invalid;
 	QFE::GRAPHIC::DirectXResourceHandle resourceHandle = QFE::GRAPHIC::DirectXResourceHandle::Invalid;
-	return QFE::GRAPHIC::CreateEditorSceneTexture(
-		graphicEngine, outRenderTargetHandle, resourceHandle, outGuiTextureId, width, height);
+	if (!QFE::GRAPHIC::CreateEditorSceneTexture(
+		graphicEngine, target, resourceHandle, outGuiTextureId, width, height)) return false;
+	outRenderTargetHandle = static_cast<RenderTargetHandle>(target);
+	return true;
 }
 
 bool QFE::FRAMEWORK::PreDrawGraphicEngine(QFE::GRAPHIC::IGraphicEngine* graphicEngine) {

@@ -58,6 +58,9 @@ namespace QFE::FRAMEWORK {
 	void ShutdownWindowsQuickForgeEngineSystems(WindowsQuickForgeEngineSystems& systems);
 	/// @brief Windowsアプリケーション用のQuickForgeエンジンを初期化する関数。
 	void EngineInitialize(WindowsQuickForgeEngineSystems& systems, WindowsEngineResources& resources);
+	/// @brief 初期化済みのモデル用シェーダーペアに描画設定を組み合わせ、DrawModel で使う PSO を返す。
+	[[nodiscard]] PSOHandle CreateModelPSO(WindowsQuickForgeEngineSystems& systems, WindowsEngineResources& resources,
+		ShaderPairHandle shaderPair, ModelRasterizer rasterizer = ModelRasterizer::Solid);
 	/// @brief Windowsアプリケーション用のQuickForgeエンジンの描画前処理を行う関数。
 	void EnginePreDraw(WindowsQuickForgeEngineSystems& systems, WindowsEngineResources& resources,
 		RoomRegionProvider collectRoomRegions = nullptr);
@@ -69,5 +72,5 @@ namespace QFE::FRAMEWORK {
 	bool LoadTexture(
 		WindowsQuickForgeEngineSystems& systems,
 		const std::string& textureDir, const std::string& textureName,
-		std::map<std::string, QFE::GRAPHIC::DirectXResourceHandle>& textureHandles);
+		std::map<std::string, TextureHandle>& textureHandles);
 }
