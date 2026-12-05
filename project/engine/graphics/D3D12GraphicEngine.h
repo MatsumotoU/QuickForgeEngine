@@ -53,7 +53,7 @@ namespace QFE::GRAPHIC {
 	/// @brief DirectX12を使用したグラフィック機能のラッパー所持クラス
 	class D3D12GraphicEngine : public IGraphicEngine {
 	public:
-		/// @brief wndowsに依存したグラフィックエンジンです.描画ウィンドウのハンドルの引数に取ります.
+		/// @brief 描画先となる Windows ウィンドウのハンドルを受け取る。
 		explicit D3D12GraphicEngine(HWND hwnd);
 		~D3D12GraphicEngine() override;
 		D3D12GraphicEngine(const D3D12GraphicEngine&) = delete;
@@ -61,21 +61,11 @@ namespace QFE::GRAPHIC {
 		D3D12GraphicEngine(D3D12GraphicEngine&&) = delete;
 		D3D12GraphicEngine& operator=(D3D12GraphicEngine&&) = delete;
 
-		/// @brief どんな機能を使うにも必要な機能をたちあげます.
-		bool SetUpCoreSystem(uint32_t meshCapacity = 0);
+		/// @brief 共通の描画基盤を作り、シーン描画を使う場合は必要なリソースも初期化する。
+		bool Initialize(uint32_t meshCapacity, bool enableSceneRendering);
 		MeshManager& GetMeshManager() const;
-		/// @brief テクスチャローダーをたちあげます.
-		bool SetUpTextureLoader();
-		/// @brief コンピュートパイプラインをたちあげます.
-		bool SetUpComputePipeline();
-		/// @brief レイトレーシングパイプラインをたちあげます.
+		/// @brief 共通の描画基盤を初期化した後、DXR を使う処理から呼び出す。
 		bool SetUpRayTracingPipeline();
-		/// @brief ビルトインのパイプラインステートオブジェクトを生成します
-		bool SetUpBuildInPipelineStateObjects();
-		/// @brief ビルトインのコンピュートパイプラインステートオブジェクトを生成します
-		bool SetUpBuildInComputePipelineStateObjects();
-		/// @brief 線描画用のパイプラインをたちあげます.
-		bool SetUpLineRenderingPipeline();
 
 		/// @brief 描画の前処理を行います.描画の前に呼び出してください.
 		void PreDraw();
@@ -157,8 +147,10 @@ namespace QFE::GRAPHIC {
 		void ClearDepthStencil(DirectXResourceHandle depthStencilHandle);
 
 	private:
-		/// @brief DirectXCommonの名残.fenceの初期化以降の処理.
-		void LegacyInitialize(uint32_t width, uint32_t height);
+		// シーン描画で使うリソースの構築は、共通の描画基盤を用意した後に行う。
+		void InitializeTextureLoader();
+		void InitializeComputePipeline();
+		void InitializeLineRenderingPipeline();
 
 		HWND hwnd_;// ウィンドウハンドル
 		std::unique_ptr<DirectX12DebugCore> debugCore_;// DirectX12のデバッグコアクラス
@@ -187,14 +179,6 @@ namespace QFE::GRAPHIC {
 		DirectXResourceHandle depthStencilBufferHandle_ = DirectXResourceHandle::Invalid;// 深度ステンシルバッファのリソースハンドル
 
 		std::unique_ptr<RaytracingAccelerationStructure> accelerationStructure_; // レイトレーシング用の加速構造の管理クラス
-
-		bool isCoreSystemAvailable_ = false;
-		bool isTextureLoaderAvailable_ = false;
-		bool isComputePipelineAvailable_ = false;
-		bool isRayTracingPipelineAvailable_ = false;
-		bool areBuiltInPipelineStateObjectsAvailable_ = false;
-		bool isBuildInComputePipelineStateObjectsAvailable_ = false;
-		bool isLineRenderingAvailable_ = false;
 
 #if defined(QFE_MODE_DEBUG) || defined(QFE_MODE_DEVELOPMENT)
 		static constexpr std::size_t kMaxLineCount_ = 32768;

@@ -84,6 +84,11 @@ namespace QFE::GRAPHIC {
 		/// @brief PSOハンドルから各ルートパラメータが要求するビュータイプを取得します
 		std::vector<ViewTypeFlags> GetRootParameterViewTypes(const PSOHandle& psoHandle) const;
 		UINT GetRootParameterIndex(PSOHandle pso, const std::string& name) const;
+		/// @brief 共通のパイプライン管理クラスにビルトインの登録があるか確認する。
+		[[nodiscard]] bool HasBuiltInPipelineStateObjects() const noexcept {
+			return !builtInPairHandles_.empty();
+		}
+
 		/// @brief BuiltInのシェーダーペアと各情報からPSOハンドルを取得します
 		PSOHandle GetBuiltInPSOHandle(
 			BuiltInShaderPair builtInShaderPair, BlendMode blendMode,

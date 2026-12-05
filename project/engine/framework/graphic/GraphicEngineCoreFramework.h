@@ -1,5 +1,4 @@
 #pragma once
-#include "framework/graphic/GraphicEngineFeatureState.h"
 #include <cstdint>
 #include <memory>
 
@@ -14,10 +13,27 @@ namespace QFE::GRAPHIC {
 
 namespace QFE::FRAMEWORK {
 
-	/// @brief グラフィックエンジンを生成する関数.ウィンドウのハンドルを引数に取ります.
+	/// @brief GUI ツールをエンジンのシーン用シェーダーに依存させないため、用途を指定する。
+	enum class GraphicEngineUsage {
+		SceneRendering,
+		GuiOnly
+	};
+
+	/// @brief グラフィックエンジンで利用可否を確認できる機能の種類。
+	enum class GraphicEngineFeature {
+		CoreSystem,
+		TextureLoader,
+		ComputePipeline,
+		RayTracingPipeline,
+		BuiltInPipelineStateObjects,
+		BuiltInComputePipelineStateObjects,
+		LineRendering
+	};
+
+	/// @brief ウィンドウと用途に応じてグラフィックエンジンを生成する。
 	std::unique_ptr<QFE::GRAPHIC::IGraphicEngine> CreateGraphicEngine(
 		const QFE::WINDOW::IGameWindowManager& windowManager,
-		const QFE::FRAMEWORK::GraphicEngineFeatureState& featureState,
+		GraphicEngineUsage usage,
 		uint32_t meshCapacity = 0);
 
 	/// @brief 指定したグラフィック機能が初期化済みで利用可能かを取得します。

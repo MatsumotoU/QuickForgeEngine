@@ -8,7 +8,7 @@
 #include "window/GameWindowManager.h"
 
 std::unique_ptr<QFE::GRAPHIC::IGraphicEngine> QFE::FRAMEWORK::CreateGraphicEngine(
-	const QFE::WINDOW::IGameWindowManager& windowManager, const QFE::FRAMEWORK::GraphicEngineFeatureState& featureState,
+	const QFE::WINDOW::IGameWindowManager& windowManager, GraphicEngineUsage usage,
 	uint32_t meshCapacity) {
 
 	const auto* gameWindowManager =
@@ -24,29 +24,10 @@ std::unique_ptr<QFE::GRAPHIC::IGraphicEngine> QFE::FRAMEWORK::CreateGraphicEngin
 	}
 
 	auto graphicEngine = std::make_unique<QFE::GRAPHIC::D3D12GraphicEngine>(mainWindow);
-	if (!graphicEngine->SetUpCoreSystem(meshCapacity)) {
-		QFE_LOG("Error: Failed to set up the DirectX 12 core system.");
+	// Framework はウィンドウと用途を渡し、D3D12 の初期化順序はエンジン側に任せる。
+	if (!graphicEngine->Initialize(meshCapacity, usage == GraphicEngineUsage::SceneRendering)) {
+		QFE_LOG("Error: Failed to initialize the DirectX 12 graphics engine.");
 		return nullptr;
-	}
-	if (featureState.isTextureLoaderEnabled && !graphicEngine->SetUpTextureLoader()) {
-		QFE_LOG("Warning: The texture loader is unavailable.");
-	}
-	if (featureState.isComputeEnabled && !graphicEngine->SetUpComputePipeline()) {
-		QFE_LOG("Warning: The compute pipeline is unavailable.");
-	}
-	if (featureState.isBuildInComputePipelineStateObjectsEnabled &&
-		!graphicEngine->SetUpBuildInComputePipelineStateObjects()) {
-		QFE_LOG("Warning: The built-in compute pipeline state objects are unavailable.");
-	}
-	if (featureState.isRaytracingEnabled && !graphicEngine->SetUpRayTracingPipeline()) {
-		QFE_LOG("Warning: The ray tracing pipeline is unavailable.");
-	}
-	if (featureState.isBuildInPipelineStateObjectsEnabled &&
-		!graphicEngine->SetUpBuildInPipelineStateObjects()) {
-		QFE_LOG("Warning: The built-in pipeline state objects are unavailable.");
-	}
-	if (featureState.isLineRenderingEnabled && !graphicEngine->SetUpLineRenderingPipeline()) {
-		QFE_LOG("Warning: The line rendering pipeline is unavailable.");
 	}
 	return graphicEngine;
 }

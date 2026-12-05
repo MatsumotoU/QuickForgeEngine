@@ -29,10 +29,10 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
 	QFE::APPLICATION::ProjectGeneratorSystemCore engineSystems;
 	engineSystems.windowManager = QFE::FRAMEWORK::CreateWindowManager(
 		"Project Generator", 1280, 720);
-	QFE::FRAMEWORK::GraphicEngineFeatureState featureState;
+	// このツールは ImGui だけで描画するため、シーン用シェーダーの読み込みは不要。
 	engineSystems.graphicEngine = QFE::FRAMEWORK::CreateGraphicEngine(
 		*engineSystems.windowManager,
-		featureState);
+		QFE::FRAMEWORK::GraphicEngineUsage::GuiOnly);
 	engineSystems.guiManager =
 		QFE::FRAMEWORK::CreateGuiManager(
 			*engineSystems.graphicEngine, *engineSystems.windowManager);

@@ -41,7 +41,7 @@ D3D12GraphicEngine::~D3D12GraphicEngine() {
 	Shutdown();
 }
 
-bool QFE::GRAPHIC::D3D12GraphicEngine::SetUpCoreSystem(uint32_t meshCapacity) {
+bool QFE::GRAPHIC::D3D12GraphicEngine::Initialize(uint32_t meshCapacity, bool enableSceneRendering) {
 	if (IsCoreSystemAvailable()) {
 		return true;
 	}
@@ -63,7 +63,7 @@ bool QFE::GRAPHIC::D3D12GraphicEngine::SetUpCoreSystem(uint32_t meshCapacity) {
 		return false;
 	}
 
-	// コアシステムに属する機能だけを、このセットアップ時に生成する。
+	// スワップチェーンやデバイスなど、用途を問わず使う描画基盤を先に作る。
 	debugCore_ = std::make_unique<DirectX12DebugCore>();
 	directXDevice_ = std::make_unique<DirectXDevice>();
 	resourceContainer_ = std::make_unique<DirectXResourceContainer>();
@@ -173,8 +173,12 @@ bool QFE::GRAPHIC::D3D12GraphicEngine::SetUpCoreSystem(uint32_t meshCapacity) {
 	// Fenceの初期化
 	fence_->Initialize(directXDevice_->GetDevice());
 
-	// DirectXCommonの名残.フェンスの初期化以降の処理.
-	LegacyInitialize(width, height);
+	// 毎フレーム使う深度バッファを確保し、初期化が完了した時点でハンドルを公開する。
+	const DirectXResourceHandle depthStencilBufferHandle = CreateDepthStencilBuffer(width, height);
+	if (depthStencilBufferHandle == DirectXResourceHandle::Invalid) {
+		Shutdown();
+		return false;
+	}
 
 	// グラフィックパイプラインマネージャの初期化
 	GraphicPipelineManagerInitializeInfo graphicPipelineManagerInfo{};
@@ -197,20 +201,19 @@ bool QFE::GRAPHIC::D3D12GraphicEngine::SetUpCoreSystem(uint32_t meshCapacity) {
 	graphicPipelineManagerInfo.device = directXDevice_->GetDevice();
 	graphicPipelineManager_->Initialize(graphicPipelineManagerInfo);
 
-	isCoreSystemAvailable_ = true;
+	if (enableSceneRendering) {
+		// シーン用シェーダーとバッファは、描画基盤がそろってから従来の順序で準備する。
+		InitializeTextureLoader();
+		InitializeComputePipeline();
+		graphicPipelineManager_->CreateBuiltInPipelineStateObjects(directXDevice_->GetDevice());
+		InitializeLineRenderingPipeline();
+	}
+
+	depthStencilBufferHandle_ = depthStencilBufferHandle;
 	return true;
 }
 
-bool QFE::GRAPHIC::D3D12GraphicEngine::SetUpTextureLoader() {
-	if (IsTextureLoaderAvailable()) {
-		return true;
-	}
-	if (!IsCoreSystemAvailable()) {
-		QFE_LOG("D3D12GraphicEngine: Set up the core system before the texture loader.");
-		return false;
-	}
-
-	auto textureLoader = std::make_unique<TextureLoader>();
+void QFE::GRAPHIC::D3D12GraphicEngine::InitializeTextureLoader() {
 	// テクスチャ管理クラスの初期化
 	TextureLoaderInitializeInfo textureLoaderInfo{};
 	// テクスチャのリソース作成やSRV作成、データアップロードに必要な情報をTextureLoaderInitializeInfo構造体にセット
@@ -230,23 +233,13 @@ bool QFE::GRAPHIC::D3D12GraphicEngine::SetUpTextureLoader() {
 		[&](DirectXResourceHandle resourceHandle, const std::vector<D3D12_SUBRESOURCE_DATA>& subresources) {
 		resourceContainer_->UploadResource(resourceHandle, subresources, directXDevice_->GetDevice(), commandManager_->GetCommandList(D3D12_COMMAND_LIST_TYPE_DIRECT));
 		};
-	// テクスチャローダーを初期化
+	// 利用可否はポインターで判定するため、設定が済んでからメンバーに格納する。
+	auto textureLoader = std::make_unique<TextureLoader>();
 	textureLoader->Initialize(textureLoaderInfo);
 	textureLoader_ = std::move(textureLoader);
-	isTextureLoaderAvailable_ = true;
-	return true;
 }
 
-bool QFE::GRAPHIC::D3D12GraphicEngine::SetUpComputePipeline() {
-	if (IsComputePipelineAvailable()) {
-		return true;
-	}
-	if (!IsCoreSystemAvailable()) {
-		QFE_LOG("D3D12GraphicEngine: Set up the core system before the compute pipeline.");
-		return false;
-	}
-
-	auto computePipelineManager = std::make_unique<ComputePipelineManager>();
+void QFE::GRAPHIC::D3D12GraphicEngine::InitializeComputePipeline() {
 	// Computeパイプラインマネージャの初期化
 	ComputePipelineManagerInitializeInfo computePipelineManagerInfo{};
 	computePipelineManagerInfo.getRootParameterFunc =
@@ -256,11 +249,12 @@ bool QFE::GRAPHIC::D3D12GraphicEngine::SetUpComputePipeline() {
 	computePipelineManagerInfo.compileFunc =
 		[&](const std::wstring& filePath, const wchar_t* profile) { return shaderCompiler_->CompileShader(filePath, profile); };
 	computePipelineManagerInfo.device = directXDevice_->GetDevice();
+	auto computePipelineManager = std::make_unique<ComputePipelineManager>();
 	computePipelineManager->Initialize(computePipelineManagerInfo);
-	computePipelineManager_ = std::move(computePipelineManager);
-	isComputePipelineAvailable_ = true;
 
-	return true;
+	// ビルトインの Compute PSO まで準備してから、管理クラスを利用可能にする。
+	computePipelineManager->CreateBuiltInComputePSOs();
+	computePipelineManager_ = std::move(computePipelineManager);
 }
 
 bool QFE::GRAPHIC::D3D12GraphicEngine::SetUpRayTracingPipeline() {
@@ -296,47 +290,10 @@ bool QFE::GRAPHIC::D3D12GraphicEngine::SetUpRayTracingPipeline() {
 	shaderLibReflection_ = std::move(shaderLibReflection);
 	rayTracingPipelineManager_ = std::move(rayTracingPipelineManager);
 	accelerationStructure_ = std::move(accelerationStructure);
-	isRayTracingPipelineAvailable_ = true;
 	return true;
 }
 
-bool QFE::GRAPHIC::D3D12GraphicEngine::SetUpBuildInPipelineStateObjects() {
-	if (AreBuiltInPipelineStateObjectsAvailable()) {
-		return true;
-	}
-	// BuiltInのPSOを生成する
-	if (IsCoreSystemAvailable()) {
-		graphicPipelineManager_->CreateBuiltInPipelineStateObjects(directXDevice_->GetDevice());
-		areBuiltInPipelineStateObjectsAvailable_ = true;
-		return true;
-	}
-	return false;
-}
-
-bool QFE::GRAPHIC::D3D12GraphicEngine::SetUpBuildInComputePipelineStateObjects() {
-	if(IsBuildInComputePipelineStateObjectsAvailable()) {
-		return true;
-	}
-
-	// BuiltInのComputePSOを生成する
-	if(IsComputePipelineAvailable()) {
-		computePipelineManager_->CreateBuildInComputePSOs();
-		isBuildInComputePipelineStateObjectsAvailable_ = true;
-		return true;
-	}
-	QFE_LOG("D3D12GraphicEngine: Set up the compute pipeline before its built-in PSOs.");
-	return false;
-}
-
-bool QFE::GRAPHIC::D3D12GraphicEngine::SetUpLineRenderingPipeline() {
-	if (IsLineRenderingAvailable()) {
-		return true;
-	}
-	if (!IsCoreSystemAvailable()) {
-		QFE_LOG("D3D12GraphicEngine: Set up the core system before the line rendering pipeline.");
-		return false;
-	}
-
+void QFE::GRAPHIC::D3D12GraphicEngine::InitializeLineRenderingPipeline() {
 	// ワールド空間の線は、通常のラスタライズ描画用PSOで作成する。
 	ShaderPairElement lineShaderPairElement{};
 	lineShaderPairElement.vsDirName = "engine/resources/shaders/vs/";
@@ -364,8 +321,6 @@ bool QFE::GRAPHIC::D3D12GraphicEngine::SetUpLineRenderingPipeline() {
 		directXDevice_->GetDevice(), kMaxLineCount_ * 2 * sizeof(LineVertex));
 	resourceContainer_->SetResourceStrideInBytes(lineVertexBufferHandle_, sizeof(LineVertex));
 	resourceContainer_->MapResource(lineVertexBufferHandle_);
-	isLineRenderingAvailable_ = true;
-	return true;
 }
 
 void D3D12GraphicEngine::PreDraw() {
@@ -529,12 +484,7 @@ void D3D12GraphicEngine::Shutdown() {
 		directXDevice_->Shutdown();
 	}
 
-	isLineRenderingAvailable_ = false;
-	areBuiltInPipelineStateObjectsAvailable_ = false;
-	isRayTracingPipelineAvailable_ = false;
-	isComputePipelineAvailable_ = false;
-	isTextureLoaderAvailable_ = false;
-	isCoreSystemAvailable_ = false;
+	// 描画データの破棄と同時に、利用判定に使うハンドルも無効化する。
 	lineVertices_.clear();
 	lineVertexBufferHandle_ = DirectXResourceHandle::Invalid;
 	linePsoHdrHandle_ = PSOHandle::Invalid;
@@ -566,31 +516,38 @@ QFE::GRAPHIC::InternalApiType QFE::GRAPHIC::D3D12GraphicEngine::GetInternalApiTy
 }
 
 bool QFE::GRAPHIC::D3D12GraphicEngine::IsCoreSystemAvailable() const noexcept {
-	return isCoreSystemAvailable_;
+	// 深度バッファのハンドルは初期化の最後に格納し、終了時には無効化する。
+	return depthStencilBufferHandle_ != DirectXResourceHandle::Invalid;
 }
 
 bool QFE::GRAPHIC::D3D12GraphicEngine::IsTextureLoaderAvailable() const noexcept {
-	return isTextureLoaderAvailable_;
+	return textureLoader_ != nullptr;
 }
 
 bool QFE::GRAPHIC::D3D12GraphicEngine::IsComputePipelineAvailable() const noexcept {
-	return isComputePipelineAvailable_;
+	return computePipelineManager_ != nullptr;
 }
 
 bool QFE::GRAPHIC::D3D12GraphicEngine::IsRayTracingPipelineAvailable() const noexcept {
-	return isRayTracingPipelineAvailable_;
+	// DXR の描画にはパイプラインとアクセラレーション構造体の両方が必要。
+	return rayTracingPipelineManager_ != nullptr && accelerationStructure_ != nullptr;
 }
 
 bool QFE::GRAPHIC::D3D12GraphicEngine::AreBuiltInPipelineStateObjectsAvailable() const noexcept {
-	return areBuiltInPipelineStateObjectsAvailable_;
+	return graphicPipelineManager_ != nullptr && graphicPipelineManager_->HasBuiltInPipelineStateObjects();
 }
 
 bool QFE::GRAPHIC::D3D12GraphicEngine::IsLineRenderingAvailable() const noexcept {
-	return isLineRenderingAvailable_;
+	// 線は描画先の形式に応じて PSO を選ぶため、各形式と頂点バッファのハンドルを確認する。
+	return lineVertexBufferHandle_ != DirectXResourceHandle::Invalid &&
+		linePsoHdrHandle_ != PSOHandle::Invalid &&
+		linePsoSrgbHandle_ != PSOHandle::Invalid &&
+		linePsoUnormHandle_ != PSOHandle::Invalid;
 }
 
 bool QFE::GRAPHIC::D3D12GraphicEngine::IsBuildInComputePipelineStateObjectsAvailable() const noexcept {
-	return isBuildInComputePipelineStateObjectsAvailable_;
+	// Compute の管理クラスはビルトイン PSO を生成した後に格納する。
+	return IsComputePipelineAvailable();
 }
 
 DirectXDevice* QFE::GRAPHIC::D3D12GraphicEngine::GetDirectXDevice() const {
@@ -683,10 +640,6 @@ RaytracingAccelerationStructure* QFE::GRAPHIC::D3D12GraphicEngine::GetRaytracing
 DirectXResourceHandle QFE::GRAPHIC::D3D12GraphicEngine::GetDepthStencilBufferHandle() const {
 	assert(depthStencilBufferHandle_ != DirectXResourceHandle::Invalid);
 	return depthStencilBufferHandle_;
-}
-
-void D3D12GraphicEngine::LegacyInitialize(uint32_t width, uint32_t height) {
-	depthStencilBufferHandle_ = CreateDepthStencilBuffer(width, height);
 }
 
 DirectXResourceHandle QFE::GRAPHIC::D3D12GraphicEngine::CreateDepthStencilBuffer(uint32_t width, uint32_t height) {

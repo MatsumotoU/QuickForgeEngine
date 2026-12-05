@@ -54,7 +54,7 @@ namespace QFE::GRAPHIC {
 		bool GetThreadGroupSize(const ComputePSOHandle& handle, UINT& sizeX, UINT& sizeY, UINT& sizeZ) const;
 
 		/// @brief ビルトインのコンピュートパイプラインステートオブジェクトを生成します
-		void CreateBuildInComputePSOs();
+		void CreateBuiltInComputePSOs();
 		/// @brief ビルトインのコンピュートパイプラインステートオブジェクトのハンドルを取得します
 		ComputePSOHandle GetBuiltInComputePSOHandle(BuiltInComputePSOType type) const;
 

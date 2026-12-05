@@ -518,16 +518,9 @@ bool QFE::FRAMEWORK::CreateWindowsQuickForgeEngineSystems(
 		QFE_REPORT_SYSTEM_ERROR("Failed to create GameWindowManager.",QFE::SystemError::Abort);
 		return false;
 	}
-	// ウィンドウのハンドルを取得してグラフィックエンジンを初期化
-	QFE::FRAMEWORK::GraphicEngineFeatureState graphicFeatures;
-	graphicFeatures.isTextureLoaderEnabled = true;
-	graphicFeatures.isComputeEnabled = true;
-	// 通常描画はG-bufferとCSで完結するため、DXRの初期化は要求しない。
-	graphicFeatures.isBuildInPipelineStateObjectsEnabled = true;
-	graphicFeatures.isBuildInComputePipelineStateObjectsEnabled = true;
-	graphicFeatures.isLineRenderingEnabled = true;
-	outSystems.graphicEngine =
-		QFE::FRAMEWORK::CreateGraphicEngine(*outSystems.windowManager, graphicFeatures, meshCapacity);
+	// ゲームとエディターは共通のシーン描画を使うため、必要な機能の初期化はエンジンに任せる。
+	outSystems.graphicEngine = QFE::FRAMEWORK::CreateGraphicEngine(
+		*outSystems.windowManager, QFE::FRAMEWORK::GraphicEngineUsage::SceneRendering, meshCapacity);
 	// グラフィックエンジンの初期化に失敗した場合はエラーを報告して終了
 	if(outSystems.graphicEngine == nullptr) {
 		QFE_REPORT_SYSTEM_ERROR("Failed to create D3D12GraphicEngine.",QFE::SystemError::Abort);
