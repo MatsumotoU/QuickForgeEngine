@@ -16,6 +16,11 @@ namespace QFE::FRAMEWORK {
 		return it == states_.end() ? 0.0f : it->second->GetFadeAlpha();
 	}
 
+	bool SceneChangeTransitionSystem::IsFadingOut(uint64_t sceneId) const {
+		const auto it = states_.find(sceneId);
+		return it != states_.end() && dynamic_cast<const FadeOutSceneState*>(it->second.get()) != nullptr;
+	}
+
 	void SceneChangeTransitionSystem::Update(SCENE::SceneManager& sceneManager, float deltaTime, uint64_t sceneId) {
 		if (sceneManager.GetSceneEntityManager(sceneId) == nullptr) return;
 		auto& state = states_[sceneId];

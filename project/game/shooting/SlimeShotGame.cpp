@@ -31,6 +31,7 @@
 
 #include "framework/application/WindowsEngineFramework.h"
 #include "framework/scene/SceneCoreFramework.h"
+#include "components/MovieComponent.h"
 #include "components/ObjectInfoComponent.h"
 #include "components/TransformComponent.h"
 #include "ecs/component/StaticComponentRegistry.h"
@@ -74,13 +75,22 @@ bool QFE::GAME::SlimeShotGame::RegisterGameComponents(StaticComponentRegistry& r
 }
 
 void QFE::GAME::SlimeShotGame::UpdateGame(float deltaTime) {
+	auto& scene = *systems.sceneManager;
+	auto& entities = QFE::FRAMEWORK::GetSceneEntities(scene);
+	if (QFE::FRAMEWORK::IsMainSceneCurrent(scene) && systems.sceneChangeTransition.IsFadingOut()) {
+		// クリアムービー終了後も、シーンが切り替わるまでは敵弾とポーズで遷移を妨げない。
+		bool finishedMovie = false;
+		entities.Each<QFE::SCENE::MovieComponent>([&](uint32_t, const QFE::SCENE::MovieComponent& movie) {
+			if (movie.enabled && movie.completed && !movie.nextScene.empty()) finishedMovie = true;
+		});
+		if (finishedMovie) return;
+	}
 	QFE::GAMESYSTEM::UpdateTitleMenu(systems, resources);
 	QFE::GAMESYSTEM::UpdatePauseMenu(systems, resources);
 	if (resources.gamePaused) return;
 	// ムービーが動かす位置を通常の戦闘処理が上書きしないようにする。
 	if (QFE::FRAMEWORK::HasActiveMovie(*systems.sceneManager)) return;
 	// イベントなどで前フレームに HP が 0 になった場合も死亡画面へ移る。
-	auto& entities = QFE::FRAMEWORK::GetSceneEntities(*systems.sceneManager);
 	std::vector<uint32_t> defeatedPlayers;
 	entities.Each<QFE::STG::StatusComponent>([&](uint32_t id, QFE::STG::StatusComponent& status) {
 		const auto* info = entities.GetComponentPtr<QFE::SCENE::ObjectInfoComponent>(id);

@@ -1,5 +1,6 @@
 #include "game/shooting/menu/PauseMenuComponent.h"
 #include "game/shooting/menu/TitleMenuComponent.h"
+#include "game/shooting/combat/StatusComponent.h"
 #include "game/shooting/room/RoomComponent.h"
 #include "game/shooting/SlimeShotGame.h"
 #include "framework/application/WindowsEngineFramework.h"
@@ -212,5 +213,57 @@ int main() {
 	FRAMEWORK::UpdateWindowsSceneSystems(systems, resources, 0.6f);
 	assert(!resources.gamePaused && !resources.pauseReturningTitle);
 	assert(systems.sceneManager->GetSceneEntityManager(overlay) == nullptr);
+	assert(FRAMEWORK::GetScenePath(*systems.sceneManager).find("TitleScene.scene") != std::string::npos);
+
+	// 本編のボスを実際に入室時の球で倒し、クリアムービーを経由してタイトルへ戻る。
+	assert(systems.sceneManager->ReplaceScene(SCENE::MainSceneId, "game-projects/slime-shot/assets/scenes/MainGameScene.scene"));
+	const auto findByName = [&](const char* name) {
+		uint32_t result = UINT32_MAX;
+		entities.Each<SCENE::ObjectInfoComponent>([&](uint32_t id, SCENE::ObjectInfoComponent& info) {
+			if (info.name == name) result = id;
+		});
+		assert(result != UINT32_MAX);
+		return result;
+	};
+	const auto playerId = findByName("Player");
+	const auto bossId = findByName("PlaceholderBoss");
+	const auto roomId = findByName("BossRoom");
+	const auto doorId = findByName("BossRoomDoor");
+	const auto clearMovieId = findByName("BossClearMovie");
+	const auto fadeId = findByName("BossClearFade");
+	inputPtr->key = UINT32_MAX;
+	FRAMEWORK::UpdateWindowsSceneSystems(systems, resources, 3.0f);
+	game.UpdateGame(0.016f);
+	assert(!entities.GetComponent<STG::RoomComponent>(roomId).started);
+	assert(!FRAMEWORK::HasActiveMovie(*systems.sceneManager));
+	assert(entities.GetComponent<SCENE::TransformComponent>(doorId).transform.translate.y > 0.0f);
+	assert(entities.GetComponent<SCENE::MaterialComponent>(fadeId).albedoColor.w == 0.0f);
+
+	// 撃破に必要な回数だけ短縮して、入室と初弾の命中はゲーム本体の更新で進める。
+	entities.GetComponent<STG::StatusComponent>(bossId).health = 1;
+	entities.GetComponent<SCENE::TransformComponent>(playerId).transform.translate = { 47.3f, 0.0f, 0.0f };
+	constexpr float frameTime = 1.0f / 60.0f;
+	for (int frame = 0; frame < 120 && !FRAMEWORK::HasActiveMovie(*systems.sceneManager); ++frame) {
+		game.UpdateGame(frameTime);
+		FRAMEWORK::UpdateWindowsSceneSystems(systems, resources, frameTime);
+		entities.EndFrame();
+	}
+	const auto& bossRoom = entities.GetComponent<STG::RoomComponent>(roomId);
+	assert(bossRoom.combatStarted && bossRoom.combatBallLaunched && bossRoom.cleared);
+	assert(!entities.IsActiveEntity(bossId) && entities.GetComponent<SCENE::MovieComponent>(clearMovieId).playing);
+	assert(entities.GetComponent<SCENE::TransformComponent>(doorId).transform.translate.y == 0.0f);
+	assert(!FRAMEWORK::IsGameActionEnabled(*systems.sceneManager, "Up"));
+	FRAMEWORK::UpdateWindowsSceneSystems(systems, resources, 0.7f);
+	assert(entities.GetComponent<SCENE::TransformComponent>(playerId).transform.translate.y > 0.0f);
+	FRAMEWORK::UpdateWindowsSceneSystems(systems, resources, 1.6f);
+	const float fadeAlpha = entities.GetComponent<SCENE::MaterialComponent>(fadeId).albedoColor.w;
+	assert(entities.GetComponent<SCENE::MovieComponent>(clearMovieId).playing && fadeAlpha > 0.0f && fadeAlpha < 1.0f);
+	FRAMEWORK::UpdateWindowsSceneSystems(systems, resources, 1.0f);
+	assert(entities.GetComponent<SCENE::MovieComponent>(clearMovieId).completed);
+	// ムービーが終わってからシーンが切り替わるまでの間もポーズを開けない。
+	inputPtr->key = DIK_ESCAPE;
+	game.UpdateGame(frameTime);
+	assert(!resources.gamePaused);
+	FRAMEWORK::UpdateWindowsSceneSystems(systems, resources, 1.0f);
 	assert(FRAMEWORK::GetScenePath(*systems.sceneManager).find("TitleScene.scene") != std::string::npos);
 }

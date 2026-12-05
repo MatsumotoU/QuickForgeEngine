@@ -516,7 +516,7 @@
                             "z": 0.0
                         },
                         "scale": {
-                            "x": 100.0,
+                            "x": 130.0,
                             "y": 1.0,
                             "z": 100.0
                         },
@@ -12677,6 +12677,932 @@
                 }
             },
             "id": 277
+        },
+        {
+            "components": {
+                "AABBColliderComponent": {
+                    "collisionGroup": "",
+                    "halfExtents": {
+                        "x": 0.5,
+                        "y": 0.5,
+                        "z": 1.5
+                    },
+                    "mask": 0
+                },
+                "MaterialComponent": {
+                    "albedoColor": {
+                        "w": 1.0,
+                        "x": 0.44999998807907104,
+                        "y": 0.15000000596046448,
+                        "z": 0.6000000238418579
+                    },
+                    "metallic": 0,
+                    "smoothness": 0,
+                    "uvTransform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        }
+                    }
+                },
+                "ModelRenderComponent": {
+                    "modelName": "Primitive/Box",
+                    "textureName": ""
+                },
+                "ObjectInfoComponent": {
+                    "hierarchyGroup": "Doors",
+                    "name": "BossRoomDoor",
+                    "tags": [
+                        "Default"
+                    ],
+                    "uuid": "c4b726bf-a045-43d3-98e2-fd329374a6ad"
+                },
+                "ShaderComponent": {
+                    "castShadow": true,
+                    "receiveShadow": true
+                },
+                "TransformComponent": {
+                    "transform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0,
+                            "z": 3.0
+                        },
+                        "translate": {
+                            "x": 46.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        }
+                    }
+                }
+            },
+            "id": 278
+        },
+        {
+            "components": {
+                "AABBColliderComponent": {
+                    "collisionGroup": "",
+                    "halfExtents": {
+                        "x": 2.0,
+                        "y": 0.5,
+                        "z": 0.5
+                    },
+                    "mask": 0
+                },
+                "MaterialComponent": {
+                    "albedoColor": {
+                        "w": 1.0,
+                        "x": 0.19369947910308838,
+                        "y": 0.07598039507865906,
+                        "z": 0.25
+                    },
+                    "metallic": 0,
+                    "smoothness": 0,
+                    "uvTransform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        }
+                    }
+                },
+                "ModelRenderComponent": {
+                    "modelName": "Primitive/Box",
+                    "textureName": ""
+                },
+                "ObjectInfoComponent": {
+                    "hierarchyGroup": "GameMap",
+                    "name": "BossPassageWallNorth",
+                    "tags": [
+                        "Default"
+                    ],
+                    "uuid": "37eb646f-19dc-4862-b9aa-b27e7b45cc8c"
+                },
+                "ShaderComponent": {
+                    "castShadow": true,
+                    "receiveShadow": true
+                },
+                "TransformComponent": {
+                    "transform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 4.0,
+                            "y": 1.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 44.0,
+                            "y": 0.0,
+                            "z": 2.0
+                        }
+                    }
+                }
+            },
+            "id": 279
+        },
+        {
+            "components": {
+                "AABBColliderComponent": {
+                    "collisionGroup": "",
+                    "halfExtents": {
+                        "x": 2.0,
+                        "y": 0.5,
+                        "z": 0.5
+                    },
+                    "mask": 0
+                },
+                "MaterialComponent": {
+                    "albedoColor": {
+                        "w": 1.0,
+                        "x": 0.19369947910308838,
+                        "y": 0.07598039507865906,
+                        "z": 0.25
+                    },
+                    "metallic": 0,
+                    "smoothness": 0,
+                    "uvTransform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        }
+                    }
+                },
+                "ModelRenderComponent": {
+                    "modelName": "Primitive/Box",
+                    "textureName": ""
+                },
+                "ObjectInfoComponent": {
+                    "hierarchyGroup": "GameMap",
+                    "name": "BossPassageWallSouth",
+                    "tags": [
+                        "Default"
+                    ],
+                    "uuid": "cdd0e69f-5757-432d-9908-fb945c6c03d9"
+                },
+                "ShaderComponent": {
+                    "castShadow": true,
+                    "receiveShadow": true
+                },
+                "TransformComponent": {
+                    "transform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 4.0,
+                            "y": 1.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 44.0,
+                            "y": 0.0,
+                            "z": -2.0
+                        }
+                    }
+                }
+            },
+            "id": 280
+        },
+        {
+            "components": {
+                "AABBColliderComponent": {
+                    "collisionGroup": "",
+                    "halfExtents": {
+                        "x": 0.5,
+                        "y": 0.5,
+                        "z": 3.25
+                    },
+                    "mask": 0
+                },
+                "MaterialComponent": {
+                    "albedoColor": {
+                        "w": 1.0,
+                        "x": 0.19369947910308838,
+                        "y": 0.07598039507865906,
+                        "z": 0.25
+                    },
+                    "metallic": 0,
+                    "smoothness": 0,
+                    "uvTransform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        }
+                    }
+                },
+                "ModelRenderComponent": {
+                    "modelName": "Primitive/Box",
+                    "textureName": ""
+                },
+                "ObjectInfoComponent": {
+                    "hierarchyGroup": "GameMap",
+                    "name": "BossRoomFrontWallNorth",
+                    "tags": [
+                        "Default"
+                    ],
+                    "uuid": "ce0691be-b524-469c-9c46-ae90aae29c17"
+                },
+                "ShaderComponent": {
+                    "castShadow": true,
+                    "receiveShadow": true
+                },
+                "TransformComponent": {
+                    "transform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0,
+                            "z": 6.5
+                        },
+                        "translate": {
+                            "x": 46.0,
+                            "y": 0.0,
+                            "z": 4.75
+                        }
+                    }
+                }
+            },
+            "id": 281
+        },
+        {
+            "components": {
+                "AABBColliderComponent": {
+                    "collisionGroup": "",
+                    "halfExtents": {
+                        "x": 0.5,
+                        "y": 0.5,
+                        "z": 3.25
+                    },
+                    "mask": 0
+                },
+                "MaterialComponent": {
+                    "albedoColor": {
+                        "w": 1.0,
+                        "x": 0.19369947910308838,
+                        "y": 0.07598039507865906,
+                        "z": 0.25
+                    },
+                    "metallic": 0,
+                    "smoothness": 0,
+                    "uvTransform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        }
+                    }
+                },
+                "ModelRenderComponent": {
+                    "modelName": "Primitive/Box",
+                    "textureName": ""
+                },
+                "ObjectInfoComponent": {
+                    "hierarchyGroup": "GameMap",
+                    "name": "BossRoomFrontWallSouth",
+                    "tags": [
+                        "Default"
+                    ],
+                    "uuid": "9f8c7a40-ea62-4049-8d01-171062e6949a"
+                },
+                "ShaderComponent": {
+                    "castShadow": true,
+                    "receiveShadow": true
+                },
+                "TransformComponent": {
+                    "transform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0,
+                            "z": 6.5
+                        },
+                        "translate": {
+                            "x": 46.0,
+                            "y": 0.0,
+                            "z": -4.75
+                        }
+                    }
+                }
+            },
+            "id": 282
+        },
+        {
+            "components": {
+                "AABBColliderComponent": {
+                    "collisionGroup": "",
+                    "halfExtents": {
+                        "x": 6.75,
+                        "y": 0.5,
+                        "z": 0.5
+                    },
+                    "mask": 0
+                },
+                "MaterialComponent": {
+                    "albedoColor": {
+                        "w": 1.0,
+                        "x": 0.19369947910308838,
+                        "y": 0.07598039507865906,
+                        "z": 0.25
+                    },
+                    "metallic": 0,
+                    "smoothness": 0,
+                    "uvTransform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        }
+                    }
+                },
+                "ModelRenderComponent": {
+                    "modelName": "Primitive/Box",
+                    "textureName": ""
+                },
+                "ObjectInfoComponent": {
+                    "hierarchyGroup": "GameMap",
+                    "name": "BossRoomNorthWall",
+                    "tags": [
+                        "Default"
+                    ],
+                    "uuid": "d35c2296-6421-4982-bd29-d4f23c3ae212"
+                },
+                "ShaderComponent": {
+                    "castShadow": true,
+                    "receiveShadow": true
+                },
+                "TransformComponent": {
+                    "transform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 13.5,
+                            "y": 1.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 53.25,
+                            "y": 0.0,
+                            "z": 7.5
+                        }
+                    }
+                }
+            },
+            "id": 283
+        },
+        {
+            "components": {
+                "AABBColliderComponent": {
+                    "collisionGroup": "",
+                    "halfExtents": {
+                        "x": 6.75,
+                        "y": 0.5,
+                        "z": 0.5
+                    },
+                    "mask": 0
+                },
+                "MaterialComponent": {
+                    "albedoColor": {
+                        "w": 1.0,
+                        "x": 0.19369947910308838,
+                        "y": 0.07598039507865906,
+                        "z": 0.25
+                    },
+                    "metallic": 0,
+                    "smoothness": 0,
+                    "uvTransform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        }
+                    }
+                },
+                "ModelRenderComponent": {
+                    "modelName": "Primitive/Box",
+                    "textureName": ""
+                },
+                "ObjectInfoComponent": {
+                    "hierarchyGroup": "GameMap",
+                    "name": "BossRoomSouthWall",
+                    "tags": [
+                        "Default"
+                    ],
+                    "uuid": "8028a8dd-32c4-4be5-803f-d20b19c57b59"
+                },
+                "ShaderComponent": {
+                    "castShadow": true,
+                    "receiveShadow": true
+                },
+                "TransformComponent": {
+                    "transform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 13.5,
+                            "y": 1.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 53.25,
+                            "y": 0.0,
+                            "z": -7.5
+                        }
+                    }
+                }
+            },
+            "id": 284
+        },
+        {
+            "components": {
+                "AABBColliderComponent": {
+                    "collisionGroup": "",
+                    "halfExtents": {
+                        "x": 0.5,
+                        "y": 0.5,
+                        "z": 8.0
+                    },
+                    "mask": 0
+                },
+                "MaterialComponent": {
+                    "albedoColor": {
+                        "w": 1.0,
+                        "x": 0.19369947910308838,
+                        "y": 0.07598039507865906,
+                        "z": 0.25
+                    },
+                    "metallic": 0,
+                    "smoothness": 0,
+                    "uvTransform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        }
+                    }
+                },
+                "ModelRenderComponent": {
+                    "modelName": "Primitive/Box",
+                    "textureName": ""
+                },
+                "ObjectInfoComponent": {
+                    "hierarchyGroup": "GameMap",
+                    "name": "BossRoomBackWall",
+                    "tags": [
+                        "Default"
+                    ],
+                    "uuid": "b2f8cf9b-02df-4303-8813-e661ecb885d6"
+                },
+                "ShaderComponent": {
+                    "castShadow": true,
+                    "receiveShadow": true
+                },
+                "TransformComponent": {
+                    "transform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0,
+                            "z": 16.0
+                        },
+                        "translate": {
+                            "x": 60.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        }
+                    }
+                }
+            },
+            "id": 285
+        },
+        {
+            "components": {
+                "DamageMotionComponent": {
+                    "duration": 0.3499999940395355,
+                    "enabled": true,
+                    "flashFrequency": 10,
+                    "recoilAngle": 0.25
+                },
+                "EnemyAttackComponent": {
+                    "bulletAsset": "entities/EnemyBullet.entity",
+                    "enabled": true,
+                    "shotInterval": 1.6
+                },
+                "MaterialComponent": {
+                    "albedoColor": {
+                        "w": 1.0,
+                        "x": 0.94,
+                        "y": 0.35,
+                        "z": 0.09
+                    },
+                    "metallic": 0,
+                    "smoothness": 0,
+                    "uvTransform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        }
+                    }
+                },
+                "ModelRenderComponent": {
+                    "modelName": "Primitive/Sphere",
+                    "textureName": ""
+                },
+                "ObjectInfoComponent": {
+                    "hierarchyGroup": "Enemies",
+                    "name": "PlaceholderBoss",
+                    "tags": [
+                        "Enemy"
+                    ],
+                    "uuid": "dce413b1-fd9b-4a05-a45d-f6fe5a0c2338"
+                },
+                "ShaderComponent": {
+                    "castShadow": true,
+                    "receiveShadow": true
+                },
+                "SphereColliderComponent": {
+                    "collisionGroup": "",
+                    "mask": 0,
+                    "onCollisionEnterScriptFunctionName": "",
+                    "radius": 1
+                },
+                "StatusComponent": {
+                    "attackPower": 1,
+                    "health": 6
+                },
+                "TransformComponent": {
+                    "transform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 2.0,
+                            "y": 2.0,
+                            "z": 2.0
+                        },
+                        "translate": {
+                            "x": 56.0,
+                            "y": 0.5,
+                            "z": 2.0
+                        }
+                    }
+                }
+            },
+            "id": 286
+        },
+        {
+            "components": {
+                "MaterialComponent": {
+                    "albedoColor": {
+                        "w": 0.0,
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "metallic": 0,
+                    "smoothness": 0,
+                    "uvTransform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        }
+                    }
+                },
+                "ObjectInfoComponent": {
+                    "hierarchyGroup": "Movies",
+                    "name": "BossClearFade",
+                    "tags": [
+                        "Default"
+                    ],
+                    "uuid": "4dabe605-7e04-4e1e-a052-5d896f43a12e"
+                },
+                "SpriteRenderComponent": {
+                    "drawOrder": 100,
+                    "textureName": "",
+                    "visible": true
+                },
+                "TransformComponent": {
+                    "transform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 1280.0,
+                            "y": 720.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 640.0,
+                            "y": 360.0,
+                            "z": 0.0
+                        }
+                    }
+                }
+            },
+            "id": 287
+        },
+        {
+            "components": {
+                "EventComponent": {
+                    "loop": false,
+                    "playOnStart": false,
+                    "playbackSpeed": 1,
+                    "requestFlags": 0,
+                    "tracks": [
+                        {
+                            "component": "TransformComponent",
+                            "interpolation": "Linear",
+                            "keyframes": [
+                                {
+                                    "time": 0,
+                                    "value": 0
+                                },
+                                {
+                                    "time": 0.25,
+                                    "value": 0
+                                },
+                                {
+                                    "time": 0.55,
+                                    "value": 0.95
+                                },
+                                {
+                                    "time": 0.75,
+                                    "value": 1.2
+                                },
+                                {
+                                    "time": 0.95,
+                                    "value": 0.95
+                                },
+                                {
+                                    "time": 1.25,
+                                    "value": 0
+                                }
+                            ],
+                            "property": "transform.translate.y",
+                            "targetUuid": "4774e2ca-1417-4d87-acf8-62acc7ea65b7"
+                        },
+                        {
+                            "component": "MaterialComponent",
+                            "interpolation": "Linear",
+                            "keyframes": [
+                                {
+                                    "time": 0,
+                                    "value": 0
+                                },
+                                {
+                                    "time": 1.8,
+                                    "value": 0
+                                },
+                                {
+                                    "time": 2.8,
+                                    "value": 1
+                                }
+                            ],
+                            "property": "albedoColor.w",
+                            "targetUuid": "4dabe605-7e04-4e1e-a052-5d896f43a12e"
+                        }
+                    ]
+                },
+                "MovieComponent": {
+                    "duration": 2.8,
+                    "enabled": true,
+                    "movieCommands": [],
+                    "nextScene": "TitleScene.scene",
+                    "playOnStart": false,
+                    "request": false,
+                    "skipActionName": "MovieSkip"
+                },
+                "ObjectInfoComponent": {
+                    "hierarchyGroup": "Movies",
+                    "name": "BossClearMovie",
+                    "tags": [
+                        "Default"
+                    ],
+                    "uuid": "d18db833-5d6e-46d7-b490-18f96d69cffb"
+                }
+            },
+            "id": 288
+        },
+        {
+            "components": {
+                "ObjectInfoComponent": {
+                    "hierarchyGroup": "CameraRooms",
+                    "name": "BossRoom",
+                    "tags": [
+                        "Default"
+                    ],
+                    "uuid": "67ed4cf1-f9ba-4582-8c0a-13516fc858c6"
+                },
+                "RoomComponent": {
+                    "ballLandingHalfExtents": {
+                        "x": 3.0,
+                        "y": 4.0
+                    },
+                    "ballLandingOffset": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "cameraEnabled": true,
+                    "cameraOffset": {
+                        "x": 0.0,
+                        "y": 23.0,
+                        "z": -18.0
+                    },
+                    "clearMovie": "d18db833-5d6e-46d7-b490-18f96d69cffb",
+                    "doorCloseDelay": 0.5,
+                    "doorCloseDuration": 0.30000001192092896,
+                    "doorOpenDuration": 0.5,
+                    "doors": [
+                        {
+                            "entity": "c4b726bf-a045-43d3-98e2-fd329374a6ad",
+                            "openOffset": {
+                                "x": 0.0,
+                                "y": 4.0,
+                                "z": 0.0
+                            }
+                        }
+                    ],
+                    "encounterEnabled": true,
+                    "enemies": [
+                        {
+                            "entity": "dce413b1-fd9b-4a05-a45d-f6fe5a0c2338"
+                        }
+                    ],
+                    "halfExtents": {
+                        "x": 6.25,
+                        "y": 6.0,
+                        "z": 7.0
+                    },
+                    "movePlayerOnEntry": true,
+                    "player": "4774e2ca-1417-4d87-acf8-62acc7ea65b7",
+                    "playerEntryMoveDuration": 0.5,
+                    "playerEntryTargetOffset": {
+                        "x": -3.5,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "roomType": "Boss",
+                    "spawns": []
+                },
+                "TransformComponent": {
+                    "transform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 53.5,
+                            "y": 0.0,
+                            "z": 0.0
+                        }
+                    }
+                }
+            },
+            "id": 289
         }
     ]
 }
