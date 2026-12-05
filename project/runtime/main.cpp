@@ -2,7 +2,8 @@
 #include <Windows.h>
 
 #include "framework/application/WindowsEngineFramework.h"
-#include "game/shooting/ShootingGameModule.h"
+#include "game/shooting/SlimeShotGame.h"
+#include "game/shooting/room/RoomSystem.h"
 #include "framework/window/WindowCoreFrameWork.h"
 #include "framework/window/WindowDialogFramework.h"
 #include "framework/application/WindowsEngineResources.h"
@@ -179,12 +180,14 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
 	}
 	// QuickForgeエンジンのシステムを生成
 	QFE::FRAMEWORK::WindowsQuickForgeEngineSystems engineSystems;
+	// 登録に使うゲームを、参照先のシステムとリソースより後に作る。
+	QFE::GAME::SlimeShotGame slimeShotGame(engineSystems, engineResources);
 	if (!QFE::FRAMEWORK::CreateWindowsQuickForgeEngineSystems(
 		hInstance,
 		engineResources.windowName,
 		engineResources.windowWidth, engineResources.windowHeight,
 		engineSystems,
-		QFE::GAME::RegisterGameComponents)) {
+		&slimeShotGame, engineResources.config.meshMaxNum)) {
 		return -1;
 	}
 	// エディタから接続先を渡された場合だけ通信し、単独起動時は従来通り動作する。
@@ -240,9 +243,12 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
 	QFE::FRAMEWORK::LoadScene(*engineSystems.sceneManager, QFE::ConvertString(startupScene->wstring()));
 
 	auto& fpsCounter = engineSystems.fpsCounter;
-	QFE::SCENE::SceneManager& sceneManager = *engineSystems.sceneManager;
+	auto& sceneManager = *engineSystems.sceneManager;
 	// EntityManager は Core の型なので、フレームワーク経由で取得した後は直接利用できる。
 	QFE::EntityManager& entityManager = QFE::FRAMEWORK::GetSceneEntities(sceneManager);
+
+	// ゲーム固有の更新と描画前処理は、Core の共通インターフェースを通して呼ぶ。
+	QFE::IGameSystem& gameSystem = slimeShotGame;
 
 	// メインループ
 	while (!engineResources.quitRequested && QFE::FRAMEWORK::CanLoopWindowManager(*engineSystems.windowManager)) {
@@ -255,37 +261,30 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
 		if (sceneChanged) engineSystems.sceneChangeTransition.Reset();
 		const float deltaTime = fpsCounter->GetDeltaTime() * timeScale;
 		// ゲーム更新より先に展開し、初フレームから生成先を参照できるようにする。
-		for (const auto id : sceneManager.GetSceneIds()) {
-			if (sceneManager.SetCurrentScene(id)) QFE::FRAMEWORK::UpdateSceneEntitySpawners(sceneManager);
-		}
+		QFE::FRAMEWORK::UpdateAllSceneEntitySpawners(sceneManager);
 
 		// フレーム開始時の一覧を使い、新しく読み込んだシーンは次フレームから更新する。
-		for (const auto sceneId : sceneManager.GetSceneIds()) {
-			if (!sceneManager.IsSceneUpdating(sceneId) || !sceneManager.SetCurrentScene(sceneId)) continue;
-			QFE::GAME::UpdateGame(engineSystems, engineResources, deltaTime);
+		QFE::FRAMEWORK::ForEachUpdatingScene(sceneManager, [&] {
+			gameSystem.UpdateGame(deltaTime);
 			// シーンの生成やイベントはフレームワークが処理する。
 			// このフレームに死亡した場合も、アニメーションには即座にスローを適用する。
 			const float animationDeltaTime = fpsCounter->GetDeltaTime() * QFE::FRAMEWORK::GetDeathScreenTimeScale(sceneManager);
 			QFE::FRAMEWORK::UpdateWindowsSceneSystems(engineSystems, engineResources, animationDeltaTime,
 				QFE::GAME::CollectRoomRegions);
-		}
-		sceneManager.SetCurrentScene(QFE::SCENE::MainSceneId);
+		});
 		// 更新中に読み込まれたサブシーンも最初の描画前に展開する。
-		for (const auto id : sceneManager.GetSceneIds()) {
-			if (sceneManager.SetCurrentScene(id)) QFE::FRAMEWORK::UpdateSceneEntitySpawners(sceneManager);
-		}
-		sceneManager.SetCurrentScene(QFE::SCENE::MainSceneId);
+		QFE::FRAMEWORK::UpdateAllSceneEntitySpawners(sceneManager);
 
 		// カメラの更新
 		engineResources.viewProj = QFE::FRAMEWORK::UpdateMainCamera(sceneManager, &engineResources.cameraPosition);
 
-		// エンジンの描画前処理（フレーム開始時の共通処理）
-		QFE::GAME::UpdateRicochetLandingMarkers(engineSystems, engineResources);
+		// ゲーム固有の表示を反映してから、エンジン共通の描画前処理を行う。
+		gameSystem.PreDraw();
 		QFE::FRAMEWORK::EnginePreDraw(engineSystems, engineResources, QFE::GAME::CollectRoomRegions);
 
 		// エンジンの描画後処理（フレーム終了時の共通処理）
 		QFE::FRAMEWORK::EnginePostDraw(engineSystems, engineResources);
-		QFE::FRAMEWORK::EndWindowsEngineFrame(engineSystems, &engineResources);
+		QFE::FRAMEWORK::EndWindowsEngineFrame(engineSystems);
 		sendRuntimeLogs();
 
 		// FPSが60fps付近のオブジェクト数をカウント

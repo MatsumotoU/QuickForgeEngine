@@ -1,5 +1,7 @@
 #include "DirectXRenderFramework.h"
 #include "ComputePostProcess.h"
+#include "graphics/dx12/MeshManager.h"
+#include <bit>
 
 #include "graphics/D3D12GraphicEngine.h"
 #include "graphics/dx12/pipeline/GraphicPipelineManager.h"
@@ -823,6 +825,64 @@ bool QFE::GRAPHIC::DrawGraphicPSO(
 	UINT indexCountUINT = static_cast<UINT>(indexCount);
 	commandList->DrawIndexedInstanced(indexCountUINT, 1, 0, 0, 0);
 
+	return true;
+}
+
+bool QFE::GRAPHIC::DrawMeshInstances(IGraphicEngine& engine, PSOHandle pipeline, ViewPortHandle viewport,
+	ScissorRectHandle scissor, const std::vector<RenderTargetHandle>& renderTargets, std::span<const MeshDrawItem> items,
+	DirectXResourceHandle depthTarget, DirectXResourceHandle lightView) {
+	if (items.empty()) return true;
+	auto* graphics = ResolveD3D12GraphicEngine(&engine);
+	if (!graphics || items.size() > UINT32_MAX / 2u) return false;
+	auto& meshes = graphics->GetMeshManager();
+	auto& resources = *graphics->GetDirectXResourceContainer();
+	auto& pipelines = *graphics->GetGraphicPipelineManager();
+	if (pipeline == PSOHandle::Invalid || meshes.GetVertexTable().ptr == 0) return false;
+
+	// 実体ごとのデータを一つの SRV に詰め、バッチにはその先頭位置だけを渡す。
+	const auto instances = graphics->GetDirectXResourceAllocator()->AllocateStructuredBuffer<MeshInstanceGpuData>(
+		std::bit_ceil(items.size()), "MeshInstances");
+	auto* mapped = resources.GetMappedData<MeshInstanceGpuData>(instances);
+	if (!mapped) return false;
+	for (size_t i = 0; i < items.size(); ++i) {
+		const auto* transform = resources.GetMappedData<ObjectTransformGpuData>(items[i].transform);
+		const auto* material = resources.GetMappedData<MaterialGpuData>(items[i].material);
+		if (!transform || !material || !meshes.Get(items[i].mesh)) return false;
+		mapped[i] = { *transform, *material };
+	}
+
+	auto* commands = graphics->GetDirectXCommandManager()->GetCommandList(D3D12_COMMAND_LIST_TYPE_DIRECT);
+	if (depthTarget == DirectXResourceHandle::Invalid) depthTarget = graphics->GetDepthStencilBufferHandle();
+	graphics->GetRenderPass()->SetRenderTarget(commands, depthTarget, renderTargets);
+	commands->RSSetViewports(1, graphics->GetViewports().GetData(static_cast<uint32_t>(viewport)));
+	commands->RSSetScissorRects(1, graphics->GetScissorRects().GetData(static_cast<uint32_t>(scissor)));
+	commands->SetPipelineState(pipelines.GetPipelineState(pipeline));
+	commands->SetGraphicsRootSignature(pipelines.GetRootSignature(pipeline));
+	commands->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+	commands->SetGraphicsRootDescriptorTable(pipelines.GetRootParameterIndex(pipeline, "meshVertices"), meshes.GetVertexTable());
+	commands->SetGraphicsRootDescriptorTable(pipelines.GetRootParameterIndex(pipeline, "meshInstances"),
+		resources.GetDescriptorHandleGPU(instances, ViewTypeFlags::ShaderResourceView));
+	if (lightView != DirectXResourceHandle::Invalid) {
+		commands->SetGraphicsRootConstantBufferView(pipelines.GetRootParameterIndex(pipeline, "LightView"),
+			resources.GetGpuVirtualAddress(lightView));
+	}
+	const UINT drawRoot = pipelines.GetRootParameterIndex(pipeline, "MeshDraw");
+	const UINT textureRoot = pipelines.GetRootParameterIndex(pipeline, "albedoTexture");
+	for (size_t first = 0; first < items.size();) {
+		const auto& item = items[first];
+		size_t end = first + 1;
+		// G-buffer の半透明が前後で入れ替わらないよう、呼び出し元の順番を保つ。
+		while (end < items.size() && items[end].mesh == item.mesh && items[end].texture == item.texture) ++end;
+		const auto& mesh = *meshes.Get(item.mesh);
+		const auto indices = resources.GetIndexBufferView(mesh.indices);
+		commands->IASetIndexBuffer(&indices);
+		commands->SetGraphicsRootDescriptorTable(textureRoot,
+			resources.GetDescriptorHandleGPU(item.texture, ViewTypeFlags::ShaderResourceView));
+		const UINT drawConstants[] = { mesh.descriptorIndex, static_cast<UINT>(first) };
+		commands->SetGraphicsRoot32BitConstants(drawRoot, 2, drawConstants, 0);
+		commands->DrawIndexedInstanced(mesh.indexCount, static_cast<UINT>(end - first), 0, 0, 0);
+		first = end;
+	}
 	return true;
 }
 

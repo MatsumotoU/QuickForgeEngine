@@ -18,6 +18,27 @@ void QFE::FRAMEWORK::ForEachSceneEntities(SCENE::SceneManager& scene, const std:
 	}
 }
 
+void QFE::FRAMEWORK::ForEachSceneEntitiesWithVisibility(
+	SCENE::SceneManager& scene, const std::function<void(EntityManager&, bool)>& callback) {
+	if (!callback) return;
+	// 描画用の列挙で、ゲーム更新が参照する現在のシーンを切り替えない。
+	for (const auto sceneId : scene.GetSceneIds()) {
+		if (auto* entities = scene.GetSceneEntityManager(sceneId)) callback(*entities, scene.IsSceneVisible(sceneId));
+	}
+}
+
+bool QFE::FRAMEWORK::IsMainSceneCurrent(const SCENE::SceneManager& scene) {
+	return scene.GetCurrentSceneId() == SCENE::MainSceneId;
+}
+
+void QFE::FRAMEWORK::ForEachUpdatingScene(SCENE::SceneManager& scene, const std::function<void()>& update) {
+	// 遷移で追加されたシーンのゲーム更新は次のフレームまで待つ。
+	for (const auto sceneId : scene.GetSceneIds()) {
+		if (scene.IsSceneUpdating(sceneId) && scene.SetCurrentScene(sceneId)) update();
+	}
+	scene.SetCurrentScene(SCENE::MainSceneId);
+}
+
 bool QFE::FRAMEWORK::IsGameActionEnabled(SCENE::SceneManager& scene, const std::string& action) {
 	bool permitted = true;
 	for (const auto sceneId : scene.GetSceneIds()) {
@@ -248,32 +269,6 @@ QFE::MATH::Matrix4x4 QFE::FRAMEWORK::UpdateMainCamera(
 			viewProjection = QFE::MATH::Matrix4x4::Multiply(camera.viewMatrix, camera.projectionMatrix);
 		});
 	return viewProjection;
-}
-
-void QFE::FRAMEWORK::DrawSceneModels(
-	QFE::SCENE::SceneManager& sceneManager,
-	QFE::GRAPHIC::IGraphicEngine* graphicEngine,
-	QFE::GRAPHIC::PSOHandle psoHandle,
-	QFE::GRAPHIC::ViewPortHandle viewportHandle,
-	QFE::GRAPHIC::ScissorRectHandle scissorRectHandle,
-	const std::vector<QFE::GRAPHIC::RenderTargetHandle>& renderTargets,
-	const std::vector<D3D12_ROOT_PARAMETER_TYPE>& rootParameterTypes) {
-	if (!graphicEngine) return;
-	QFE::EntityManager& entityManager = sceneManager.GetCurrentSceneEntityManager();
-	entityManager.Each<QFE::SCENE::ModelRenderComponent>(
-		[&](uint32_t, QFE::SCENE::ModelRenderComponent& model) {
-			if (!model.canRender) return;
-			const std::vector<QFE::GRAPHIC::DirectXResourceHandle> rootResources = {
-				static_cast<QFE::GRAPHIC::DirectXResourceHandle>(model.transformMatrixBufferHandle),
-				static_cast<QFE::GRAPHIC::DirectXResourceHandle>(model.materialResourceHandle),
-				static_cast<QFE::GRAPHIC::DirectXResourceHandle>(model.textureResourceHandle)
-			};
-			QFE::GRAPHIC::DrawGraphicPSO(
-				graphicEngine, psoHandle, viewportHandle, scissorRectHandle,
-				static_cast<QFE::GRAPHIC::DirectXResourceHandle>(model.vertexResourceHandle),
-				static_cast<QFE::GRAPHIC::DirectXResourceHandle>(model.indexResourceHandle),
-				rootResources, renderTargets, rootParameterTypes);
-		});
 }
 
 void QFE::FRAMEWORK::DrawSceneSprites(

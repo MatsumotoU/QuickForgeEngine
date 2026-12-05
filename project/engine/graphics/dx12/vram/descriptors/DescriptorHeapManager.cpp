@@ -4,7 +4,7 @@
 
 using namespace QFE::GRAPHIC;
 
-void DescriptorHeapManager::Initialize(ID3D12Device* device) {
+void DescriptorHeapManager::Initialize(ID3D12Device* device, uint32_t meshDescriptorCount) {
 	QFE_LOG("-----DescriptorHeapManager:Initialize-----\n");
 	// DescriptorHeapInfoの設定
 	DescriptorHeapInfo rtvHeapInfo{};
@@ -14,7 +14,8 @@ void DescriptorHeapManager::Initialize(ID3D12Device* device) {
 	rtvHeapInfo.shaderVisible = false;
 	DescriptorHeapInfo srvHeapInfo{};
 	srvHeapInfo.heapType = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
-	srvHeapInfo.numDescriptors = kMaxSrvDescriptors;
+	// メッシュの指定数を確保しても、既存のテクスチャや計算用 SRV の容量を減らさない。
+	srvHeapInfo.numDescriptors = kMaxSrvDescriptors + meshDescriptorCount;
 	srvHeapInfo.descriptorSize = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 	srvHeapInfo.shaderVisible = true;
 	DescriptorHeapInfo dsvHeapInfo{};
@@ -35,6 +36,10 @@ void DescriptorHeapManager::Initialize(ID3D12Device* device) {
 	DescriptorBlock textureBlock{};
 	textureBlock.handles_ = descriptorHeaps_[DescriptorHeapType::SRV].CreateDescriptorHandles(256);
 	descriptorBlocks_.emplace(DescriptorBlockType::Texture2D, textureBlock);
+}
+
+std::vector<DescriptorHandles> DescriptorHeapManager::ReserveMeshDescriptors(uint32_t count) {
+	return descriptorHeaps_.at(DescriptorHeapType::SRV).CreateDescriptorHandles(count);
 }
 
 DescriptorHandles DescriptorHeapManager::AssignRtvHeap(

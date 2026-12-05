@@ -5,7 +5,7 @@
 #include "components/TransformComponent.h"
 #include "components/TransformHierarchy.h"
 #include "framework/scene/SceneCoreFramework.h"
-#include "game/shooting/ShootingGameModule.h"
+#include "game/shooting/room/RoomSystem.h"
 #include <algorithm>
 #include <vector>
 

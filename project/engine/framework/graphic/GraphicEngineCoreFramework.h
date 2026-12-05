@@ -17,7 +17,8 @@ namespace QFE::FRAMEWORK {
 	/// @brief グラフィックエンジンを生成する関数.ウィンドウのハンドルを引数に取ります.
 	std::unique_ptr<QFE::GRAPHIC::IGraphicEngine> CreateGraphicEngine(
 		const QFE::WINDOW::IGameWindowManager& windowManager,
-		const QFE::FRAMEWORK::GraphicEngineFeatureState& featureState);
+		const QFE::FRAMEWORK::GraphicEngineFeatureState& featureState,
+		uint32_t meshCapacity = 0);
 
 	/// @brief 指定したグラフィック機能が初期化済みで利用可能かを取得します。
 	[[nodiscard]] bool IsGraphicEngineFeatureAvailable(

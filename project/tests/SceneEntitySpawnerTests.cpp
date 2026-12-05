@@ -1,8 +1,9 @@
+#include "game/shooting/treasure/TreasureChestComponent.h"
+#include "game/shooting/SlimeShotGame.h"
+#include "framework/application/WindowsEngineFramework.h"
 #include "components/EngineComponentRegistration.h"
 #include "components/SceneEntitySpawnerComponent.h"
 #include "components/TransformHierarchy.h"
-#include "game/shooting/ShootingComponentRegistration.h"
-#include "game/shooting/components/TreasureChestComponent.h"
 #include "framework/assets/AssetsCoreFramework.h"
 #include "framework/scene/SceneCoreFramework.h"
 #include <cassert>
@@ -11,9 +12,13 @@
 
 int main() {
 	using namespace QFE;
+	FRAMEWORK::WindowsQuickForgeEngineSystems systems;
+	FRAMEWORK::WindowsEngineResources resources;
+	// 起動時と同じゲームクラスにコンポーネントを登録させる。
+	GAME::SlimeShotGame game(systems, resources);
 	auto registry = std::make_shared<StaticComponentRegistry>();
 	assert(RegisterEngineComponents(*registry));
-	assert(GAME::RegisterShootingGameComponents(*registry));
+	assert(game.RegisterGameComponents(*registry));
 	registry->Freeze();
 	SCENE::SceneManager scene(registry);
 	FRAMEWORK::ASSETS::SetProjectRoot("game-projects/slime-shot");

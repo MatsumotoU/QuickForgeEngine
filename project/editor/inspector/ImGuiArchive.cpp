@@ -15,7 +15,7 @@
 #include "components/CollisionGroupSettings.h"
 #include "components/CollisionTriggerComponent.h"
 #include "components/MovieComponent.h"
-#include "game/shooting/components/RoomComponent.h"
+#include "game/shooting/room/RoomComponent.h"
 #include "ecs/component/EntityUuid.h"
 #include "components/SceneSpawnComponent.h"
 
@@ -604,19 +604,19 @@ namespace {
 		ImGui::EndCombo();
 	}
 
-	void DrawComponentTypeCombo(QFE::EntityManager* entityManager, nlohmann::json& action) {
-		std::string component = action.value("component", std::string{});
-		const char* preview = component.empty() ? "Select Component" : component.c_str();
-		if (!ImGui::BeginCombo("Component", preview)) return;
+	void DrawComponentTypeCombo(const char* label, QFE::EntityManager* entityManager,
+		std::string& component, bool optional = false) {
+		const char* preview = component.empty() ? (optional ? "None" : "Select Component") : component.c_str();
+		if (!ImGui::BeginCombo(label, preview)) return;
 
+		// 取得効果のような任意設定では、コンボから設定を解除できるようにする。
+		if (optional && ImGui::Selectable("None", component.empty())) component.clear();
 		if (entityManager != nullptr) {
 			std::vector<std::string> componentTypes = entityManager->GetAllComponentTypeNames();
 			std::sort(componentTypes.begin(), componentTypes.end());
 			for (const std::string& componentType : componentTypes) {
 				const bool selected = component == componentType;
-				if (ImGui::Selectable(componentType.c_str(), selected)) {
-					action["component"] = componentType;
-				}
+				if (ImGui::Selectable(componentType.c_str(), selected)) component = componentType;
 				if (selected) ImGui::SetItemDefaultFocus();
 			}
 		}
@@ -658,8 +658,10 @@ namespace {
 					// ゲームが登録した処理の設定は、そのゲームのエディター側で描画する。
 				} else if (type == "Parameter") {
 					std::string property = action.value("property", std::string{});
-					DrawComponentTypeCombo(entityManager, action);
-					const std::string component = action.value("component", std::string{});
+					const std::string previousComponent = action.value("component", std::string{});
+					std::string component = previousComponent;
+					DrawComponentTypeCombo("Component", entityManager, component);
+					if (component != previousComponent) action["component"] = component;
 					const std::string target = action.value("target", std::string("Self"));
 					uint32_t exampleId = entityId;
 					bool resolved = entityManager && target != "Other";
@@ -859,6 +861,10 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, std::string& va
 	if ((componentType_ == "TreasureChestComponent" && name == "itemAsset") ||
 		(componentType_ == "SceneEntitySpawnerComponent" && name == "entityAsset")) {
 		DrawResourceCombo(MakeLabel(name), value, {}, { ".entity" }, false, "None");
+		return;
+	}
+	if (componentType_ == "ItemComponent" && name == "pickupComponent") {
+		DrawComponentTypeCombo(MakeLabel(name).c_str(), entityManager_, value, true);
 		return;
 	}
 	if (componentType_ == "ItemComponent" && (name == "healthOperation" || name == "attackOperation")) {
@@ -1243,7 +1249,9 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, EntityReference
 		const auto* room = entityManager_->GetComponentPtr<QFE::STG::RoomComponent>(entityId_);
 		if (room && room->roomType != "Boss") return;
 	}
-	std::string preview = "None";
+	const bool isPickupTarget = componentType_ == "ItemComponent" && name == "pickupComponentTarget";
+	const char* emptyLabel = isPickupTarget ? "Collector" : "None";
+	std::string preview = emptyLabel;
 	bool referenceResolved = value.IsEmpty();
 
 	if (entityManager_ != nullptr && !value.IsEmpty()) {
@@ -1264,10 +1272,11 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, EntityReference
 		return;
 	}
 
-	const bool hasNoParent = value.IsEmpty();
-	if (ImGui::Selectable("None", hasNoParent)) {
+	if (ImGui::Selectable(emptyLabel, value.IsEmpty())) {
 		value.Clear();
 	}
+	// 宝箱用の .entity を単独で編集中でも、配置先のシーンにある UUID を指定できる。
+	if (isPickupTarget) ImGui::InputText("Target UUID", &value.uuid);
 
 	if (entityManager_ != nullptr) {
 		for (const uint32_t candidateId : entityManager_->GetActiveEntityIds()) {

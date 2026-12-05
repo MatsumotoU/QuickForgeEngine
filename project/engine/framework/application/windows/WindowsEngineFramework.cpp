@@ -1,4 +1,5 @@
 #include "framework/application/WindowsEngineFramework.h"
+#include "core/interface/IGameSystem.h"
 #include "framework/application/RetiredModelResources.h"
 #include "framework/application/CinematicBars.h"
 #include "EngineDefines.h"
@@ -6,6 +7,7 @@
 #include "core/file/FileUtility.h"
 
 #include "graphics/D3D12GraphicEngine.h"
+#include "graphics/dx12/MeshManager.h"
 #include "graphics/interface/DirectXResourceFramework.h"
 #include "graphics/interface/DirectXRenderFramework.h"
 #include "core/module-interface/IGuiManager.h"
@@ -503,7 +505,7 @@ bool QFE::FRAMEWORK::CreateWindowsQuickForgeEngineSystems(
 	HINSTANCE hInstance, 
 	const std::string& mainWindowName, uint32_t mainWindowWidth, uint32_t mainWindowHeight,
 	WindowsQuickForgeEngineSystems& outSystems,
-	ComponentRegistrationCallback registerApplicationComponents) {
+	IGameSystem* gameSystem, uint32_t meshCapacity) {
 
 	// デバッグログの初期化
 	QFE::MyDebugLog::GetInstance()->Initialize();
@@ -525,7 +527,7 @@ bool QFE::FRAMEWORK::CreateWindowsQuickForgeEngineSystems(
 	graphicFeatures.isBuildInComputePipelineStateObjectsEnabled = true;
 	graphicFeatures.isLineRenderingEnabled = true;
 	outSystems.graphicEngine =
-		QFE::FRAMEWORK::CreateGraphicEngine(*outSystems.windowManager, graphicFeatures);
+		QFE::FRAMEWORK::CreateGraphicEngine(*outSystems.windowManager, graphicFeatures, meshCapacity);
 	// グラフィックエンジンの初期化に失敗した場合はエラーを報告して終了
 	if(outSystems.graphicEngine == nullptr) {
 		QFE_REPORT_SYSTEM_ERROR("Failed to create D3D12GraphicEngine.",QFE::SystemError::Abort);
@@ -558,8 +560,7 @@ bool QFE::FRAMEWORK::CreateWindowsQuickForgeEngineSystems(
 	if (!QFE::RegisterEngineComponents(*outSystems.componentRegistry)) {
 		return false;
 	}
-	if (registerApplicationComponents != nullptr &&
-		!registerApplicationComponents(*outSystems.componentRegistry)) {
+	if (gameSystem && !gameSystem->RegisterGameComponents(*outSystems.componentRegistry)) {
 		return false;
 	}
 	outSystems.componentRegistry->Freeze();
@@ -726,7 +727,7 @@ void QFE::FRAMEWORK::UpdateWindowsSceneSystems(WindowsQuickForgeEngineSystems& s
 	systems.sceneChangeTransition.Update(scene, deltaTime, scene.GetCurrentSceneId());
 }
 
-void QFE::FRAMEWORK::EndWindowsEngineFrame(WindowsQuickForgeEngineSystems& systems, WindowsEngineResources* resources) {
+void QFE::FRAMEWORK::EndWindowsEngineFrame(WindowsQuickForgeEngineSystems& systems) {
 	if (systems.sceneManager && systems.audioEngine) {
 		for (const auto id : systems.sceneManager->GetSceneIds()) {
 			AudioComponentSystem* audio = &systems.audioComponents;
@@ -743,19 +744,7 @@ void QFE::FRAMEWORK::EndWindowsEngineFrame(WindowsQuickForgeEngineSystems& syste
 		systems.audioEngine->Update();
 	}
 	if (systems.guiManager) QFE::FRAMEWORK::PostDrawGui(*systems.guiManager);
-	const bool gpuComplete = systems.graphicEngine && QFE::FRAMEWORK::PostDrawGraphicEngine(systems.graphicEngine.get());
-	if (gpuComplete && resources) {
-		// PostDrawはコマンドを送信し、GPUの完了を待つ。古い版はこの後でのみ解放する。
-		auto* graphics = dynamic_cast<QFE::GRAPHIC::D3D12GraphicEngine*>(systems.graphicEngine.get());
-		if (graphics) {
-			auto* container = graphics->GetDirectXResourceContainer();
-			if (container) {
-				for (const auto handle : resources->retiredAnimatedVertexBuffers) container->RemoveResource(handle);
-				resources->retiredAnimatedVertexBuffers.clear();
-			}
-
-		}
-	}
+	if (systems.graphicEngine) QFE::FRAMEWORK::PostDrawGraphicEngine(systems.graphicEngine.get());
 	if (systems.sceneManager) systems.sceneManager->EndFrame();
 	if (systems.fpsCounter) systems.fpsCounter->FrameEnd();
 	if (systems.inputInterface) systems.inputInterface->EndFrame();
@@ -796,9 +785,8 @@ void QFE::FRAMEWORK::EngineInitialize(WindowsQuickForgeEngineSystems& systems, W
 	// パイプラインステートオブジェクトを生成
 	
 	QFE::GRAPHIC::CreateGraphicPSO(graphicEngine.get(), resources.shaderPairHandle,
-		QFE::GRAPHIC::RasterizerType::Default, QFE::GRAPHIC::BlendMode::kBlendModeNormal,
+		QFE::GRAPHIC::RasterizerType::Default, QFE::GRAPHIC::BlendMode::kBlendModeGBuffer,
 		QFE::GRAPHIC::DepthStencilDescType::Default, resources.psoHandle);
-	QFE::GRAPHIC::GetGraphicPSORootParameterTypeList(graphicEngine.get(), resources.psoHandle, resources.rootParameterTypes);
 
 	// 画面合成用スプライトのシェーダーとPSOを準備する。
 	QFE::GRAPHIC::CreateShaderPair(
@@ -967,22 +955,33 @@ void QFE::FRAMEWORK::EnginePreDraw(WindowsQuickForgeEngineSystems& systems, Wind
 			skyBox.renderErrorMessage.clear();
 		});
 
+	auto& meshes = d3d12GraphicEngine->GetMeshManager();
+	const auto loadedScenes = sceneManager.GetSceneIds();
+	// サブシーンが破棄された場合も、専用のメッシュスロットを GPU の完了後に返す。
+	std::erase_if(resources.modelScenes, [&](const auto& entry) {
+		if (std::ranges::find(loadedScenes, entry.first) != loadedScenes.end()) return false;
+		for (const auto& [entity, handle] : entry.second.animatedMeshesByEntity) {
+			(void)entity;
+			meshes.Remove(handle);
+		}
+		return true;
+	});
 	// モデルの処理とアニメーション用 GPU リソースはシーンごとに分離する。
-	for (const auto sceneId : sceneManager.GetSceneIds()) {
+	for (const auto sceneId : loadedScenes) {
 		if (!sceneManager.IsSceneVisible(sceneId) || !sceneManager.SetCurrentScene(sceneId)) continue;
 		auto& sceneEntities = sceneManager.GetCurrentSceneEntityManager();
 		auto& modelState = resources.modelScenes[sceneId];
 		if (modelState.animatedVertexSceneRevision != sceneManager.GetSceneRevision()) {
-			for (const auto& [entityId, handle] : modelState.animatedVertexBuffersByEntity) {
+			for (const auto& [entityId, handle] : modelState.animatedMeshesByEntity) {
 				if (auto* model = sceneEntities.GetComponentPtr<QFE::SCENE::ModelRenderComponent>(entityId)) {
-					if (model->animatedVertexResourceHandle == static_cast<uint32_t>(handle)) {
-						model->animatedVertexResourceHandle = UINT32_MAX;
+					if (model->animatedMeshHandle == static_cast<uint32_t>(handle)) {
+						model->animatedMeshHandle = UINT32_MAX;
 						model->animatedBufferModelName.clear();
 					}
 				}
-				resources.retiredAnimatedVertexBuffers.push_back(handle);
+				meshes.Remove(handle);
 			}
-			modelState.animatedVertexBuffersByEntity.clear();
+			modelState.animatedMeshesByEntity.clear();
 			modelState.animatedVertexSceneRevision = sceneManager.GetSceneRevision();
 		}
 		std::unordered_set<uint32_t> activeAnimatedVertices;
@@ -1027,6 +1026,19 @@ void QFE::FRAMEWORK::EnginePreDraw(WindowsQuickForgeEngineSystems& systems, Wind
 				materialData->metallic = materialComp.metallic;
 				materialData->smoothness = materialComp.smoothness;
 				materialData->uvTransform = QFE::MATH::Matrix4x4::MakeAffineMatrix(materialComp.uvTransform);
+				materialData->outlineMask = 0u;
+				const auto& postProcess = resources.config.postProcess;
+				if (!deathScreen.active && postProcess.HasOutlines()) {
+					if (const auto* info = sceneEntities.GetComponentPtr<QFE::SCENE::ObjectInfoComponent>(entityId)) {
+						const auto& styles = postProcess.outlineStyles;
+						const size_t count = (std::min)(styles.size(), static_cast<size_t>(ScenePostProcessSettings::maxOutlineStyles));
+						// 一つのモデルに複数の輪郭を重ねるため、一致したタグをすべて残す。
+						for (size_t i = 0; i < count; ++i) {
+							if (std::ranges::find(info->tags, styles[i].tag) == info->tags.end()) continue;
+							materialData->outlineMask |= (1u << i);
+						}
+					}
+				}
 				const QFE::SCENE::ShaderComponent* shader = sceneEntities.HasComponent<QFE::SCENE::ShaderComponent>(entityId)
 					? &sceneEntities.GetComponent<QFE::SCENE::ShaderComponent>(entityId) : nullptr;
 				if (deathScreen.active) {
@@ -1048,16 +1060,22 @@ void QFE::FRAMEWORK::EnginePreDraw(WindowsQuickForgeEngineSystems& systems, Wind
 				}
 				const auto& modelData = *modelAsset->data;
 				const std::string& modelKey = modelRenderComp.modelName;
-				if (resources.vertexBufferMap.find(modelKey) != resources.vertexBufferMap.end()) {
-					modelRenderComp.vertexResourceHandle = static_cast<uint32_t>(resources.vertexBufferMap[modelKey]);
-				} else {
-					if (QFE::FRAMEWORK::LoadModelVertexData(systems, resources.modelDir, modelKey, resources.vertexBufferMap)) {
-						modelRenderComp.vertexResourceHandle = static_cast<uint32_t>(resources.vertexBufferMap[modelKey]);
-					} else {
-						modelRenderComp.renderErrorMessage = "Failed to load vertex buffer for model: " + modelRenderComp.modelName;
+				if (modelData.meshes.empty()) {
+					modelRenderComp.renderErrorMessage = "Model has no meshes: " + modelKey;
+					return;
+				}
+				const auto& cpuMesh = modelData.meshes[0];
+				auto mesh = meshes.Find(modelKey);
+				auto& source = resources.meshSources[modelKey];
+				if (mesh == QFE::GRAPHIC::MeshHandle::Invalid || source.lock() != modelAsset) {
+					mesh = meshes.Register(modelKey, cpuMesh.vertices.GetInternalVector(), cpuMesh.indices.GetInternalVector());
+					if (mesh == QFE::GRAPHIC::MeshHandle::Invalid) {
+						modelRenderComp.renderErrorMessage = "Failed to register mesh (check Mesh Max Num and mesh data): " + modelKey;
 						return;
 					}
+					source = modelAsset;
 				}
+				modelRenderComp.meshHandle = static_cast<uint32_t>(mesh);
 				const std::string& pathText = modelAsset->sourcePath.empty() ? modelRenderComp.modelName : modelAsset->sourcePath;
 				const std::filesystem::path modelPath(std::u8string(reinterpret_cast<const char8_t*>(pathText.data()), pathText.size()));
 				std::string extension = modelPath.extension().string();
@@ -1078,12 +1096,12 @@ void QFE::FRAMEWORK::EnginePreDraw(WindowsQuickForgeEngineSystems& systems, Wind
 							return;
 						}
 						if (modelRenderComp.animatedBufferModelName != modelKey) {
-							const auto previous = modelState.animatedVertexBuffersByEntity.find(entityId);
-							if (previous != modelState.animatedVertexBuffersByEntity.end()) {
-								resources.retiredAnimatedVertexBuffers.push_back(previous->second);
-								modelState.animatedVertexBuffersByEntity.erase(previous);
+							const auto previous = modelState.animatedMeshesByEntity.find(entityId);
+							if (previous != modelState.animatedMeshesByEntity.end()) {
+								meshes.Remove(previous->second);
+								modelState.animatedMeshesByEntity.erase(previous);
 							}
-							modelRenderComp.animatedVertexResourceHandle = UINT32_MAX;
+							modelRenderComp.animatedMeshHandle = UINT32_MAX;
 							modelRenderComp.animatedBufferModelName = modelKey;
 							skeleton->glbAnimationTime = 0.0;
 						}
@@ -1109,48 +1127,31 @@ void QFE::FRAMEWORK::EnginePreDraw(WindowsQuickForgeEngineSystems& systems, Wind
 							modelRenderComp.renderErrorMessage = "GLB animation vertex count changed";
 							return;
 						}
-						if (modelRenderComp.animatedVertexResourceHandle == UINT32_MAX) {
-							QFE::GRAPHIC::DirectXResourceHandle handle;
-							if (!QFE::GRAPHIC::CreateVertexBuffer(graphicEngine.get(), sampledVertices,
-								modelRenderComp.modelName + "_animated", handle)) {
-								modelRenderComp.renderErrorMessage = "Failed to create animated vertex buffer";
+						auto animatedMesh = static_cast<QFE::GRAPHIC::MeshHandle>(modelRenderComp.animatedMeshHandle);
+						if (animatedMesh == QFE::GRAPHIC::MeshHandle::Invalid) {
+							// 同じモデルでも姿勢が異なるので、アニメーションの頂点はシーンと個体で分ける。
+							const auto name = "\x1f" "Animated:" + std::to_string(sceneId) + ":" + std::to_string(entityId);
+							animatedMesh = meshes.Register(name, sampledVertices, cpuMesh.indices.GetInternalVector());
+							if (animatedMesh == QFE::GRAPHIC::MeshHandle::Invalid) {
+								modelRenderComp.renderErrorMessage = "Failed to register animated mesh: " + modelKey;
 								return;
 							}
-							modelRenderComp.animatedVertexResourceHandle = static_cast<uint32_t>(handle);
-						} else {
-							MeshVertexData* mapped =
-								d3d12GraphicEngine->GetDirectXResourceContainer()->GetMappedData<MeshVertexData>(
-									static_cast<QFE::GRAPHIC::DirectXResourceHandle>(
-										modelRenderComp.animatedVertexResourceHandle));
-							if (!mapped) {
-								modelRenderComp.renderErrorMessage = "Animated vertex buffer is not mapped";
-								return;
-							}
-							std::memcpy(mapped, sampledVertices.data(), sampledVertices.size() * sizeof(MeshVertexData));
+							modelRenderComp.animatedMeshHandle = static_cast<uint32_t>(animatedMesh);
+						} else if (!meshes.UpdateVertices(animatedMesh, sampledVertices)) {
+							modelRenderComp.renderErrorMessage = "Failed to update animated mesh: " + modelKey;
+							return;
 						}
-						modelRenderComp.vertexResourceHandle = modelRenderComp.animatedVertexResourceHandle;
-						modelState.animatedVertexBuffersByEntity[entityId] = static_cast<QFE::GRAPHIC::DirectXResourceHandle>(modelRenderComp.animatedVertexResourceHandle);
+						modelRenderComp.meshHandle = static_cast<uint32_t>(animatedMesh);
+						modelState.animatedMeshesByEntity[entityId] = animatedMesh;
 						activeAnimatedVertices.insert(entityId);
 					}
 				}
 				if (!animatedGlb) {
 					modelRenderComp.animatedBufferModelName.clear();
-					modelRenderComp.animatedVertexResourceHandle = UINT32_MAX;
+					modelRenderComp.animatedMeshHandle = UINT32_MAX;
 					if (skeleton) {
 						skeleton->activeGlbAnimationName.clear();
 						skeleton->glbAnimationTime = 0.0;
-					}
-				}
-
-				// インデックスバッファの更新
-				if (resources.indexBufferMap.find(modelKey) != resources.indexBufferMap.end()) {
-					modelRenderComp.indexResourceHandle = static_cast<uint32_t>(resources.indexBufferMap[modelKey]);
-				} else {
-					if (QFE::FRAMEWORK::LoadModelIndexBuffer(systems, resources.modelDir, modelKey, resources.indexBufferMap)) {
-						modelRenderComp.indexResourceHandle = static_cast<uint32_t>(resources.indexBufferMap[modelKey]);
-					} else {
-						modelRenderComp.renderErrorMessage = "Failed to load index buffer for model: " + modelRenderComp.modelName;
-						return;
 					}
 				}
 
@@ -1203,14 +1204,14 @@ void QFE::FRAMEWORK::EnginePreDraw(WindowsQuickForgeEngineSystems& systems, Wind
 
 
 		// コンポーネント削除・Entity削除・静的モデルへの切り替えも含めて回収する。
-		for (const auto& [entityId, handle] : CollectUnusedAnimatedBuffers(modelState.animatedVertexBuffersByEntity, activeAnimatedVertices)) {
+		for (const auto& [entityId, handle] : CollectUnusedAnimatedBuffers(modelState.animatedMeshesByEntity, activeAnimatedVertices)) {
 			if (auto* model = sceneEntities.GetComponentPtr<QFE::SCENE::ModelRenderComponent>(entityId)) {
-				if (model->animatedVertexResourceHandle == static_cast<uint32_t>(handle)) {
-					model->animatedVertexResourceHandle = UINT32_MAX;
+				if (model->animatedMeshHandle == static_cast<uint32_t>(handle)) {
+					model->animatedMeshHandle = UINT32_MAX;
 					model->animatedBufferModelName.clear();
 				}
 			}
-			resources.retiredAnimatedVertexBuffers.push_back(handle);
+			meshes.Remove(handle);
 		}
 
 	}
@@ -1241,17 +1242,10 @@ void QFE::FRAMEWORK::EnginePostDraw(WindowsQuickForgeEngineSystems& systems, Win
 	}
 	sceneManager.SetCurrentScene(QFE::SCENE::MainSceneId);
 
-	for (const auto sceneId : sceneManager.GetSceneIds()) {
-		if (!sceneManager.IsSceneVisible(sceneId) || !sceneManager.SetCurrentScene(sceneId)) continue;
-		QFE::FRAMEWORK::DrawSceneModels(
-			sceneManager, graphicEngine.get(), resources.psoHandle, resources.viewportHandle,
-			resources.scissorRectHandle, resources.renderTargets, resources.rootParameterTypes);
-	}
-	sceneManager.SetCurrentScene(QFE::SCENE::MainSceneId);
 
 	// 表示中のシーンのライトを集め、既存と同じ順序で上限を適用する。
 	std::vector<std::pair<std::pair<uint64_t, uint32_t>, DirectionalLightGpu>> lights;
-	std::vector<ShadowCaster> shadowCasters;
+	std::vector<QFE::GRAPHIC::MeshDrawItem> sceneModels, shadowCasters;
 	for (const auto sceneId : sceneManager.GetSceneIds()) {
 		if (!sceneManager.IsSceneVisible(sceneId)) continue;
 		auto& entities = *sceneManager.GetSceneEntityManager(sceneId);
@@ -1261,18 +1255,29 @@ void QFE::FRAMEWORK::EnginePostDraw(WindowsQuickForgeEngineSystems& systems, Win
 				lights.push_back({ { sceneId, entityId }, { { direction.x, direction.y, direction.z,
 					(std::max)(0.0f, light.intensity) } } });
 			});
-		if (deathScreenActive) continue;
 		entities.Each<QFE::SCENE::ModelRenderComponent>(
 			[&](uint32_t entityId, const QFE::SCENE::ModelRenderComponent& model) {
 				if (!model.canRender) return;
-				const auto* shader = entities.GetComponentPtr<QFE::SCENE::ShaderComponent>(entityId);
-				if (shader && !shader->castShadow) return;
 				using Handle = QFE::GRAPHIC::DirectXResourceHandle;
-				shadowCasters.push_back({ static_cast<Handle>(model.vertexResourceHandle),
-					static_cast<Handle>(model.indexResourceHandle), static_cast<Handle>(model.transformMatrixBufferHandle),
-					static_cast<Handle>(model.materialResourceHandle), static_cast<Handle>(model.textureResourceHandle) });
+				const QFE::GRAPHIC::MeshDrawItem item{
+					static_cast<QFE::GRAPHIC::MeshHandle>(model.meshHandle),
+					static_cast<Handle>(model.transformMatrixBufferHandle),
+					static_cast<Handle>(model.materialResourceHandle),
+					static_cast<Handle>(model.textureResourceHandle)
+				};
+				sceneModels.push_back(item);
+				const auto* shader = entities.GetComponentPtr<QFE::SCENE::ShaderComponent>(entityId);
+				if (!deathScreenActive && (!shader || shader->castShadow)) shadowCasters.push_back(item);
 			});
 	}
+	// 通常描画はブレンド順を保ち、深度だけの影はメッシュとテクスチャでまとめる。
+	if (!QFE::GRAPHIC::DrawMeshInstances(*graphicEngine, resources.psoHandle, resources.viewportHandle,
+		resources.scissorRectHandle, resources.renderTargets, sceneModels)) {
+		QFE_LOG("Failed to draw scene mesh instances.", QFE::LogLevel::Warning);
+	}
+	std::sort(shadowCasters.begin(), shadowCasters.end(), [](const auto& a, const auto& b) {
+		return std::pair{ a.mesh, a.texture } < std::pair{ b.mesh, b.texture };
+	});
 	std::sort(lights.begin(), lights.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
 	const bool lightCapacityExceeded = lights.size() > resources.config.directionalLightMaxNum;
 	if (lightCapacityExceeded && !resources.directionalLightCapacityWarning) {
@@ -1294,8 +1299,10 @@ void QFE::FRAMEWORK::EnginePostDraw(WindowsQuickForgeEngineSystems& systems, Win
 		activeLights, shadowCasters);
 	if (sceneColor != QFE::GRAPHIC::DirectXResourceHandle::Invalid) {
 		if (!deathScreenActive) {
+			auto depth = QFE::GRAPHIC::DirectXResourceHandle::Invalid;
+			QFE::GRAPHIC::GetDepthStencilResourceHandle(graphicEngine.get(), depth);
 			sceneColor = resources.scenePostProcess.Apply(*graphicEngine, resources.config.postProcess,
-				sceneColor, gBuffer[0], resources.cameraPosition);
+				sceneColor, gBuffer[0], gBuffer[1], depth, resources.viewProj, resources.cameraPosition);
 		}
 		QFE::GRAPHIC::CopySceneColorToRenderTarget(graphicEngine.get(), sceneColor, resources.finalRenderTargetHandle);
 	}
@@ -1373,40 +1380,6 @@ void QFE::FRAMEWORK::EnginePostDraw(WindowsQuickForgeEngineSystems& systems, Win
 	}
 
 	QFE::FRAMEWORK::SetSwapChainRenderTarget(*graphicEngine);
-}
-
-bool QFE::FRAMEWORK::LoadModelVertexData(
-	WindowsQuickForgeEngineSystems& systems, 
-	const std::string& modelDir, const std::string& modelName,
-	std::unordered_map<std::string, QFE::GRAPHIC::DirectXResourceHandle>& vertexBuffers) {
-
-	std::string error;
-	const auto asset = systems.modelLoader->LoadModel(modelName, modelDir, error);
-	if (asset && asset->data) {
-		bool result = QFE::GRAPHIC::CreateVertexBuffer(
-			systems.graphicEngine.get(),
-			asset->data->meshes[0].vertices.GetInternalVector(),
-			modelName, vertexBuffers[modelName]);
-		return result;
-	}
-	return false;
-}
-
-bool QFE::FRAMEWORK::LoadModelIndexBuffer(
-	WindowsQuickForgeEngineSystems& systems, 
-	const std::string& modelDir, const std::string& modelName,
-	std::unordered_map<std::string, QFE::GRAPHIC::DirectXResourceHandle>& indexBuffers) {
-
-	std::string error;
-	const auto asset = systems.modelLoader->LoadModel(modelName, modelDir, error);
-	if (asset && asset->data) {
-		bool result = QFE::GRAPHIC::CreateIndexBuffer(
-			systems.graphicEngine.get(),
-			asset->data->meshes[0].indices.GetInternalVector(),
-			modelName, indexBuffers[modelName]);
-		return result;
-	}
-	return false;
 }
 
 bool QFE::FRAMEWORK::LoadTexture(

@@ -13,6 +13,12 @@ namespace QFE::FRAMEWORK {
 	EntityManager& GetSceneEntities(SCENE::SceneManager& scene);
 	/// @brief 読み込まれた各シーンのエンティティを順に処理する。
 	void ForEachSceneEntities(SCENE::SceneManager& scene, const std::function<void(EntityManager&)>& callback);
+	// 非表示のシーンでも描画用エンティティを片付けられるよう、表示状態を添えて全シーンを列挙する。
+	void ForEachSceneEntitiesWithVisibility(SCENE::SceneManager& scene, const std::function<void(EntityManager&, bool)>& callback);
+	// シーン ID を公開せず、現在の処理対象がメインシーンか確認する。
+	bool IsMainSceneCurrent(const SCENE::SceneManager& scene);
+	// 呼び出し時点の一覧から更新対象を選び、処理後はメインシーンに戻す。
+	void ForEachUpdatingScene(SCENE::SceneManager& scene, const std::function<void()>& update);
 	/// @brief 読み込まれた全シーンの入力制御を合わせ、アクションが許可されているか調べる。
 	bool IsGameActionEnabled(SCENE::SceneManager& scene, const std::string& action);
 	/// @brief 読み込まれたシーンに一つでも操作を禁止する設定があるか調べる。
@@ -44,6 +50,8 @@ namespace QFE::FRAMEWORK {
 	void UpdateSceneSpawnRequests(SCENE::SceneManager& scene);
 	// 実行時のみ、現在のシーンにあるエンティティスポナーを展開する。
 	void UpdateSceneEntitySpawners(SCENE::SceneManager& scene);
+	// 停止中のシーンも描画に備えて展開し、処理後はメインシーンに戻す。
+	void UpdateAllSceneEntitySpawners(SCENE::SceneManager& scene);
 	// 現在更新中のシーンから、独立シーンの読み込みと状態変更を要求する。
 	void UpdateSceneControlRequests(SCENE::SceneManager& scene);
 	// ゲーム側の部屋を、ワールド座標の範囲と任意のカメラ設定で表す。
@@ -84,16 +92,6 @@ namespace QFE::FRAMEWORK {
 	/// @brief メインカメラの行列を更新してview-projection行列を返す。
 	QFE::MATH::Matrix4x4 UpdateMainCamera(
 		QFE::SCENE::SceneManager& sceneManager, QFE::MATH::Vector3* outCameraPosition = nullptr);
-
-	/// @brief 描画可能なModelRenderComponentを持つエンティティを描画する。
-	void DrawSceneModels(
-		QFE::SCENE::SceneManager& sceneManager,
-		QFE::GRAPHIC::IGraphicEngine* graphicEngine,
-		QFE::GRAPHIC::PSOHandle psoHandle,
-		QFE::GRAPHIC::ViewPortHandle viewportHandle,
-		QFE::GRAPHIC::ScissorRectHandle scissorRectHandle,
-		const std::vector<QFE::GRAPHIC::RenderTargetHandle>& renderTargets,
-		const std::vector<D3D12_ROOT_PARAMETER_TYPE>& rootParameterTypes);
 
 	/// @brief 描画可能なSpriteRenderComponentを描画順に最終ターゲットへ描画する。
 	void DrawSceneSprites(

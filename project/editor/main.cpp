@@ -2,7 +2,8 @@
 #include <Windows.h>
 
 #include "framework/application/WindowsEngineFramework.h"
-#include "game/shooting/ShootingGameModule.h"
+#include "game/shooting/SlimeShotGame.h"
+#include "game/shooting/room/RoomSystem.h"
 #include "framework/application/WindowsEngineResources.h"
 #include "framework/assets/WindowsAssetsFramework.h"
 
@@ -68,12 +69,14 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
 	engineResources.ApplyConfig(true);
 	// QuickForgeエンジンのシステムを生成
 	QFE::FRAMEWORK::WindowsQuickForgeEngineSystems engineSystems;
+	// 登録に使うゲームを、参照先のシステムとリソースより後に作る。
+	QFE::GAME::SlimeShotGame slimeShotGame(engineSystems, engineResources);
 	if (!QFE::FRAMEWORK::CreateWindowsQuickForgeEngineSystems(
 		hInstance,
 		engineResources.windowName,
 		engineResources.windowWidth, engineResources.windowHeight,
 		engineSystems,
-		QFE::GAME::RegisterGameComponents)) {
+		&slimeShotGame, engineResources.config.meshMaxNum)) {
 		return -1;
 	}
 	if (!engineConfigLoaded) QFE::DebugLog("Failed to load EngineConfig.json; using defaults.", QFE::LogLevel::Warning);
@@ -150,7 +153,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
 
 		// エンジンの描画後処理（フレーム終了時の共通処理）
 		QFE::FRAMEWORK::EnginePostDraw(engineSystems, engineResources);
-		QFE::FRAMEWORK::EndWindowsEngineFrame(engineSystems, &engineResources);
+		QFE::FRAMEWORK::EndWindowsEngineFrame(engineSystems);
 	}
 
 	QFE::FRAMEWORK::ShutdownWindowsQuickForgeEngineSystems(engineSystems);

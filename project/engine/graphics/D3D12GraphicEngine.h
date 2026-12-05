@@ -42,6 +42,7 @@ namespace QFE::GRAPHIC {
 	class RaytracingPipelineManager;
 	class TextureLoader;
 	class RenderPass;
+	class MeshManager;
 
 	/// @brief ビルトインテクスチャの種類を表す列挙型
 	enum class BuiltInTextureType {
@@ -61,7 +62,8 @@ namespace QFE::GRAPHIC {
 		D3D12GraphicEngine& operator=(D3D12GraphicEngine&&) = delete;
 
 		/// @brief どんな機能を使うにも必要な機能をたちあげます.
-		bool SetUpCoreSystem();
+		bool SetUpCoreSystem(uint32_t meshCapacity = 0);
+		MeshManager& GetMeshManager() const;
 		/// @brief テクスチャローダーをたちあげます.
 		bool SetUpTextureLoader();
 		/// @brief コンピュートパイプラインをたちあげます.
@@ -164,6 +166,7 @@ namespace QFE::GRAPHIC {
 		std::unique_ptr<DirectXDevice> directXDevice_;// DirectX12の共通管理クラス
 		std::unique_ptr<DirectXResourceContainer> resourceContainer_;// DirectX12のリソース管理クラス
 		std::unique_ptr<DirectXResourceAllocator> resourceAllocator_;// DirectX12のリソース割り当てクラス
+		std::unique_ptr<MeshManager> meshManager_;
 		std::unique_ptr<DescriptorHeapManager> descriptorHeapManager_;// デスクリプタヒープ管理クラス
 		std::unique_ptr<DirectXCommandManager> commandManager_;// コマンド管理クラス
 		std::unique_ptr<RenderPass> renderPass_;// 描画先管理クラス

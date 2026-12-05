@@ -83,6 +83,7 @@ namespace QFE::GRAPHIC {
 		std::vector<D3D12_ROOT_PARAMETER_TYPE> GetRootParameterTypes(const PSOHandle& psoHandle) const;
 		/// @brief PSOハンドルから各ルートパラメータが要求するビュータイプを取得します
 		std::vector<ViewTypeFlags> GetRootParameterViewTypes(const PSOHandle& psoHandle) const;
+		UINT GetRootParameterIndex(PSOHandle pso, const std::string& name) const;
 		/// @brief BuiltInのシェーダーペアと各情報からPSOハンドルを取得します
 		PSOHandle GetBuiltInPSOHandle(
 			BuiltInShaderPair builtInShaderPair, BlendMode blendMode,

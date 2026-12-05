@@ -401,6 +401,7 @@ void QFE::EDITOR::EditorWindowManager::Draw(
 		ImGui::TextUnformatted("Saved settings apply after restarting the application.");
 		ImGui::InputScalar("Directional Light Max Num", ImGuiDataType_U32, &engineConfig_.directionalLightMaxNum);
 		ImGui::InputScalar("Particle Max Num", ImGuiDataType_U32, &engineConfig_.particleMaxNum);
+		ImGui::InputScalar("Mesh Max Num", ImGuiDataType_U32, &engineConfig_.meshMaxNum);
 		ImGui::InputScalar("Window Width", ImGuiDataType_U32, &engineConfig_.windowWidth);
 		ImGui::InputScalar("Window Height", ImGuiDataType_U32, &engineConfig_.windowHeight);
 		auto editString = [](const char* label, std::string& value) {
@@ -433,10 +434,53 @@ void QFE::EDITOR::EditorWindowManager::Draw(
 			ImGui::SliderInt("Pixel Block Size (px)", &settings.pixelBlockSize,
 				QFE::FRAMEWORK::ScenePostProcessSettings::minPixelBlockSize,
 				QFE::FRAMEWORK::ScenePostProcessSettings::maxPixelBlockSize, "%d", ImGuiSliderFlags_AlwaysClamp);
+			ImGui::Checkbox("Depth Outline", &settings.outlineEnabled);
+			if (settings.outlineEnabled) {
+				using PostProcess = QFE::FRAMEWORK::ScenePostProcessSettings;
+				// タグごとに設定を持たせ、一つのモデルに一致する設定は描画側で重ねる。
+				size_t removeIndex = settings.outlineStyles.size();
+				for (size_t i = 0; i < settings.outlineStyles.size(); ++i) {
+					auto& outline = settings.outlineStyles[i];
+					ImGui::PushID(static_cast<int>(i));
+					if (ImGui::BeginCombo("Tag", outline.tag.c_str())) {
+						for (const auto& tag : gameTags_) {
+							const auto used = std::ranges::find(settings.outlineStyles, tag, &QFE::FRAMEWORK::SceneOutlineStyle::tag);
+							if (used != settings.outlineStyles.end() && tag != outline.tag) continue;
+							if (ImGui::Selectable(tag.c_str(), tag == outline.tag)) outline.tag = tag;
+						}
+						ImGui::EndCombo();
+					}
+					ImGui::ColorEdit3("Outline Color (Linear RGB)", outline.color.data());
+					ImGui::SliderInt("Outline Width (px)", &outline.width, 1, PostProcess::maxOutlineWidth, "%d", ImGuiSliderFlags_AlwaysClamp);
+					if (ImGui::SmallButton("Remove Outline")) removeIndex = i;
+					ImGui::PopID();
+				}
+				if (removeIndex < settings.outlineStyles.size()) {
+					settings.outlineStyles.erase(settings.outlineStyles.begin() + static_cast<std::ptrdiff_t>(removeIndex));
+				}
+				const auto isUnusedTag = [&](const std::string& tag) {
+					return std::ranges::find(settings.outlineStyles, tag, &QFE::FRAMEWORK::SceneOutlineStyle::tag) == settings.outlineStyles.end();
+				};
+				const bool canAddTag = settings.outlineStyles.size() < PostProcess::maxOutlineStyles &&
+					std::ranges::any_of(gameTags_, isUnusedTag);
+				ImGui::BeginDisabled(!canAddTag);
+				if (ImGui::BeginCombo("Add Outline Tag", "Select Tag")) {
+					for (const auto& tag : gameTags_) {
+						if (!isUnusedTag(tag) || !ImGui::Selectable(tag.c_str())) continue;
+						QFE::FRAMEWORK::SceneOutlineStyle outline;
+						outline.tag = tag;
+						settings.outlineStyles.push_back(std::move(outline));
+						break;
+					}
+					ImGui::EndCombo();
+				}
+				ImGui::EndDisabled();
+			}
 		}
 		if (ImGui::Button("Save")) {
 			engineConfig_.directionalLightMaxNum = (std::clamp)(engineConfig_.directionalLightMaxNum, 1u, 4096u);
 			engineConfig_.particleMaxNum = (std::clamp)(engineConfig_.particleMaxNum, 1u, 1048576u);
+			engineConfig_.meshMaxNum = (std::clamp)(engineConfig_.meshMaxNum, 1u, QFE::GRAPHIC::MaxMeshCount);
 			engineConfig_.windowWidth = (std::clamp)(engineConfig_.windowWidth, 1u, 8192u);
 			engineConfig_.windowHeight = (std::clamp)(engineConfig_.windowHeight, 1u, 8192u);
 			auto normalizeDir = [](std::string& dir) {

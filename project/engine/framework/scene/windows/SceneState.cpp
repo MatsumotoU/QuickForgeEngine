@@ -160,6 +160,14 @@ namespace QFE::FRAMEWORK {
 		}
 	}
 
+	void UpdateAllSceneEntitySpawners(SCENE::SceneManager& scene) {
+		// 新しく読み込まれたサブシーンも、初回描画の前にスポナーを展開する。
+		for (const auto sceneId : scene.GetSceneIds()) {
+			if (scene.SetCurrentScene(sceneId)) UpdateSceneEntitySpawners(scene);
+		}
+		scene.SetCurrentScene(SCENE::MainSceneId);
+	}
+
 	std::filesystem::path ResolveSceneSpawnAsset(const std::string& relativePath) {
 		if (relativePath.empty()) return {};
 		const std::filesystem::path path(std::u8string(

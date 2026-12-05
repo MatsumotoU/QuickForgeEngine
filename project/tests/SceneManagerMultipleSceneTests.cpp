@@ -6,6 +6,7 @@
 #include "components/SceneChangeComponent.h"
 #include "components/SceneControlComponent.h"
 #include "components/SceneSpawnComponent.h"
+#include "components/SceneEntitySpawnerComponent.h"
 #include "components/EventComponent.h"
 #include "components/InputControlComponent.h"
 #include "framework/scene/SceneChangeSystem.h"
@@ -18,6 +19,7 @@
 #include <fstream>
 #include <memory>
 #include <iostream>
+#include <vector>
 
 int main(int argc, char** argv) {
 	if (argc != 2) return 1;
@@ -35,6 +37,7 @@ int main(int argc, char** argv) {
 	registry->RegisterComponent<QFE::SCENE::SceneChangeComponent>("SceneChangeComponent");
 	registry->RegisterComponent<QFE::SCENE::SceneControlComponent>("SceneControlComponent");
 	registry->RegisterComponent<QFE::SCENE::SceneSpawnComponent>("SceneSpawnComponent");
+	registry->RegisterComponent<QFE::SCENE::SceneEntitySpawnerComponent>("SceneEntitySpawnerComponent");
 	registry->RegisterComponent<QFE::SCENE::EventComponent>("EventComponent");
 	registry->RegisterComponent<QFE::COMPONENTS::InputControlComponent>("InputControlComponent");
 	registry->Freeze();
@@ -197,6 +200,34 @@ int main(int argc, char** argv) {
 	QFE::FRAMEWORK::UpdateEventComponents(*main, 0.5f);
 	QFE::FRAMEWORK::UpdateSceneSpawnRequests(scenes);
 	if (main->GetActiveEntityIds().size() != beforeDelay + 2) return 23;
+	// 停止中のシーンはゲーム更新から外し、更新中に追加したシーンは次のフレームまで待つ。
+	QFE::SCENE::SceneManager frameScenes(registry);
+	frameScenes.Initialize();
+	const auto active = frameScenes.LoadSubScene("Active", filePath.string());
+	if (active == QFE::SCENE::InvalidSceneId ||
+		!frameScenes.SetSceneUpdating(QFE::SCENE::MainSceneId, false)) return 42;
+	std::vector<QFE::SCENE::SceneId> updated;
+	auto added = QFE::SCENE::InvalidSceneId;
+	QFE::FRAMEWORK::ForEachUpdatingScene(frameScenes, [&] {
+		updated.push_back(frameScenes.GetCurrentSceneId());
+		if (added == QFE::SCENE::InvalidSceneId) added = frameScenes.LoadSubScene("Added", filePath.string());
+	});
+	if (updated != std::vector{ active } || added == QFE::SCENE::InvalidSceneId ||
+		frameScenes.GetCurrentSceneId() != QFE::SCENE::MainSceneId) return 43;
+	updated.clear();
+	QFE::FRAMEWORK::ForEachUpdatingScene(frameScenes, [&] { updated.push_back(frameScenes.GetCurrentSceneId()); });
+	if (updated != std::vector{ active, added } ||
+		frameScenes.GetCurrentSceneId() != QFE::SCENE::MainSceneId) return 44;
+
+	// 停止中のサブシーンもスポナー展開の対象に含め、処理後はメインシーンに戻す。
+	if (!frameScenes.SetSceneUpdating(added, false)) return 45;
+	auto& addedEntities = *frameScenes.GetSceneEntityManager(added);
+	const auto pendingId = addedEntities.CreateEntity();
+	auto& pending = addedEntities.AddDefaultComponent<QFE::SCENE::SceneEntitySpawnerComponent>(pendingId);
+	pending.entityAsset = "missing.entity";
+	QFE::FRAMEWORK::UpdateAllSceneEntitySpawners(frameScenes);
+	if (!pending.attempted || frameScenes.GetCurrentSceneId() != QFE::SCENE::MainSceneId) return 46;
+
 	std::filesystem::remove(pathA);
 	std::filesystem::remove(pathB);
 	QFE::PROJECT::SetRoot({});

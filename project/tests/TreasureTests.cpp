@@ -1,6 +1,10 @@
-#include "game/shooting/systems/ShootingSystem.h"
-#include "game/shooting/ShootingGameModule.h"
-#include "game/shooting/ShootingComponentRegistration.h"
+#include "game/shooting/combat/StatusComponent.h"
+#include "game/shooting/menu/PauseMenuComponent.h"
+#include "game/shooting/treasure/ItemComponent.h"
+#include "game/shooting/treasure/TreasureChestComponent.h"
+#include "game/shooting/treasure/TreasureSystem.h"
+#include "game/shooting/SlimeShotGame.h"
+#include "framework/application/WindowsEngineFramework.h"
 #include "components/EngineComponentRegistration.h"
 #include "components/AllComponent.h"
 #include "components/TransformHierarchy.h"
@@ -14,14 +18,16 @@
 
 int main() {
 	using namespace QFE;
+	FRAMEWORK::WindowsQuickForgeEngineSystems systems;
+	FRAMEWORK::WindowsEngineResources resources;
+	// 起動時と同じゲームクラスにコンポーネントを登録させる。
+	GAME::SlimeShotGame game(systems, resources);
 	auto registry = std::make_shared<StaticComponentRegistry>();
 	assert(RegisterEngineComponents(*registry));
-	assert(GAME::RegisterShootingGameComponents(*registry));
+	assert(game.RegisterGameComponents(*registry));
 	registry->Freeze();
-	FRAMEWORK::WindowsQuickForgeEngineSystems systems;
 	systems.componentRegistry = registry;
 	systems.sceneManager = std::make_unique<SCENE::SceneManager>(registry);
-	FRAMEWORK::WindowsEngineResources resources;
 	FRAMEWORK::ASSETS::SetProjectRoot("game-projects/slime-shot");
 	auto& entities = FRAMEWORK::GetSceneEntities(*systems.sceneManager);
 	const auto player = entities.CreateEntity();
@@ -54,10 +60,21 @@ int main() {
 	entities.Each<STG::ItemComponent>([&](uint32_t id, STG::ItemComponent&) { itemId = id; });
 	assert(itemId != UINT32_MAX && entities.GetComponent<STG::ItemComponent>(itemId).airborne);
 	assert(entities.GetComponent<STG::TreasureChestComponent>(chest).opened);
+	// アイテムの保存データと同じ形式で、取得者とは別のエンティティを効果の対象にする。
+	const auto recipient = entities.CreateEntity();
+	entities.AddDefaultComponent<SCENE::ObjectInfoComponent>(recipient).uuid = "treasure-test-recipient";
+	entities.DeserializeEntityComponents(itemId, { { "ItemComponent", {
+		{ "pickupComponent", "EventComponent" },
+		{ "pickupComponentTarget", "treasure-test-recipient" },
+	} } });
+	const auto itemData = entities.SerializeComponent(itemId, "ItemComponent");
+	assert(itemData.at("pickupComponent") == "EventComponent");
+	assert(itemData.at("pickupComponentTarget") == "treasure-test-recipient");
 	// 空中で重なっても取得せず、床に着くまで待つ。
 	entities.GetComponent<SCENE::TransformComponent>(player).transform.translate = { 0.0f, 0.8f, 0.0f };
 	GAMESYSTEM::TreasureSystem(systems, resources, 0.01f);
 	assert(entities.GetComponent<STG::ItemComponent>(itemId).airborne && status.health == 3);
+	assert(!entities.HasComponent<SCENE::EventComponent>(recipient));
 	entities.GetComponent<SCENE::TransformComponent>(player).transform.translate = { 10.0f, 0.0f, 0.0f };
 	GAMESYSTEM::TreasureSystem(systems, resources, 0.3f);
 	const auto flying = entities.GetComponent<SCENE::TransformComponent>(itemId).transform.translate;
@@ -69,6 +86,8 @@ int main() {
 	entities.GetComponent<SCENE::TransformComponent>(player).transform.translate = { landed.x, 0.0f, landed.z };
 	GAMESYSTEM::TreasureSystem(systems, resources, 0.0f);
 	assert(status.health == 4 && entities.GetComponent<STG::ItemComponent>(itemId).consumed);
+	assert(entities.HasComponent<SCENE::EventComponent>(recipient));
+	assert(!entities.HasComponent<SCENE::EventComponent>(player));
 	entities.EndFrame();
 	assert(!entities.IsActiveEntity(itemId));
 	GAMESYSTEM::TreasureSystem(systems, resources, 1.0f);
@@ -83,6 +102,9 @@ int main() {
 	collider.collisionGroup = "Item";
 	auto& effect = entities.AddDefaultComponent<STG::ItemComponent>(other);
 	effect.healthValue = 5; effect.attackOperation = "Subtract"; effect.attackValue = 10;
+	// 明示した対象が見つからなくても、別のエンティティへ追加せずステータス効果は適用する。
+	effect.pickupComponent = "EventComponent";
+	effect.pickupComponentTarget.uuid = "missing-recipient";
 	entities.GetComponent<SCENE::OBBColliderComponent>(player).collisionGroup = "Player";
 	resources.collisionGroups.ignoredPairs = { { "Player", "Item" } };
 	status.health = (std::numeric_limits<uint32_t>::max)() - 1;
@@ -91,21 +113,27 @@ int main() {
 	resources.collisionGroups.ignoredPairs.clear();
 	GAMESYSTEM::TreasureSystem(systems, resources, 0.0f);
 	assert(effect.consumed && status.health == (std::numeric_limits<uint32_t>::max)() && status.attackPower == 0);
+	assert(!entities.HasComponent<SCENE::EventComponent>(player));
 	entities.EndFrame();
 	const auto fixed = entities.CreateEntity();
 	entities.AddDefaultComponent<SCENE::TransformComponent>(fixed).transform.translate = { landed.x, 0.0f, landed.z };
 	auto& fixedEffect = entities.AddDefaultComponent<STG::ItemComponent>(fixed);
 	fixedEffect.healthOperation = "Set"; fixedEffect.healthValue = 2;
 	fixedEffect.attackOperation = "Set"; fixedEffect.attackValue = 9;
+	// 対象を空欄にして取得したプレイヤーへ追加する。
+	fixedEffect.pickupComponent = "EventComponent";
 	GAMESYSTEM::TreasureSystem(systems, resources, 0.0f);
 	assert(status.health == 2 && status.attackPower == 9);
+	assert(entities.HasComponent<SCENE::EventComponent>(player));
 	entities.EndFrame();
 	const auto harmful = entities.CreateEntity();
 	entities.AddDefaultComponent<SCENE::TransformComponent>(harmful).transform.translate = { landed.x, 0.0f, landed.z };
 	auto& harmfulEffect = entities.AddDefaultComponent<STG::ItemComponent>(harmful);
 	harmfulEffect.healthOperation = "Subtract"; harmfulEffect.healthValue = 5;
+	// 取得者に同じ型があれば、値をデフォルトに戻さない。
+	harmfulEffect.pickupComponent = "StatusComponent";
 	GAMESYSTEM::TreasureSystem(systems, resources, 0.0f);
-	assert(status.health == 0);
+	assert(status.health == 0 && status.attackPower == 9);
 	assert(entities.GetComponent<SCENE::DeathScreenComponent>(player).active);
 	// 取得直後にシーンを切り替えても、旧アイテムの削除予約で新しい同じ ID を消さない。
 	const nlohmann::json nextScene = { { "entities", nlohmann::json::array({
@@ -133,11 +161,11 @@ int main() {
 	// 本編の更新順でも宝箱が処理され、操作禁止中は処理を進めない。
 	entities.Each<STG::PauseMenuComponent>([](uint32_t, STG::PauseMenuComponent& menu) { menu.open = true; });
 	resources.gamePaused = true;
-	GAME::UpdateGame(systems, resources, 0.5f);
+	game.UpdateGame(0.5f);
 	assert(!entities.GetComponent<STG::TreasureChestComponent>(sceneChest).opening);
 	entities.Each<STG::PauseMenuComponent>([](uint32_t, STG::PauseMenuComponent& menu) { menu.open = false; });
 	resources.gamePaused = false;
-	GAME::UpdateGame(systems, resources, 0.5f);
+	game.UpdateGame(0.5f);
 	assert(entities.GetComponent<STG::TreasureChestComponent>(sceneChest).opened);
 	uint32_t sceneItem = UINT32_MAX;
 	entities.Each<STG::ItemComponent>([&](uint32_t id, STG::ItemComponent&) { sceneItem = id; });

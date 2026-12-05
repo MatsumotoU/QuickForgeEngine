@@ -10,6 +10,7 @@
 #include <Windows.h>
 #include <d3d12.h>
 #include <memory>
+#include <span>
 #include <string>
 #include <vector>
 #include <utility>
@@ -18,6 +19,19 @@ struct MeshVertexData;
 
 namespace QFE::GRAPHIC {
 	class IGraphicEngine;
+	struct MeshDrawItem {
+		MeshHandle mesh;
+		DirectXResourceHandle transform;
+		DirectXResourceHandle material;
+		DirectXResourceHandle texture;
+	};
+
+	// 頂点 SRV を共有し、連続する同じメッシュとテクスチャの描画を一回にまとめる。
+	bool DrawMeshInstances(IGraphicEngine& engine, PSOHandle pipeline, ViewPortHandle viewport, ScissorRectHandle scissor,
+		const std::vector<RenderTargetHandle>& renderTargets, std::span<const MeshDrawItem> items,
+		DirectXResourceHandle depthTarget = DirectXResourceHandle::Invalid,
+		DirectXResourceHandle lightView = DirectXResourceHandle::Invalid);
+
 }
 
 /// @file DirectXRenderFramework.h

@@ -1,10 +1,10 @@
+#include "game/shooting/combat/StatusComponent.h"
 #include "ecs/entity/EntityManager.h"
 #include "components/TransformComponent.h"
 #include "components/EventComponent.h"
 #include "components/CollisionTriggerComponent.h"
 #include "components/ObjectInfoComponent.h"
 #include "ecs/component/JsonArchive.h"
-#include "game/shooting/components/StatusComponent.h"
 #include "framework/scene/EventSystem.h"
 #include "framework/scene/CollisionTriggerSystem.h"
 #include <cassert>

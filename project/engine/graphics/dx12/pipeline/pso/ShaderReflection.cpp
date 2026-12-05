@@ -50,6 +50,8 @@ std::vector<InputElement> QFE::GRAPHIC::ShaderReflection::GetInputLayoutElement(
 		D3D12_SIGNATURE_PARAMETER_DESC paramDesc{};
 		hr = shaderReflection->GetInputParameterDesc(i, &paramDesc);
 		assert(SUCCEEDED(hr) && "Failed to get input parameter description.");
+		// SV_VertexID と SV_InstanceID は GPU が渡すため、入力レイアウトに含めない。
+		if (paramDesc.SystemValueType != D3D_NAME_UNDEFINED) continue;
 		element.semanticName = paramDesc.SemanticName;
 		element.semanticIndex = paramDesc.SemanticIndex;
 		element.format = FormatTable[paramDesc.ComponentType][GetBitCount(paramDesc.Mask)];

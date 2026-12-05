@@ -110,7 +110,7 @@ bool SceneLighting::Initialize(IGraphicEngine& engine, const std::string& vertex
 DirectXResourceHandle SceneLighting::Render(IGraphicEngine& engine,
 	const std::array<DirectXResourceHandle, 4>& gBuffer, const Matrix4x4& viewProjection,
 	const Vector3& cameraPosition, DirectXResourceHandle skybox, bool skyVisible, bool deathScreenActive,
-	std::span<const DirectionalLightGpu> lights, std::span<const ShadowCaster> casters) const {
+	std::span<const DirectionalLightGpu> lights, std::span<const MeshDrawItem> casters) const {
 	auto* graphics = dynamic_cast<D3D12GraphicEngine*>(&engine);
 	if (graphics == nullptr || lightingPso_ == ComputePSOHandle::Invalid) return DirectXResourceHandle::Invalid;
 	auto* allocator = graphics->GetDirectXResourceAllocator();
@@ -136,15 +136,10 @@ DirectXResourceHandle SceneLighting::Render(IGraphicEngine& engine,
 			matrix && TransitionResourceToState(&engine, shadowMap_, D3D12_RESOURCE_STATE_DEPTH_WRITE)) {
 			*matrix = constants->lightViewProjection;
 			graphics->ClearDepthStencil(shadowMap_);
-			// VSはモデル行列と光源行列、PSは通常描画で使うマテリアルとテクスチャを読む。
-			const std::vector<D3D12_ROOT_PARAMETER_TYPE> shadowParameters{
-				D3D12_ROOT_PARAMETER_TYPE_CBV, D3D12_ROOT_PARAMETER_TYPE_CBV,
-				D3D12_ROOT_PARAMETER_TYPE_CBV, D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE };
-			for (const auto& caster : casters) {
-				DrawGraphicPSO(&engine, shadowPso_, shadowViewport_, shadowScissor_, caster.vertices, caster.indices,
-					{ caster.transform, shadowTransform, caster.material, caster.texture }, {}, shadowParameters, shadowMap_);
+			// 影は深度だけを書き、同じメッシュとテクスチャのインスタンスをまとめる。
+			if (DrawMeshInstances(engine, shadowPso_, shadowViewport_, shadowScissor_, {}, casters, shadowMap_, shadowTransform)) {
+				constants->shadowLightIndex = static_cast<uint32_t>(brightest - lights.begin());
 			}
-			constants->shadowLightIndex = static_cast<uint32_t>(brightest - lights.begin());
 		}
 	}
 

@@ -9,14 +9,10 @@ struct DirectionalLightGpu;
 
 namespace QFE::GRAPHIC {
 	class IGraphicEngine;
+	struct MeshDrawItem;
 }
 
 namespace QFE::FRAMEWORK {
-	/// @brief 通常描画ですでに用意したモデルデータをシャドウマップにも渡す。
-	struct ShadowCaster {
-		QFE::GRAPHIC::DirectXResourceHandle vertices, indices, transform, material, texture;
-	};
-
 	/// @brief 深度マップを描き、G-bufferからシーンのリニア色をCSで合成する。
 	class SceneLighting {
 	public:
@@ -28,7 +24,7 @@ namespace QFE::FRAMEWORK {
 			const std::array<QFE::GRAPHIC::DirectXResourceHandle, 4>& gBuffer,
 			const QFE::MATH::Matrix4x4& viewProjection, const QFE::MATH::Vector3& cameraPosition,
 			QFE::GRAPHIC::DirectXResourceHandle skybox, bool skyVisible, bool deathScreenActive,
-			std::span<const DirectionalLightGpu> lights, std::span<const ShadowCaster> casters) const;
+			std::span<const DirectionalLightGpu> lights, std::span<const QFE::GRAPHIC::MeshDrawItem> casters) const;
 
 	private:
 		QFE::GRAPHIC::ComputePSOHandle lightingPso_ = QFE::GRAPHIC::ComputePSOHandle::Invalid;

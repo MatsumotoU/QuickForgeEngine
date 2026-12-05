@@ -13,6 +13,8 @@ namespace QFE::FRAMEWORK {
 		static constexpr const char* path = "engine/resources/EngineConfig.json";
 		uint32_t directionalLightMaxNum = 16;
 		uint32_t particleMaxNum = 65536;
+		// 起動時にメッシュの頂点 SRV を連続して確保する。
+		uint32_t meshMaxNum = 512;
 		uint32_t windowWidth = 1280;
 		uint32_t windowHeight = 720;
 		std::string editorWindowName = "ShootingGameEditor";
@@ -43,6 +45,7 @@ namespace QFE::FRAMEWORK {
 				};
 				number("DirectionalLightMaxNum", directionalLightMaxNum, 4096);
 				number("ParticleMaxNum", particleMaxNum, 1048576);
+				number("MeshMaxNum", meshMaxNum, QFE::GRAPHIC::MaxMeshCount);
 				number("WindowWidth", windowWidth, 8192);
 				number("WindowHeight", windowHeight, 8192);
 				str("EditorWindowName", editorWindowName); str("RuntimeWindowName", runtimeWindowName);
@@ -68,6 +71,7 @@ namespace QFE::FRAMEWORK {
 			}
 			existing.close();
 			json["DirectionalLightMaxNum"] = directionalLightMaxNum; json["ParticleMaxNum"] = particleMaxNum;
+			json["MeshMaxNum"] = (std::clamp)(meshMaxNum, 1u, QFE::GRAPHIC::MaxMeshCount);
 			json["WindowWidth"] = windowWidth; json["WindowHeight"] = windowHeight;
 			json["EditorWindowName"] = editorWindowName; json["RuntimeWindowName"] = runtimeWindowName;
 			json["AssetDir"] = assetDir; json["ModelDir"] = modelDir;
@@ -99,6 +103,16 @@ namespace QFE::FRAMEWORK {
 			for (size_t i = 0; i < settings.fogColor.size(); ++i) {
 				clamp(settings.fogColor[i], 0.0f, 1.0f, defaults.fogColor[i]);
 			}
+			// タグごとに色と幅は一組なので、同じタグが重複した場合は先の設定を残す。
+			std::vector<SceneOutlineStyle> styles;
+			for (auto& outline : settings.outlineStyles) {
+				if (styles.size() == ScenePostProcessSettings::maxOutlineStyles) break;
+				if (outline.tag.empty() || std::ranges::find(styles, outline.tag, &SceneOutlineStyle::tag) != styles.end()) continue;
+				outline.width = (std::clamp)(outline.width, 1, ScenePostProcessSettings::maxOutlineWidth);
+				for (float& channel : outline.color) clamp(channel, 0.0f, 1.0f, 0.0f);
+				styles.push_back(outline);
+			}
+			settings.outlineStyles = std::move(styles);
 		}
 
 		void LoadPostProcess(const nlohmann::json& json) {
@@ -125,6 +139,29 @@ namespace QFE::FRAMEWORK {
 			read("FogStart", postProcess.fogStart);
 			read("FogRange", postProcess.fogRange);
 			read("PixelationEnabled", postProcess.pixelationEnabled);
+			read("OutlineEnabled", postProcess.outlineEnabled);
+			const auto outlines = section->find("OutlineStyles");
+			if (outlines != section->end() && outlines->is_array()) {
+				for (const auto& entry : *outlines) {
+					if (!entry.is_object()) continue;
+					const auto tag = entry.find("Tag");
+					if (tag == entry.end() || !tag->is_string()) continue;
+					SceneOutlineStyle outline;
+					outline.tag = tag->get<std::string>();
+					const auto width = entry.find("Width");
+					if (width != entry.end() && width->is_number_integer()) {
+						outline.width = static_cast<int>((std::clamp)(width->get<double>(), 1.0,
+							static_cast<double>(ScenePostProcessSettings::maxOutlineWidth)));
+					}
+					const auto rgb = entry.find("Color");
+					if (rgb != entry.end() && rgb->is_array() && rgb->size() == outline.color.size()) {
+						for (size_t i = 0; i < outline.color.size(); ++i) {
+							if ((*rgb)[i].is_number()) outline.color[i] = (*rgb)[i].get<float>();
+						}
+					}
+					postProcess.outlineStyles.push_back(std::move(outline));
+				}
+			}
 			// 大きな整数でも先に範囲を絞ってから int に変換する。
 			const auto blockSize = section->find("PixelBlockSize");
 			if (blockSize != section->end() && blockSize->is_number_integer()) {
@@ -161,7 +198,14 @@ namespace QFE::FRAMEWORK {
 				{ "FogColor", settings.fogColor },
 				{ "PixelationEnabled", settings.pixelationEnabled },
 				{ "PixelBlockSize", settings.pixelBlockSize },
+				{ "OutlineEnabled", settings.outlineEnabled },
 			});
+			// 一覧を作り直し、エディターで削除したタグの設定を残さない。
+			auto outlines = nlohmann::json::array();
+			for (const auto& outline : settings.outlineStyles) {
+				outlines.push_back({ { "Tag", outline.tag }, { "Color", outline.color }, { "Width", outline.width } });
+			}
+			section["OutlineStyles"] = std::move(outlines);
 		}
 	};
 }

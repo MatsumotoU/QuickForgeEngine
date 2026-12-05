@@ -1,6 +1,11 @@
-#include "game/shooting/systems/ShootingSystem.h"
-#include "game/shooting/ShootingGameModule.h"
-#include "game/shooting/components/AllShootingComponents.h"
+#include "game/shooting/combat/DamageMotionComponent.h"
+#include "game/shooting/combat/StatusComponent.h"
+#include "game/shooting/enemy/EnemyAttackComponent.h"
+#include "game/shooting/room/RoomComponent.h"
+#include "game/shooting/enemy/EnemySystem.h"
+#include "game/shooting/combat/RicochetCombatSystem.h"
+#include "game/shooting/SlimeShotGame.h"
+#include "framework/application/WindowsEngineFramework.h"
 #include "components/AllComponent.h"
 #include "ecs/entity/EntityManager.h"
 #include "framework/scene/SceneCoreFramework.h"
@@ -33,6 +38,7 @@ int main() {
 	systems.componentRegistry = registry;
 	systems.sceneManager = std::make_unique<SCENE::SceneManager>(registry);
 	FRAMEWORK::WindowsEngineResources resources;
+	GAME::SlimeShotGame game(systems, resources);
 	resources.assetDir = "game-projects/slime-shot/assets/";
 	auto& entities = FRAMEWORK::GetSceneEntities(*systems.sceneManager);
 	const uint32_t player = entities.CreateEntity();
@@ -103,11 +109,11 @@ int main() {
 	// 最後の被弾による短いモーションも、死亡直後からスローの時間で進む。
 	const float initialScale = FRAMEWORK::GetDeathScreenTimeScale(*systems.sceneManager);
 	assert(std::abs(initialScale - 0.25f) < 0.0001f);
-	QFE::GAME::UpdateGame(systems, resources, 0.1f * initialScale);
+	game.UpdateGame(0.1f * initialScale);
 	assert(std::abs(entities.GetComponent<STG::DamageMotionComponent>(player).elapsed - 0.025f) < 0.0001f);
 	const auto finalBulletPosition = entities.GetComponent<SCENE::TransformComponent>(bulletId).transform.translate;
 	const float finalShotTimer = entities.GetComponent<STG::EnemyAttackComponent>(enemy).shotTimer;
-	QFE::GAME::UpdateGame(systems, resources, 1.0f);
+	game.UpdateGame(1.0f);
 	// 死亡後の弾は保持したまま動き、再発射や追加ダメージは起こさない。
 	assert(!(entities.GetComponent<SCENE::TransformComponent>(bulletId).transform.translate == finalBulletPosition));
 	assert(entities.GetComponent<STG::StatusComponent>(player).health == 0);
@@ -184,7 +190,7 @@ int main() {
 	// 別のイベントなどで HP が 0 になった場合も、次の更新で死亡画面へ移る。
 	entities.GetComponent<STG::StatusComponent>(player).health = 0;
 	GAMESYSTEM::UpdateDamageMotions(systems, 1.0f);
-	QFE::GAME::UpdateGame(systems, resources, 0.016f);
+	game.UpdateGame(0.016f);
 	assert(entities.GetComponent<SCENE::DeathScreenComponent>(player).active);
 	assert(entities.GetComponent<SCENE::DeathScreenComponent>(player).playerId == player);
 

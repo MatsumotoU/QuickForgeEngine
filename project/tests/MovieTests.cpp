@@ -1,10 +1,12 @@
+#include "game/shooting/menu/PauseMenuComponent.h"
+#include "game/shooting/menu/TitleMenuComponent.h"
+#include "game/shooting/room/RoomComponent.h"
+#include "game/shooting/SlimeShotGame.h"
 #include "framework/application/WindowsEngineFramework.h"
 #include "framework/assets/AssetsCoreFramework.h"
 #include "framework/scene/SceneCoreFramework.h"
 #include "components/AllComponent.h"
 #include "components/EngineComponentRegistration.h"
-#include "game/shooting/ShootingGameModule.h"
-#include "game/shooting/ShootingComponentRegistration.h"
 #include <dinput.h>
 #include "ecs/component/StaticComponentRegistry.h"
 #include <cassert>
@@ -34,20 +36,22 @@ public:
 
 int main() {
 	using namespace QFE;
+	FRAMEWORK::WindowsQuickForgeEngineSystems systems;
+	FRAMEWORK::WindowsEngineResources resources;
+	// 起動時と同じゲームクラスにコンポーネントを登録させる。
+	GAME::SlimeShotGame game(systems, resources);
 	auto registry = std::make_shared<StaticComponentRegistry>();
 	assert(RegisterEngineComponents(*registry));
 	// ルームコンポーネントは、エンジン共通の登録だけでは追加されない。
 	assert(registry->GetComponentStorageIndex("RoomComponent") == StaticComponentRegistry::InvalidStorageIndex);
-	assert(GAME::RegisterShootingGameComponents(*registry));
+	assert(game.RegisterGameComponents(*registry));
 	assert(registry->GetComponentStorageIndex("RoomComponent") != StaticComponentRegistry::InvalidStorageIndex);
 	registry->Freeze();
-	FRAMEWORK::WindowsQuickForgeEngineSystems systems;
 	systems.componentRegistry = registry;
 	systems.sceneManager = std::make_unique<SCENE::SceneManager>(registry);
 	auto input = std::make_unique<MovieTestInput>();
 	auto* inputPtr = input.get();
 	systems.inputInterface = std::move(input);
-	FRAMEWORK::WindowsEngineResources resources;
 	resources.inputActions = { { "MovieSkip", { "D" } } };
 	FRAMEWORK::ASSETS::SetProjectRoot("game-projects/slime-shot");
 	auto& entities = FRAMEWORK::GetSceneEntities(*systems.sceneManager);
@@ -104,26 +108,26 @@ int main() {
 	entities.Each<STG::TitleMenuComponent>([&](uint32_t id, STG::TitleMenuComponent&) { menuId = id; });
 	assert(menuId != UINT32_MAX);
 	inputPtr->key = DIK_S;
-	GAME::UpdateGame(systems, resources, 0.016f);
+	game.UpdateGame(0.016f);
 	assert(entities.GetComponent<STG::TitleMenuComponent>(menuId).selected == 1);
 	inputPtr->key = DIK_D;
-	GAME::UpdateGame(systems, resources, 0.016f);
+	game.UpdateGame(0.016f);
 	assert(entities.GetComponent<STG::TitleMenuComponent>(menuId).settingsOpen);
 	inputPtr->key = DIK_A;
-	GAME::UpdateGame(systems, resources, 0.016f);
+	game.UpdateGame(0.016f);
 	assert(!entities.GetComponent<STG::TitleMenuComponent>(menuId).settingsOpen);
 	inputPtr->key = DIK_W;
-	GAME::UpdateGame(systems, resources, 0.016f);
+	game.UpdateGame(0.016f);
 	inputPtr->key = DIK_D;
-	GAME::UpdateGame(systems, resources, 0.016f);
+	game.UpdateGame(0.016f);
 	assert(entities.GetComponent<SCENE::SceneChangeComponent>(menuId).request);
 
 	// タイトルの 3 番目を選ぶと終了要求を出す。
 	inputPtr->key = DIK_W;
-	GAME::UpdateGame(systems, resources, 0.016f);
+	game.UpdateGame(0.016f);
 	assert(entities.GetComponent<STG::TitleMenuComponent>(menuId).selected == 2);
 	inputPtr->key = DIK_D;
-	GAME::UpdateGame(systems, resources, 0.016f);
+	game.UpdateGame(0.016f);
 	assert(resources.quitRequested);
 	resources.quitRequested = false;
 
@@ -163,7 +167,7 @@ int main() {
 	resources.inputActions = { { "Menu", { "Escape" }, -1, 0x0040 }, { "MenuUp", { "W" }, -1, 0x0001 },
 		{ "MenuDown", { "S" }, -1, 0x0002 }, { "MenuConfirm", { "D" }, -1, 0x1000 }, { "MenuCancel", { "A" }, -1, 0x2000 } };
 	inputPtr->key = UINT32_MAX; inputPtr->gamepadButton = 0x0040;
-	GAME::UpdateGame(systems, resources, 0.016f);
+	game.UpdateGame(0.016f);
 	assert(resources.gamePaused);
 	const auto eventId = entities.CreateEntity();
 	entities.AddDefaultComponent<SCENE::EventComponent>(eventId).playOnStart = true;
@@ -173,28 +177,36 @@ int main() {
 	entities.Each<STG::PauseMenuComponent>([&](uint32_t id, STG::PauseMenuComponent&) { pauseId = id; });
 	assert(pauseId != UINT32_MAX && entities.GetComponent<STG::PauseMenuComponent>(pauseId).open);
 	inputPtr->gamepadButton = 0x0002;
-	GAME::UpdateGame(systems, resources, 0.016f);
+	game.UpdateGame(0.016f);
 	assert(entities.GetComponent<STG::PauseMenuComponent>(pauseId).selected == 1);
 	inputPtr->gamepadButton = 0x1000;
-	GAME::UpdateGame(systems, resources, 0.016f);
+	game.UpdateGame(0.016f);
 	assert(entities.GetComponent<STG::PauseMenuComponent>(pauseId).settingsOpen);
 	inputPtr->gamepadButton = 0x2000;
-	GAME::UpdateGame(systems, resources, 0.016f);
+	game.UpdateGame(0.016f);
 	assert(!entities.GetComponent<STG::PauseMenuComponent>(pauseId).settingsOpen);
-	GAME::UpdateGame(systems, resources, 0.016f);
+	game.UpdateGame(0.016f);
 	assert(!resources.gamePaused);
 
 	// Escape からも開き、タイトル遷移中は更新を止め、サブシーンを残さない。
 	const auto overlay = systems.sceneManager->LoadSubScene("TestOverlay", "game-projects/slime-shot/assets/scenes/DefaultScene.scene");
 	assert(overlay != SCENE::InvalidSceneId);
 	inputPtr->gamepadButton = 0; inputPtr->key = DIK_ESCAPE;
-	GAME::UpdateGame(systems, resources, 0.016f);
+	// サブシーンにポーズメニューがあっても、全体の一時停止はメインシーンで切り替える。
+	assert(systems.sceneManager->SetCurrentScene(overlay));
+	auto& overlayEntities = FRAMEWORK::GetSceneEntities(*systems.sceneManager);
+	const auto overlayMenuId = overlayEntities.CreateEntity();
+	overlayEntities.AddDefaultComponent<STG::PauseMenuComponent>(overlayMenuId);
+	game.UpdateGame(0.016f);
+	assert(!resources.gamePaused && !overlayEntities.GetComponent<STG::PauseMenuComponent>(overlayMenuId).open);
+	assert(systems.sceneManager->SetCurrentScene(SCENE::MainSceneId));
+	game.UpdateGame(0.016f);
 	assert(resources.gamePaused);
 	inputPtr->key = DIK_S;
-	GAME::UpdateGame(systems, resources, 0.016f);
-	GAME::UpdateGame(systems, resources, 0.016f);
+	game.UpdateGame(0.016f);
+	game.UpdateGame(0.016f);
 	inputPtr->key = DIK_D;
-	GAME::UpdateGame(systems, resources, 0.016f);
+	game.UpdateGame(0.016f);
 	assert(resources.pauseReturningTitle);
 	FRAMEWORK::UpdateWindowsSceneSystems(systems, resources, 0.016f);
 	FRAMEWORK::UpdateWindowsSceneSystems(systems, resources, 0.6f);

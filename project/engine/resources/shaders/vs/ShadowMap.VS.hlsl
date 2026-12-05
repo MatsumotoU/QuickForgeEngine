@@ -1,6 +1,5 @@
-#include "../shaderStructs/hlslTypeToCpp.h"
+#include "../shaderStructs/MeshInstances.hlsli"
 
-ConstantBuffer<ObjectTransformGpuData> objectTransform : register(b0);
 cbuffer LightView : register(b1) {
     float4x4 lightViewProjection;
 };
@@ -8,12 +7,16 @@ cbuffer LightView : register(b1) {
 struct ShadowVertex {
     float4 position : SV_POSITION;
     float2 texcoord : TEXCOORD0;
+    nointerpolation float alpha : TEXCOORD1;
 };
 
-ShadowVertex main(float4 position : POSITION0, float2 texcoord : TEXCOORD0) {
+ShadowVertex main(uint vertexId : SV_VertexID, uint instanceId : SV_InstanceID) {
     // 通常描画と同じワールド行列と頂点バッファで、アニメーション中の形も影に反映する。
     ShadowVertex output;
-    output.position = mul(mul(position, objectTransform.World), lightViewProjection);
-    output.texcoord = texcoord;
+    const MeshVertexSrvData vertex = meshVertices[meshIndex][vertexId];
+    const MeshInstanceGpuData instance = meshInstances[firstInstance + instanceId];
+    output.position = mul(mul(vertex.position, instance.transform.World), lightViewProjection);
+    output.texcoord = mul(float4(vertex.texcoord, 0.0f, 1.0f), instance.material.uvTransform).xy;
+    output.alpha = instance.material.color.a;
     return output;
 }

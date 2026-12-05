@@ -16,6 +16,8 @@
 #include "framework/input/InputFrameWork.h"
 #include "components/CollisionGroupSettings.h"
 
+namespace QFE::ASSET { struct ModelAsset; }
+
 namespace QFE::FRAMEWORK {
 	/// @brief Windows版QuickForgeEngineのアプリケーションに必要なリソースを管理するクラス
 	class WindowsEngineResources {
@@ -45,16 +47,15 @@ namespace QFE::FRAMEWORK {
 		QFE::MATH::EulerTransform cameraTransform;
 		QFE::MATH::Vector3 cameraPosition{ 0.0f, 0.0f, 0.0f };
 
-		std::unordered_map<std::string, QFE::GRAPHIC::DirectXResourceHandle> vertexBufferMap;
-		std::unordered_map<std::string, QFE::GRAPHIC::DirectXResourceHandle> indexBufferMap;
+		// 同名のアセットが再読み込みされた場合だけ、登録済みメッシュを差し替える。
+		std::unordered_map<std::string, std::weak_ptr<const QFE::ASSET::ModelAsset>> meshSources;
 		struct ModelSceneRuntime {
-			// シーンを読み替えたとき、古いアニメーションの頂点バッファを回収する。
-			std::unordered_map<uint32_t, QFE::GRAPHIC::DirectXResourceHandle> animatedVertexBuffersByEntity;
+			// シーンを読み替えたとき、古いアニメーションのメッシュを回収する。
+			std::unordered_map<uint32_t, QFE::GRAPHIC::MeshHandle> animatedMeshesByEntity;
 			uint64_t animatedVertexSceneRevision = UINT64_MAX;
 		};
 		// アニメーション用 GPU リソースの所有者をシーン別に保つ。
 		std::unordered_map<uint64_t, ModelSceneRuntime> modelScenes;
-		std::vector<QFE::GRAPHIC::DirectXResourceHandle> retiredAnimatedVertexBuffers;
 
 		std::map<std::string, QFE::GRAPHIC::DirectXResourceHandle> textureHandleMap;
 
@@ -70,7 +71,6 @@ namespace QFE::FRAMEWORK {
 
 		QFE::GRAPHIC::ShaderPairHandle shaderPairHandle;
 		QFE::GRAPHIC::PSOHandle psoHandle;
-		std::vector<D3D12_ROOT_PARAMETER_TYPE> rootParameterTypes;
 
 		QFE::GRAPHIC::ShaderPairHandle spriteShaderPairHandle = QFE::GRAPHIC::ShaderPairHandle::Invalid;
 		QFE::GRAPHIC::PSOHandle spriteUnormPsoHandle = QFE::GRAPHIC::PSOHandle::Invalid;

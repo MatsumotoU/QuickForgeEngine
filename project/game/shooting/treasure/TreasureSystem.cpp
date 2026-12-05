@@ -1,8 +1,12 @@
-#include "ShootingSystem.h"
-#include "CollisionShapes.h"
+#include "game/shooting/treasure/TreasureSystem.h"
+#include "framework/application/WindowsEngineFramework.h"
+#include "game/shooting/collision/CollisionShapes.h"
+#include "game/shooting/combat/RicochetCombatSystem.h"
 #include "components/AllComponent.h"
 #include "components/TransformHierarchy.h"
-#include "game/shooting/components/AllShootingComponents.h"
+#include "game/shooting/combat/StatusComponent.h"
+#include "game/shooting/treasure/ItemComponent.h"
+#include "game/shooting/treasure/TreasureChestComponent.h"
 #include "framework/assets/AssetsCoreFramework.h"
 #include "framework/scene/SceneCoreFramework.h"
 #include "ecs/entity/EntityManager.h"
@@ -46,6 +50,24 @@ namespace {
 		}
 		return current;
 	}
+	void GrantPickupComponent(EntityManager& entities, const STG::ItemComponent& item, uint32_t collector) {
+		if (item.pickupComponent.empty()) return;
+		uint32_t target = collector;
+		if (!item.pickupComponentTarget.IsEmpty() &&
+			!SCENE::TryGetEntityIdByUuid(entities, item.pickupComponentTarget.uuid, target)) {
+			QFE_LOG("Item pickup component target is missing: " + item.pickupComponentTarget.uuid, QFE::LogLevel::Warning);
+			return;
+		}
+		// ItemComponent 自体も追加できるため、ストレージが移動する前に型名をコピーする。
+		const std::string component = item.pickupComponent;
+		// 既にあるコンポーネントをデフォルト値で上書きしない。
+		if (entities.GetComponentRaw(target, component.c_str())) return;
+		entities.AddDefaultComponent(target, component);
+		if (!entities.GetComponentRaw(target, component.c_str())) {
+			QFE_LOG("Item pickup component is not registered: " + component, QFE::LogLevel::Warning);
+		}
+	}
+
 	bool TouchesPlayer(const EntityManager& entities, uint32_t itemId, const STG::ItemComponent& item,
 		uint32_t playerId, const SCENE::CollisionGroupSettings& groups) {
 		const Vector3 position = WorldPosition(entities, itemId);
@@ -185,6 +207,8 @@ void QFE::GAMESYSTEM::TreasureSystem(FRAMEWORK::WindowsQuickForgeEngineSystems& 
 			// 一度の取得で複数プレイヤーに効果を重ねず、死亡時は消えるアイテムを表示対象にしない。
 			item->consumed = true;
 			if (before > 0 && status.health == 0) RecordPlayerDeath(entities, player, UINT32_MAX, UINT32_MAX);
+			// 追加でストレージが移動し得るため、アイテムやステータスを参照する処理の最後に置く。
+			GrantPickupComponent(entities, *item, player);
 			entities.RemoveEntity(id);
 			break;
 		}

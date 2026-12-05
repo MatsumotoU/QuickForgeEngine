@@ -1,10 +1,13 @@
-#include "ShootingSystem.h"
-#include "CollisionShapes.h"
+#include "game/shooting/combat/RicochetCombatSystem.h"
+#include "framework/application/WindowsEngineFramework.h"
+#include "game/shooting/collision/CollisionShapes.h"
 
 #include "components/AllComponent.h"
 #include "components/TransformHierarchy.h"
-#include "game/shooting/components/AllShootingComponents.h"
-#include "game/shooting/ShootingGameModule.h"
+#include "game/shooting/combat/DamageMotionComponent.h"
+#include "game/shooting/combat/RicochetCombatComponent.h"
+#include "game/shooting/combat/StatusComponent.h"
+#include "game/shooting/room/RoomComponent.h"
 #include "framework/scene/SceneCoreFramework.h"
 #include "ecs/entity/EntityManager.h"
 
@@ -562,37 +565,37 @@ void QFE::GAMESYSTEM::RicochetCombatSystem(FRAMEWORK::WindowsQuickForgeEngineSys
 	});
 }
 
-void QFE::GAME::UpdateRicochetLandingMarkers(FRAMEWORK::WindowsQuickForgeEngineSystems& systems,
+void QFE::GAMESYSTEM::UpdateRicochetLandingMarkers(FRAMEWORK::WindowsQuickForgeEngineSystems& systems,
 	const FRAMEWORK::WindowsEngineResources& resources) {
 	if (!systems.sceneManager) return;
 	auto& scene = *systems.sceneManager;
 	const bool showMarkers = !resources.gamePaused && !FRAMEWORK::HasActiveMovie(scene) && !FRAMEWORK::HasActiveDeathScreen(scene);
-	for (const auto sceneId : scene.GetSceneIds()) {
-		auto* entities = scene.GetSceneEntityManager(sceneId);
-		if (!entities || !entities->HasComponentStorage<STG::RicochetLandingMarkerComponent>()) continue;
-		const bool showInScene = showMarkers && scene.IsSceneVisible(sceneId);
+	// 非表示シーンも列挙し、表示に戻るまで古い目印が残らないようにする。
+	FRAMEWORK::ForEachSceneEntitiesWithVisibility(scene, [&](EntityManager& entities, bool visible) {
+		if (!entities.HasComponentStorage<STG::RicochetLandingMarkerComponent>()) return;
+		const bool showInScene = showMarkers && visible;
 		const auto canShow = [&](const STG::RicochetBallComponent* ball) {
 			if (!showInScene || !ball || ball->phase != RicochetBallPhase::Landing) return false;
-			const auto* room = entities->GetComponentPtr<STG::RoomComponent>(ball->roomId);
-			const auto* combat = entities->GetComponentPtr<STG::RicochetCombatComponent>(ball->ownerId);
+			const auto* room = entities.GetComponentPtr<STG::RoomComponent>(ball->roomId);
+			const auto* combat = entities.GetComponentPtr<STG::RicochetCombatComponent>(ball->ownerId);
 			return room && !room->cleared && combat && combat->enabled;
 		};
 		std::unordered_set<uint32_t> markedBalls;
-		entities->Each<STG::RicochetLandingMarkerComponent>([&](uint32_t id, const STG::RicochetLandingMarkerComponent& marker) {
-			const auto* ball = entities->GetComponentPtr<STG::RicochetBallComponent>(marker.ballId);
+		entities.Each<STG::RicochetLandingMarkerComponent>([&](uint32_t id, const STG::RicochetLandingMarkerComponent& marker) {
+			const auto* ball = entities.GetComponentPtr<STG::RicochetBallComponent>(marker.ballId);
 			if (canShow(ball) && ball->landingSequence == marker.landingSequence) {
 				markedBalls.insert(marker.ballId);
 				return;
 			}
 			// エンティティ削除はフレーム終了時なので、着地したフレームから描画対象を外す。
-			entities->RemoveComponent<SCENE::ModelRenderComponent>(id);
-			entities->RemoveEntity(id);
+			entities.RemoveComponent<SCENE::ModelRenderComponent>(id);
+			entities.RemoveEntity(id);
 		});
 		std::vector<uint32_t> pending;
-		entities->Each<STG::RicochetBallComponent>([&](uint32_t ballId, const STG::RicochetBallComponent& ball) {
+		entities.Each<STG::RicochetBallComponent>([&](uint32_t ballId, const STG::RicochetBallComponent& ball) {
 			if (canShow(&ball) && !markedBalls.contains(ballId)) pending.push_back(ballId);
 		});
 		// 球の列挙が済んでから描画用エンティティを追加する。
-		for (uint32_t ballId : pending) SpawnLandingRing(*entities, ballId);
-	}
+		for (uint32_t ballId : pending) SpawnLandingRing(entities, ballId);
+	});
 }

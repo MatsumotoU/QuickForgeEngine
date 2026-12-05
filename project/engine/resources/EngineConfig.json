@@ -3,6 +3,7 @@
     "ComputeShaderDir": "engine/resources/shaders/cs/",
     "DirectionalLightMaxNum": 16,
     "EditorWindowName": "ShootingGameEditor",
+    "MeshMaxNum": 512,
     "ModelDir": "resources/",
     "ParticleMaxNum": 65536,
     "PixelShaderDir": "engine/resources/shaders/ps/",
@@ -19,6 +20,10 @@
         "FogEnabled": true,
         "FogRange": 75.0,
         "FogStart": 15.0,
+        "OutlineEnabled": false,
+        "OutlineStyles": [],
+        "PixelBlockSize": 2,
+        "PixelationEnabled": true,
         "VignetteEnabled": true,
         "VignetteIntensity": 0.44999998807907104,
         "VignetteStart": 0.44999998807907104

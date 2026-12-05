@@ -1,4 +1,4 @@
-#include "game/shooting/systems/CollisionShapes.h"
+#include "game/shooting/collision/CollisionShapes.h"
 
 #include <cassert>
 #include <cmath>

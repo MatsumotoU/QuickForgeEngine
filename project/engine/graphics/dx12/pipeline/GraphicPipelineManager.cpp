@@ -207,6 +207,11 @@ std::vector<ViewTypeFlags> GraphicPipelineManager::GetRootParameterViewTypes(con
 	return {};
 }
 
+UINT GraphicPipelineManager::GetRootParameterIndex(PSOHandle pso, const std::string& name) const {
+	const auto* state = GetPipelineStateObject(pso);
+	return state ? shaderPairs_.at(state->GetShaderPairHandle())->GetRootParameterIndex(name) : UINT32_MAX;
+}
+
 PSOHandle GraphicPipelineManager::GetBuiltInPSOHandle(
 	BuiltInShaderPair builtInShaderPair, BlendMode blendMode, 
 	RasterizerType rasterizerType, DepthStencilDescType depthStencilDescType) const {

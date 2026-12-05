@@ -1,6 +1,13 @@
-#include "game/shooting/systems/ShootingSystem.h"
-#include "game/shooting/ShootingGameModule.h"
-#include "game/shooting/components/AllShootingComponents.h"
+#include "game/shooting/SlimeShotGame.h"
+#include "game/shooting/combat/DamageMotionComponent.h"
+#include "game/shooting/combat/RicochetCombatComponent.h"
+#include "game/shooting/combat/StatusComponent.h"
+#include "game/shooting/enemy/EnemyAttackComponent.h"
+#include "game/shooting/room/RoomComponent.h"
+#include "game/shooting/combat/RicochetCombatSystem.h"
+#include "game/shooting/movement/MovementSystem.h"
+#include "game/shooting/collision/CollisionSystem.h"
+#include "framework/application/WindowsEngineFramework.h"
 #include "components/AllComponent.h"
 #include "ecs/entity/EntityManager.h"
 #include "framework/scene/SceneCoreFramework.h"
@@ -165,8 +172,10 @@ int main() {
 	const auto savedBall = ball;
 	const auto savedTransform = ballTransform;
 	FRAMEWORK::WindowsEngineResources resources;
-	GAME::UpdateRicochetLandingMarkers(systems, resources);
-	GAME::UpdateRicochetLandingMarkers(systems, resources);
+	// Runtime と同じ描画前処理で、落下地点の目印を更新する。
+	GAME::SlimeShotGame game(systems, resources);
+	game.PreDraw();
+	game.PreDraw();
 	uint32_t markerId = UINT32_MAX;
 	entities.Each<STG::RicochetLandingMarkerComponent>([&](uint32_t id, STG::RicochetLandingMarkerComponent& marker) {
 		assert(markerId == UINT32_MAX && marker.ballId == ballId);
@@ -232,7 +241,7 @@ int main() {
 	assert(activeBall.direction.x > 0.0f && activeTransform.translate.x > activeBall.landingPosition.x);
 	assert(entities.GetComponent<STG::RicochetCombatComponent>(player).spinning);
 	assert(std::abs(activeBall.hitSpeedRemaining - 0.94f) < 1.0e-4f);
-	GAME::UpdateRicochetLandingMarkers(systems, resources);
+	game.PreDraw();
 	assert(!entities.HasComponent<SCENE::ModelRenderComponent>(markerId));
 	entities.EndFrame();
 	assert(!entities.IsActiveEntity(markerId));
@@ -389,14 +398,25 @@ int main() {
 	landingBall.ownerId = player;
 	landingBall.roomId = roomId;
 	landingBall.phase = STG::RicochetBallPhase::Landing;
-	GAME::UpdateRicochetLandingMarkers(systems, resources);
+	game.PreDraw();
 	markerId = UINT32_MAX;
 	entities.Each<STG::RicochetLandingMarkerComponent>([&](uint32_t id, STG::RicochetLandingMarkerComponent&) { markerId = id; });
 	assert(markerId != UINT32_MAX);
 	assert(entities.GetComponent<SCENE::ModelRenderComponent>(markerId).modelName == "Primitive/Ring");
+	// 球がまだ落下中でも、シーンが非表示になれば既存の目印を取り除く。
+	assert(systems.sceneManager->SetSceneVisible(SCENE::MainSceneId, false));
+	game.PreDraw();
+	assert(!entities.HasComponent<SCENE::ModelRenderComponent>(markerId));
+	entities.EndFrame();
+	assert(!entities.IsActiveEntity(markerId));
+	assert(systems.sceneManager->SetSceneVisible(SCENE::MainSceneId, true));
+	game.PreDraw();
+	markerId = UINT32_MAX;
+	entities.Each<STG::RicochetLandingMarkerComponent>([&](uint32_t id, STG::RicochetLandingMarkerComponent&) { markerId = id; });
+	assert(markerId != UINT32_MAX);
 	entities.RemoveEntity(markerOwner);
 	entities.EndFrame();
-	GAME::UpdateRicochetLandingMarkers(systems, resources);
+	game.PreDraw();
 	entities.EndFrame();
 	assert(!entities.IsActiveEntity(markerId));
 }

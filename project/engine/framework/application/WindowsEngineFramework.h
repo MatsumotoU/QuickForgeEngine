@@ -21,7 +21,7 @@ namespace QFE::GRAPHIC {
 
 namespace QFE {
 	class EntityManager;
-	class StaticComponentRegistry;
+	class IGameSystem;
 }
 
 /// @file WindowsEngineFramework.h
@@ -32,7 +32,6 @@ namespace QFE::FRAMEWORK {
 	/// @brief プログラム名を含むコマンドライン引数を順番に返す。取得失敗時は空。
 	std::vector<std::wstring> GetApplicationArguments();
 
-	using ComponentRegistrationCallback = bool (*)(QFE::StaticComponentRegistry& registry);
 	struct RoomRegion;
 	// 部屋を使うゲームが、共通の更新と描画にカメラの範囲を渡す。
 	using RoomRegionProvider = std::vector<RoomRegion> (*)(const EntityManager&);
@@ -44,7 +43,7 @@ namespace QFE::FRAMEWORK {
 		uint32_t mainWindowWidth,
 		uint32_t mainWindowHeight,
 		WindowsQuickForgeEngineSystems& outSystems,
-		ComponentRegistrationCallback registerApplicationComponents = nullptr);
+		IGameSystem* gameSystem = nullptr, uint32_t meshCapacity = 512);
 
 	/// @brief 入力とフレーム計測を開始する。
 	bool BeginWindowsEngineFrame(WindowsQuickForgeEngineSystems& systems);
@@ -54,7 +53,7 @@ namespace QFE::FRAMEWORK {
 	/// ムービーの時刻を進め、スキップ時も予定された処理を順に実行する。
 	void UpdateMovieComponents(WindowsQuickForgeEngineSystems& systems, WindowsEngineResources& resources, float deltaTime);
 	/// @brief シーン、入力、描画、フレーム計測の終了処理を行う。
-	void EndWindowsEngineFrame(WindowsQuickForgeEngineSystems& systems, WindowsEngineResources* resources = nullptr);
+	void EndWindowsEngineFrame(WindowsQuickForgeEngineSystems& systems);
 	/// @brief 各エンジンシステムを依存関係の逆順で終了する。
 	void ShutdownWindowsQuickForgeEngineSystems(WindowsQuickForgeEngineSystems& systems);
 	/// @brief Windowsアプリケーション用のQuickForgeエンジンを初期化する関数。
@@ -66,16 +65,6 @@ namespace QFE::FRAMEWORK {
 	void EnginePostDraw(WindowsQuickForgeEngineSystems& systems, WindowsEngineResources& resources);
 
 
-	/// @brief 指定されたモデルファイルの頂点データを読み込み、モデルデータと頂点バッファを作成する。
-	bool LoadModelVertexData(
-		WindowsQuickForgeEngineSystems& systems,
-		const std::string& modelDir, const std::string& modelName,
-		std::unordered_map<std::string, QFE::GRAPHIC::DirectXResourceHandle>& vertexBuffers);
-	/// @brief 指定されたモデルファイルのインデックスデータを読み込み、モデルデータとインデックスバッファを作成する。
-	bool LoadModelIndexBuffer(
-		WindowsQuickForgeEngineSystems& systems,
-		const std::string& modelDir, const std::string& modelName,
-		std::unordered_map<std::string, QFE::GRAPHIC::DirectXResourceHandle>& indexBuffers);
 	/// @brief 指定したテクスチャを読み込み、描画に使うリソースハンドルを保存する。
 	bool LoadTexture(
 		WindowsQuickForgeEngineSystems& systems,
