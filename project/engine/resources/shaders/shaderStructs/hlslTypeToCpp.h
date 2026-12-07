@@ -317,15 +317,8 @@ struct MeshVertexData {
 #endif
 };
 
-// 同じメッシュを使っても、行列やマテリアルはインスタンスごとに保持する。
-struct MeshInstanceGpuData {
-	ObjectTransformGpuData transform;
-	MaterialGpuData material;
-};
-
 #ifdef __cplusplus
 static_assert(sizeof(MeshVertexData) == 48);
-static_assert(sizeof(MeshInstanceGpuData) == 224);
 static_assert(offsetof(MeshVertexData, texcoord) == 16);
 static_assert(offsetof(MeshVertexData, normal) == 24);
 #endif

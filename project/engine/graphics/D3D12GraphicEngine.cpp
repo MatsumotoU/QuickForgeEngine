@@ -182,14 +182,7 @@ bool QFE::GRAPHIC::D3D12GraphicEngine::Initialize(uint32_t meshCapacity, bool en
 	graphicPipelineManagerInfo.getInputLayoutFunc =
 		[&](IDxcBlob* shaderBlob) { return shaderReflection_->GetInputLayoutElement(shaderBlob); };
 	graphicPipelineManagerInfo.getRootParameterFunc =
-		[this](IDxcBlob* shaderBlob) {
-			auto elements = shaderReflection_->GetRootParameterElement(shaderBlob);
-			// 描画バッチが使うインスタンス配列の先頭を、32 ビット定数として渡す。
-			for (auto& element : elements) {
-				if (element.friendlyName == "MeshDraw") element.rootConstantCount = 1;
-			}
-			return elements;
-		};
+		[this](IDxcBlob* shaderBlob) { return shaderReflection_->GetRootParameterElement(shaderBlob); };
 	graphicPipelineManagerInfo.compileFunc =
 		[&](const std::wstring& filePath, const wchar_t* profile) { return shaderCompiler_->CompileShader(filePath, profile); };
 	graphicPipelineManagerInfo.getRenderTargetCountFunc =

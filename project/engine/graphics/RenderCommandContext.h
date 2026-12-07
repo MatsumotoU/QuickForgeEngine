@@ -1,14 +1,16 @@
 #pragma once
 #include "math/matrix/Matrix4x4.h"
+#include "math/vector/Vector3.h"
 #include "graphics/dx12/GraphicEngineHandleTypes.h"
-#include "resources/shaders/shaderStructs/hlslTypeToCpp.h"
 #include <vector>
 
 namespace QFE::GRAPHIC {
 	struct MeshDrawItem {
 		MeshHandle mesh;
+		// 通常描画と影描画で、同じモデル個別の CB を参照する。
+		DirectXResourceHandle transform;
+		DirectXResourceHandle material;
 		DirectXResourceHandle texture;
-		MeshInstanceGpuData instance;
 		bool castShadow;
 	};
 

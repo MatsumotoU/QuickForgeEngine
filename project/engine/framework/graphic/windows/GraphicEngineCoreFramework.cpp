@@ -177,15 +177,13 @@ bool QFE::FRAMEWORK::DrawModel(
 	}
 
 	// カメラ行列は描画時に適用し、呼び出し時点のワールド変換と材質だけを保持する。
-	QFE::GRAPHIC::MeshDrawItem item{};
-	item.mesh = mesh;
-	item.texture = texture;
-	item.instance.transform.World = QFE::MATH::Matrix4x4::MakeAffineMatrix(transform);
-	item.instance.material.color = color;
-	item.instance.material.metallic = material.x;
-	item.instance.material.smoothness = material.y;
-	item.instance.material.receiveShadow = material.z > 0.0f ? 1.0f : 0.0f;
-	item.castShadow = material.w > 0.0f;
-	graphics->GetRenderCommand().Push(std::make_unique<QFE::GRAPHIC::DrawModelCommand>(item));
+	const auto world = QFE::MATH::Matrix4x4::MakeAffineMatrix(transform);
+	MaterialGpuData gpuMaterial{};
+	gpuMaterial.color = color;
+	gpuMaterial.metallic = material.x;
+	gpuMaterial.smoothness = material.y;
+	gpuMaterial.receiveShadow = material.z > 0.0f ? 1.0f : 0.0f;
+	graphics->GetRenderCommand().Push(std::make_unique<QFE::GRAPHIC::DrawModelCommand>(
+		mesh, texture, world, gpuMaterial, material.w > 0.0f));
 	return true;
 }

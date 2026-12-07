@@ -1270,9 +1270,22 @@ void QFE::FRAMEWORK::EnginePostDraw(WindowsQuickForgeEngineSystems& systems, Win
 	}
 	sceneManager.SetCurrentScene(QFE::SCENE::MainSceneId);
 
+	auto& meshes = d3d12GraphicEngine->GetMeshRegister();
+	const auto drawModelGeometry = [&](QFE::GRAPHIC::PSOHandle pso, const QFE::GRAPHIC::MeshDrawItem& model) {
+		const auto* mesh = meshes.Get(model.mesh);
+		if (!mesh) return false;
+		// VS の Transform、PS の Material とテクスチャをモデルごとにバインドする。
+		constexpr std::array rootTypes{
+			D3D12_ROOT_PARAMETER_TYPE_CBV, D3D12_ROOT_PARAMETER_TYPE_CBV,
+			D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE };
+		const std::array rootResources{ model.transform, model.material, model.texture };
+		return QFE::GRAPHIC::DrawGraphicPSO(d3d12GraphicEngine, pso, resources.viewportHandle,
+			resources.scissorRectHandle, mesh->vertices, mesh->indices, rootResources, resources.renderTargets, rootTypes);
+	};
+
 	// 表示中のシーンのライトを集め、既存と同じ順序で上限を適用する。
 	std::vector<std::pair<std::pair<uint64_t, uint32_t>, DirectionalLightGpu>> lights;
-	std::vector<QFE::GRAPHIC::MeshDrawItem> sceneModels, shadowCasters;
+	std::vector<QFE::GRAPHIC::MeshDrawItem> shadowCasters;
 	for (const auto sceneId : sceneManager.GetSceneIds()) {
 		if (!sceneManager.IsSceneVisible(sceneId)) continue;
 		auto& entities = *sceneManager.GetSceneEntityManager(sceneId);
@@ -1286,31 +1299,19 @@ void QFE::FRAMEWORK::EnginePostDraw(WindowsQuickForgeEngineSystems& systems, Win
 			[&](uint32_t entityId, const QFE::SCENE::ModelRenderComponent& model) {
 				if (!model.canRender) return;
 				using Handle = QFE::GRAPHIC::DirectXResourceHandle;
-				// ECS の描画データを取り出し、API からの描画依頼と同じリストへ渡す。
-				const auto* transform = d3d12GraphicEngine->GetConstantBufferData<ObjectTransformGpuData>(
-					static_cast<Handle>(model.transformMatrixBufferHandle));
-				const auto* material = d3d12GraphicEngine->GetConstantBufferData<MaterialGpuData>(
-					static_cast<Handle>(model.materialResourceHandle));
-				if (!transform || !material) return;
 				const auto* shader = entities.GetComponentPtr<QFE::SCENE::ShaderComponent>(entityId);
 				const QFE::GRAPHIC::MeshDrawItem item{
 					static_cast<QFE::GRAPHIC::MeshHandle>(model.meshHandle),
+					static_cast<Handle>(model.transformMatrixBufferHandle),
+					static_cast<Handle>(model.materialResourceHandle),
 					static_cast<Handle>(model.textureResourceHandle),
-					{ *transform, *material },
 					!shader || shader->castShadow
 				};
-				sceneModels.push_back(item);
+				// ECS が更新済みの CB をそのまま使い、後段の影に必要なモデルだけ保持する。
+				if (!drawModelGeometry(resources.psoHandle, item)) return;
 				if (!deathScreenActive && item.castShadow) shadowCasters.push_back(item);
 			});
 	}
-	// 通常描画はブレンド順を保ち、深度だけの影はメッシュとテクスチャでまとめる。
-	if (!QFE::GRAPHIC::DrawMeshInstances(*d3d12GraphicEngine, resources.psoHandle, resources.viewportHandle,
-		resources.scissorRectHandle, resources.renderTargets, sceneModels)) {
-		QFE_LOG("Failed to draw scene mesh instances.", QFE::LogLevel::Warning);
-	}
-	std::sort(shadowCasters.begin(), shadowCasters.end(), [](const auto& a, const auto& b) {
-		return std::pair{ a.mesh, a.texture } < std::pair{ b.mesh, b.texture };
-	});
 	std::sort(lights.begin(), lights.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
 	const bool lightCapacityExceeded = lights.size() > resources.config.directionalLightMaxNum;
 	if (lightCapacityExceeded && !resources.directionalLightCapacityWarning) {
@@ -1358,37 +1359,22 @@ void QFE::FRAMEWORK::EnginePostDraw(WindowsQuickForgeEngineSystems& systems, Win
 		auto* commands = d3d12GraphicEngine->GetDirectXCommandManager()->GetCommandList(D3D12_COMMAND_LIST_TYPE_DIRECT);
 		auto* renderPass = d3d12GraphicEngine->GetRenderPass();
 		const auto depth = d3d12GraphicEngine->GetDepthStencilBufferHandle();
-		auto& meshes = d3d12GraphicEngine->GetMeshRegister();
-		std::vector<QFE::GRAPHIC::MeshDrawItem> layerItems;
 		for (const auto& batch : modelDrawBatches) {
-			// キューに積んだ後で解除されたメッシュを除外する。
-			layerItems.clear();
-			for (const auto& item : batch.items) {
-				if (meshes.Get(item.mesh)) layerItems.push_back(item);
-			}
-			if (layerItems.empty()) continue;
 			if (!renderPass->ClearOffscreenTargets(commands, gBuffer) ||
 				!QFE::GRAPHIC::TransitionResourceToState(d3d12GraphicEngine, depth, D3D12_RESOURCE_STATE_DEPTH_WRITE)) {
 				QFE_LOG("Failed to clear the model camera's render targets.", QFE::LogLevel::Warning);
 				break;
 			}
 			d3d12GraphicEngine->ClearDepthStencil(depth);
-			if (!QFE::GRAPHIC::DrawMeshInstances(*d3d12GraphicEngine, resources.modelLayerPsoHandle,
-				resources.viewportHandle, resources.scissorRectHandle, resources.renderTargets, layerItems)) {
-				QFE_LOG("Failed to draw a model camera batch.", QFE::LogLevel::Warning);
-				continue;
+			// キューが保持する順番のまま、モデルごとに描画する。
+			bool drewModel = false;
+			for (const auto& item : batch.items) {
+				if (drawModelGeometry(resources.modelLayerPsoHandle, item)) drewModel = true;
 			}
-
-			// 各カメラの影は、そのカメラで描いたモデルから生成する。
-			shadowCasters.clear();
-			if (!deathScreenActive) {
-				for (const auto& item : layerItems) {
-					if (item.castShadow) shadowCasters.push_back(item);
-				}
-			}
+			if (!drewModel) continue;
 			auto layerColor = resources.sceneLighting.Render(*graphicEngine, gBuffer,
 				batch.viewProjection, batch.cameraPosition, resources.skyBoxTextureHandle,
-				resources.skyBoxVisible, deathScreenActive, activeLights, shadowCasters, true);
+				resources.skyBoxVisible, deathScreenActive, activeLights, batch.items, true);
 			if (layerColor == QFE::GRAPHIC::DirectXResourceHandle::Invalid) continue;
 			if (!deathScreenActive) {
 				layerColor = resources.scenePostProcess.Apply(*graphicEngine, resources.config.postProcess,

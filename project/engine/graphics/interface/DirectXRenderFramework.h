@@ -1,6 +1,5 @@
 #pragma once
 #include "math/MathInclude.h"
-#include "graphics/RenderCommandContext.h"
 #include "graphics/dx12/GraphicEngineHandleTypes.h"
 #include "graphics/dx12/pipeline/pso/PipelineDescTypes.h"
 #include "graphics/dx12/vram/descriptors/ViewTypeFlags.h"
@@ -21,11 +20,6 @@ namespace QFE::GRAPHIC {
 	class D3D12GraphicEngine;
 	class ComputePipelineManager;
 	class DirectXResourceContainer;
-	// 同じメッシュとテクスチャが連続する範囲は、VBV と IBV を共有して一度に描画する。
-	bool DrawMeshInstances(D3D12GraphicEngine& engine, PSOHandle pipeline, ViewPortHandle viewport, ScissorRectHandle scissor,
-		const std::vector<RenderTargetHandle>& renderTargets, std::span<const MeshDrawItem> items,
-		DirectXResourceHandle depthTarget = DirectXResourceHandle::Invalid,
-		DirectXResourceHandle lightView = DirectXResourceHandle::Invalid);
 
 }
 
@@ -163,9 +157,9 @@ namespace QFE::GRAPHIC {
 		const QFE::GRAPHIC::ScissorRectHandle& scissorRectHandle,
 		const QFE::GRAPHIC::DirectXResourceHandle& vertexBufferHandle,
 		const QFE::GRAPHIC::DirectXResourceHandle& indexBufferHandle,
-		const std::vector<QFE::GRAPHIC::DirectXResourceHandle>& rootResources,
+		std::span<const QFE::GRAPHIC::DirectXResourceHandle> rootResources,
 		const std::vector<QFE::GRAPHIC::RenderTargetHandle>& renderTargets,
-		const std::vector<D3D12_ROOT_PARAMETER_TYPE>& rootParameterTypes,
+		std::span<const D3D12_ROOT_PARAMETER_TYPE> rootParameterTypes,
 		QFE::GRAPHIC::DirectXResourceHandle depthTarget = QFE::GRAPHIC::DirectXResourceHandle::Invalid);
 
 	/// @brief 処理済みのシーンを描画先へコピーする。スワップチェーン用の色変換もここで行う。

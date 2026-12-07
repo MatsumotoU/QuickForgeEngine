@@ -7,6 +7,8 @@
 #include <limits>
 #include <vector>
 #include "graphics/D3D12GraphicEngine.h"
+#include "graphics/RenderCommandContext.h"
+#include "graphics/dx12/MeshRegister.h"
 #include "graphics/interface/DirectXRenderFramework.h"
 #include "graphics/interface/DirectXResourceFramework.h"
 #include "resources/shaders/shaderStructs/hlslTypeToCpp.h"
@@ -134,15 +136,28 @@ DirectXResourceHandle SceneLighting::Render(IGraphicEngine& engine,
 	const auto brightest = std::max_element(lights.begin(), lights.end(), [](const auto& lhs, const auto& rhs) {
 		return lhs.directionAndIntensity.w < rhs.directionAndIntensity.w;
 	});
-	if (!deathScreenActive && !casters.empty() && brightest != lights.end() && brightest->directionAndIntensity.w > 0.0f &&
+	if (!deathScreenActive && brightest != lights.end() && brightest->directionAndIntensity.w > 0.0f &&
+		std::any_of(casters.begin(), casters.end(), [](const auto& model) { return model.castShadow; }) &&
 		FitShadowMap(*constants, brightest->directionAndIntensity.xyz())) {
 		const auto shadowTransform = allocator->AllocateConstantBuffer<Matrix4x4>("ShadowViewProjection");
 		if (auto* matrix = graphics->GetConstantBufferData<Matrix4x4>(shadowTransform);
 			matrix && TransitionResourceToState(graphics, shadowMap_, D3D12_RESOURCE_STATE_DEPTH_WRITE)) {
 			*matrix = constants->lightViewProjection;
 			graphics->ClearDepthStencil(shadowMap_);
-			// 影は深度だけを書き、同じメッシュとテクスチャのインスタンスをまとめる。
-			if (DrawMeshInstances(*graphics, shadowPso_, shadowViewport_, shadowScissor_, {}, casters, shadowMap_, shadowTransform)) {
+			// VS にモデルと光源の行列、PS に通常描画と同じ材質とテクスチャを渡す。
+			constexpr std::array rootTypes{
+				D3D12_ROOT_PARAMETER_TYPE_CBV, D3D12_ROOT_PARAMETER_TYPE_CBV,
+				D3D12_ROOT_PARAMETER_TYPE_CBV, D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE };
+			bool drewShadow = false;
+			for (const auto& caster : casters) {
+				if (!caster.castShadow) continue;
+				const auto* mesh = graphics->GetMeshRegister().Get(caster.mesh);
+				if (!mesh) continue;
+				const std::array rootResources{ caster.transform, shadowTransform, caster.material, caster.texture };
+				if (DrawGraphicPSO(graphics, shadowPso_, shadowViewport_, shadowScissor_,
+					mesh->vertices, mesh->indices, rootResources, {}, rootTypes, shadowMap_)) drewShadow = true;
+			}
+			if (drewShadow) {
 				constants->shadowLightIndex = static_cast<uint32_t>(brightest - lights.begin());
 			}
 		}

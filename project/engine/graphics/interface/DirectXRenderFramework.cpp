@@ -1,7 +1,5 @@
 #include "DirectXRenderFramework.h"
 #include "graphics/dx12/postprocess/ComputePostProcess.h"
-#include "graphics/dx12/MeshRegister.h"
-#include <bit>
 
 #include "graphics/D3D12GraphicEngine.h"
 #include "graphics/dx12/pipeline/GraphicPipelineManager.h"
@@ -772,9 +770,11 @@ bool QFE::GRAPHIC::DrawGraphicPSO(
 	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine, const QFE::GRAPHIC::PSOHandle& psoHandle,
 	const QFE::GRAPHIC::ViewPortHandle& viewportHandle, const QFE::GRAPHIC::ScissorRectHandle& scissorRectHandle,
 	const QFE::GRAPHIC::DirectXResourceHandle& vertexBufferHandle, const QFE::GRAPHIC::DirectXResourceHandle& indexBufferHandle,
-	const std::vector<QFE::GRAPHIC::DirectXResourceHandle>& rootResources, const std::vector<QFE::GRAPHIC::RenderTargetHandle>& renderTargets,
-	const std::vector<D3D12_ROOT_PARAMETER_TYPE>& rootParameterTypes, DirectXResourceHandle depthTarget) {
-	if (!IsRenderEngineReady(graphicEngine)) {
+	std::span<const QFE::GRAPHIC::DirectXResourceHandle> rootResources, const std::vector<QFE::GRAPHIC::RenderTargetHandle>& renderTargets,
+	std::span<const D3D12_ROOT_PARAMETER_TYPE> rootParameterTypes, DirectXResourceHandle depthTarget) {
+	// 呼び出し側のモデル個別の CBV とテクスチャを、ルートパラメーターの順で受け取る。
+	if (!IsRenderEngineReady(graphicEngine) || psoHandle == PSOHandle::Invalid ||
+		rootResources.size() != rootParameterTypes.size()) {
 		return false;
 	}
 
@@ -850,64 +850,6 @@ bool QFE::GRAPHIC::DrawGraphicPSO(
 
 	return true;
 }
-
-bool QFE::GRAPHIC::DrawMeshInstances(D3D12GraphicEngine& engine, PSOHandle pipeline, ViewPortHandle viewport,
-	ScissorRectHandle scissor, const std::vector<RenderTargetHandle>& renderTargets, std::span<const MeshDrawItem> items,
-	DirectXResourceHandle depthTarget, DirectXResourceHandle lightView) {
-	if (items.empty()) return true;
-	if (!IsRenderEngineReady(&engine) || items.size() > UINT32_MAX / 2u) return false;
-	auto& meshes = engine.GetMeshRegister();
-	auto& resources = *engine.GetDirectXResourceContainer();
-	auto& pipelines = *engine.GetGraphicPipelineManager();
-	if (pipeline == PSOHandle::Invalid) return false;
-
-	// 実体ごとのデータを一つの SRV に詰め、バッチにはその先頭位置だけを渡す。
-	const auto instances = engine.GetDirectXResourceAllocator()->AllocateStructuredBuffer<MeshInstanceGpuData>(
-		std::bit_ceil(items.size()), "MeshInstances");
-	auto* mapped = resources.GetMappedData<MeshInstanceGpuData>(instances);
-	if (!mapped) return false;
-	for (size_t i = 0; i < items.size(); ++i) {
-		if (!meshes.Get(items[i].mesh)) return false;
-		// 描画依頼の値をそのまま共有 SRV に書き込む。
-		mapped[i] = items[i].instance;
-	}
-
-	auto* commands = engine.GetDirectXCommandManager()->GetCommandList(D3D12_COMMAND_LIST_TYPE_DIRECT);
-	if (depthTarget == DirectXResourceHandle::Invalid) depthTarget = engine.GetDepthStencilBufferHandle();
-	engine.GetRenderPass()->SetRenderTarget(commands, depthTarget, renderTargets);
-	commands->RSSetViewports(1, engine.GetViewports().GetData(static_cast<uint32_t>(viewport)));
-	commands->RSSetScissorRects(1, engine.GetScissorRects().GetData(static_cast<uint32_t>(scissor)));
-	commands->SetPipelineState(pipelines.GetPipelineState(pipeline));
-	commands->SetGraphicsRootSignature(pipelines.GetRootSignature(pipeline));
-	commands->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-	commands->SetGraphicsRootDescriptorTable(pipelines.GetRootParameterIndex(pipeline, "meshInstances"),
-		resources.GetDescriptorHandleGPU(instances, ViewTypeFlags::ShaderResourceView));
-	if (lightView != DirectXResourceHandle::Invalid) {
-		commands->SetGraphicsRootConstantBufferView(pipelines.GetRootParameterIndex(pipeline, "LightView"),
-			resources.GetGpuVirtualAddress(lightView));
-	}
-	const UINT drawRoot = pipelines.GetRootParameterIndex(pipeline, "MeshDraw");
-	const UINT textureRoot = pipelines.GetRootParameterIndex(pipeline, "albedoTexture");
-	for (size_t first = 0; first < items.size();) {
-		const auto& item = items[first];
-		size_t end = first + 1;
-		// G-buffer の半透明が前後で入れ替わらないよう、呼び出し元の順番を保つ。
-		while (end < items.size() && items[end].mesh == item.mesh && items[end].texture == item.texture) ++end;
-		const auto& mesh = *meshes.Get(item.mesh);
-		// 頂点属性の読み出しを Input Assembler に任せるため、VBV と IBV を同じメッシュからセットする。
-		const auto vertices = resources.GetVertexBufferView(mesh.vertices);
-		commands->IASetVertexBuffers(0, 1, &vertices);
-		const auto indices = resources.GetIndexBufferView(mesh.indices);
-		commands->IASetIndexBuffer(&indices);
-		commands->SetGraphicsRootDescriptorTable(textureRoot,
-			resources.GetDescriptorHandleGPU(item.texture, ViewTypeFlags::ShaderResourceView));
-		commands->SetGraphicsRoot32BitConstant(drawRoot, static_cast<UINT>(first), 0);
-		commands->DrawIndexedInstanced(mesh.indexCount, static_cast<UINT>(end - first), 0, 0, 0);
-		first = end;
-	}
-	return true;
-}
-
 bool QFE::GRAPHIC::CopySceneColorToRenderTarget(
 	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine,
 	QFE::GRAPHIC::DirectXResourceHandle renderUavBuffer,
