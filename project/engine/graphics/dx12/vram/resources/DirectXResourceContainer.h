@@ -135,6 +135,6 @@ namespace QFE::GRAPHIC {
 
 		DirectXResourceContainerInitializeInfo info_;// リソースコンテナの初期化に必要な情報と関数をまとめた構造体
 		SparseSet<DirectXResource> resources;// リソースのコンテナ
-		std::vector<Microsoft::WRL::ComPtr<ID3D12Resource>> internalResources;// アップロードするのに使ったリソースを全て保存するベクター
+		std::vector<Microsoft::WRL::ComPtr<ID3D12Resource>> internalResources;// アップロードするのに使う一時バッファ
 	};
 }

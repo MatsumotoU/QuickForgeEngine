@@ -37,68 +37,14 @@ struct LineVertex {
 #endif
 };
 
-// レイトレーシング用平行光の StructuredBuffer と定数バッファ。
+// シーンライティングで平行光を StructuredBuffer に格納するためのデータ。
 struct DirectionalLightGpu {
 	float32_t4 directionAndIntensity; // xyz: 光の進行方向、w: 強さ
 };
 
-struct DirectionalLightConstants {
-	uint32_t count;
-};
-
-// レイトレーシング反射のためのインスタンス情報
-struct RaytracingInstanceMeta {
 #ifdef __cplusplus
-	RaytracingInstanceMeta()
-		: materialIndex(1u)
-		, vertexBase(0u)
-		, vertexCount(0u)
-		, primitiveBase(0u)
-		, baseColor{ 1.0f, 1.0f, 1.0f, 1.0f }
-		, uvTransform(QFE::MATH::Matrix4x4::MakeIdentity4x4())
-		, metallic(0.0f)
-		, smoothness(0.0f)
-		, padding{ 1.0f, 0.0f } {}
-#endif
-	uint32_t materialIndex;
-	uint32_t vertexBase;     // global UV / vertex 配列の先頭オフセット（頂点単位）
-	uint32_t vertexCount;    // 頂点数（必要なら）
-	uint32_t primitiveBase;  // global primitive 配列の先頭オフセット（三角形単位）
-	float32_t4 baseColor;
-#ifdef __cplusplus
-	float32_t4x4 uvTransform;
-#else
-	row_major float32_t4x4 uvTransform;
-#endif
-	float32_t metallic;
-	float32_t smoothness;
-#ifdef __cplusplus
-	float32_t padding[2];
-#else
-	float32_t2 padding;
-#endif
-};
-
-#ifdef __cplusplus
-// 従来の C++ API 名も引き続き使用できる。
-using InstanceMetaCPU = RaytracingInstanceMeta;
-#endif
-
-// レイトレーシングのヒット点で補間する頂点属性。
-// StructuredBuffer のストライドを C++ / HLSL 間で一致させる。
-struct RaytracingVertexAttribute {
-	float32_t2 texcoord;
-	float32_t3 normal;
-};
-
-#ifdef __cplusplus
-static_assert(sizeof(RaytracingVertexAttribute) == 20);
 static_assert(sizeof(LineVertex) == 32);
 static_assert(sizeof(DirectionalLightGpu) == 16);
-static_assert(sizeof(DirectionalLightConstants) == 4);
-static_assert(sizeof(RaytracingInstanceMeta) == 112);
-static_assert(offsetof(RaytracingInstanceMeta, uvTransform) == 32);
-static_assert(offsetof(RaytracingInstanceMeta, padding) == 104);
 #endif
 
 struct FrameTimeParameters {

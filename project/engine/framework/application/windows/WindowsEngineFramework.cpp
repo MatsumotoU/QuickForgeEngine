@@ -7,7 +7,10 @@
 #include "core/file/FileUtility.h"
 
 #include "graphics/D3D12GraphicEngine.h"
-#include "graphics/dx12/MeshManager.h"
+#include "graphics/dx12/render/RenderCommandExecuter.h"
+#include "graphics/dx12/MeshRegister.h"
+#include "graphics/dx12/RenderPass.h"
+#include "graphics/dx12/command/DirectXCommandManager.h"
 #include "graphics/interface/DirectXResourceFramework.h"
 #include "graphics/interface/DirectXRenderFramework.h"
 #include "core/module-interface/IGuiManager.h"
@@ -99,10 +102,11 @@ namespace {
 		return result;
 	}
 
-	// 既存のスプライト描画を使い、ゲーム画面に画面座標の単色矩形を重ねる。
+	// 既存のスプライト描画を使い、画像または単色の矩形を画面座標へ重ねる。
 	void DrawScreenRectangle(QFE::FRAMEWORK::WindowsQuickForgeEngineSystems& systems,
 		QFE::FRAMEWORK::WindowsEngineResources& resources, QFE::GRAPHIC::PSOHandle pso,
-		float x, float y, float width, float height, const QFE::MATH::Vector4& color) {
+		float x, float y, float width, float height, const QFE::MATH::Vector4& color,
+		QFE::GRAPHIC::DirectXResourceHandle texture = QFE::GRAPHIC::DirectXResourceHandle::Invalid) {
 		if (!systems.graphicEngine || width <= 0.0f || height <= 0.0f ||
 			resources.windowWidth == 0 || resources.windowHeight == 0 ||
 			pso == QFE::GRAPHIC::PSOHandle::Invalid ||
@@ -123,11 +127,11 @@ namespace {
 		transform.translate = { x + width * 0.5f, y + height * 0.5f, 0.0f };
 		const auto projection = QFE::MATH::Matrix4x4::MakeOrthographicMatrix(0.0f, 0.0f,
 			static_cast<float>(resources.windowWidth), static_cast<float>(resources.windowHeight), 0.0f, 1.0f);
-		QFE::GRAPHIC::UpdateObject3dWVPMatrix(systems.graphicEngine.get(), transformHandle,
+		QFE::GRAPHIC::UpdateObject3dWVPMatrix(graphics, transformHandle,
 			QFE::MATH::Matrix4x4::MakeAffineMatrix(transform), projection);
-		QFE::GRAPHIC::DirectXResourceHandle texture;
-		QFE::GRAPHIC::GetWhite1x1TextureHandle(systems.graphicEngine.get(), texture);
-		QFE::GRAPHIC::DrawGraphicPSO(systems.graphicEngine.get(), pso, resources.viewportHandle,
+		if (texture == QFE::GRAPHIC::DirectXResourceHandle::Invalid &&
+			!QFE::GRAPHIC::GetWhite1x1TextureHandle(graphics, texture)) return;
+		QFE::GRAPHIC::DrawGraphicPSO(graphics, pso, resources.viewportHandle,
 			resources.scissorRectHandle, resources.spriteVertexBufferHandle,
 			{ transformHandle, materialHandle, texture }, { resources.finalRenderTargetHandle });
 	}
@@ -138,7 +142,6 @@ namespace {
 		QFE::FRAMEWORK::WindowsEngineResources& resources,
 		QFE::EntityManager& entityManager,
 		QFE::GRAPHIC::D3D12GraphicEngine* d3d12GraphicEngine) {
-		auto& graphicEngine = systems.graphicEngine;
 	// スプライトは3Dモデルと異なり、G-bufferやBLASへ登録せず最終映像へ直接重ねる。
 	const QFE::MATH::Matrix4x4 spriteProjection = QFE::MATH::Matrix4x4::MakeOrthographicMatrix(
 		0.0f, 0.0f,
@@ -177,7 +180,7 @@ namespace {
 			const QFE::GRAPHIC::DirectXResourceHandle transformHandle =
 				resourceAllocator->AllocateConstantBuffer<ObjectTransformGpuData>("SpriteTransform");
 			QFE::GRAPHIC::UpdateObject3dWVPMatrix(
-				graphicEngine.get(), transformHandle, worldMatrix, spriteProjection);
+				d3d12GraphicEngine, transformHandle, worldMatrix, spriteProjection);
 			sprite.transformMatrixBufferHandle = static_cast<uint32_t>(transformHandle);
 
 			const QFE::GRAPHIC::DirectXResourceHandle materialHandle =
@@ -197,7 +200,7 @@ namespace {
 			sprite.materialResourceHandle = static_cast<uint32_t>(materialHandle);
 
 			QFE::GRAPHIC::DirectXResourceHandle textureHandle;
-			QFE::GRAPHIC::GetWhite1x1TextureHandle(graphicEngine.get(), textureHandle);
+			QFE::GRAPHIC::GetWhite1x1TextureHandle(d3d12GraphicEngine, textureHandle);
 			std::string textureName = sprite.textureName;
 			if (QFE::FILE::HasExtension(textureName, "dds")) { sprite.renderErrorMessage = "Sprite textures require a 2D image, not a DDS cubemap."; return; }
 			if (!textureName.empty()) {
@@ -312,7 +315,7 @@ namespace {
 			QFE::GRAPHIC::DirectXResourceHandle newBufferHandle =
 				QFE::GRAPHIC::DirectXResourceHandle::Invalid;
 			if (!QFE::GRAPHIC::CreateReadWriteStructuredBuffer(
-				systems.graphicEngine.get(), L"SharedParticleBuffer",
+				d3d12GraphicEngine, L"SharedParticleBuffer",
 				newCapacity, sizeof(ParticleSimulationData), newBufferHandle)) {
 				for (const ParticleLayoutRequest& request : layoutRequests) {
 					entityManager.GetComponent<QFE::SCENE::ParticleEmitterComponent>(
@@ -411,7 +414,7 @@ namespace {
 				gpuEmitter->padding1 = 0;
 
 				if (!QFE::GRAPHIC::DispatchComputePSO(
-					systems.graphicEngine.get(), resources.particleComputePsoHandle,
+					d3d12GraphicEngine, resources.particleComputePsoHandle,
 					{ constantBufferHandle, particles.particleBufferHandle },
 					{ QFE::GRAPHIC::ViewTypeFlags::ConstantBufferView,
 						QFE::GRAPHIC::ViewTypeFlags::UnorderedAccessView },
@@ -424,7 +427,7 @@ namespace {
 				runtime.needsReset = false;
 				runtime.elapsedTime += deltaTime;
 				QFE::GRAPHIC::DirectXResourceHandle textureHandle;
-				QFE::GRAPHIC::GetWhite1x1TextureHandle(systems.graphicEngine.get(), textureHandle);
+				QFE::GRAPHIC::GetWhite1x1TextureHandle(d3d12GraphicEngine, textureHandle);
 				std::string textureName = emitter.textureName;
 				if (QFE::FILE::HasExtension(textureName,"dds")) { emitter.renderErrorMessage = "Particle textures require a 2D image, not a DDS cubemap."; return; }
 				
@@ -445,7 +448,8 @@ namespace {
 
 	void DrawParticleEmitters(
 		QFE::FRAMEWORK::WindowsQuickForgeEngineSystems& systems,
-		QFE::FRAMEWORK::WindowsEngineResources& resources) {
+		QFE::FRAMEWORK::WindowsEngineResources& resources,
+		const QFE::MATH::Matrix4x4& viewProjection, const QFE::MATH::Vector3& cameraPosition) {
 		if (!systems.sceneManager || !systems.graphicEngine ||
 			resources.spriteVertexBufferHandle == QFE::GRAPHIC::DirectXResourceHandle::Invalid) return;
 		const auto found = resources.particleScenes.find(systems.sceneManager->GetCurrentSceneId());
@@ -472,14 +476,14 @@ namespace {
 		if (particleView == nullptr) {
 			return;
 		}
-		particleView->viewProjection = resources.viewProj;
-		particleView->cameraPosition = resources.cameraPosition;
+		particleView->viewProjection = viewProjection;
+		particleView->cameraPosition = cameraPosition;
 		particleView->padding = 0.0f;
 
 		QFE::EntityManager& entityManager =
 			systems.sceneManager->GetCurrentSceneEntityManager();
 		QFE::GRAPHIC::TransitionResourceToState(
-			systems.graphicEngine.get(), particles.particleBufferHandle,
+			d3d12GraphicEngine, particles.particleBufferHandle,
 			D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 		entityManager.Each<QFE::SCENE::ParticleEmitterComponent>(
 			[&](uint32_t entityId, QFE::SCENE::ParticleEmitterComponent& emitter) {
@@ -490,7 +494,7 @@ namespace {
 				}
 				const auto& runtime = runtimeIt->second;
 				QFE::GRAPHIC::DrawGraphicPSO(
-					systems.graphicEngine.get(), particlePso,
+					d3d12GraphicEngine, particlePso,
 					resources.viewportHandle, resources.scissorRectHandle,
 					resources.spriteVertexBufferHandle,
 					{ particles.particleBufferHandle, viewBufferHandle,
@@ -758,6 +762,12 @@ void QFE::FRAMEWORK::ShutdownWindowsQuickForgeEngineSystems(WindowsQuickForgeEng
 
 void QFE::FRAMEWORK::EngineInitialize(WindowsQuickForgeEngineSystems& systems, WindowsEngineResources& resources) {
 	auto& graphicEngine = systems.graphicEngine;
+	// 描画とリソースの初期化に使う D3D12 実装を取得する。
+	auto* d3d12GraphicEngine = dynamic_cast<QFE::GRAPHIC::D3D12GraphicEngine*>(graphicEngine.get());
+	if (d3d12GraphicEngine == nullptr) {
+		QFE_LOG("A DirectX 12 graphic engine with an initialized core system is required.");
+		return;
+	}
 	// ゲームごとの設定がない旧プロジェクトには従来のキー割り当てを使う。
 	const auto projectRoot = QFE::FRAMEWORK::ASSETS::GetProjectRoot();
 	if (!projectRoot.empty() && !QFE::FRAMEWORK::LoadGameInputActions(projectRoot / "project.json", resources.inputActions))
@@ -774,70 +784,85 @@ void QFE::FRAMEWORK::EngineInitialize(WindowsQuickForgeEngineSystems& systems, W
 	//====================
 
 	// シェーダーペアを生成
-	QFE::GRAPHIC::CreateShaderPair(graphicEngine.get(), vsDirName, psDirName, "Object3d.GBuffer.VS.hlsl", "Object3d.GBuffer.PS.hlsl", resources.shaderPairHandle);
+	QFE::GRAPHIC::CreateShaderPair(d3d12GraphicEngine, vsDirName, psDirName, "Object3d.GBuffer.VS.hlsl", "Object3d.GBuffer.PS.hlsl", resources.shaderPairHandle);
 	// パイプラインステートオブジェクトを生成
 	
-	QFE::GRAPHIC::CreateGraphicPSO(graphicEngine.get(), resources.shaderPairHandle,
+	QFE::GRAPHIC::CreateGraphicPSO(d3d12GraphicEngine, resources.shaderPairHandle,
 		QFE::GRAPHIC::RasterizerType::Default, QFE::GRAPHIC::BlendMode::kBlendModeGBuffer,
 		QFE::GRAPHIC::DepthStencilDescType::Default, resources.psoHandle);
+	// カメラごとの色を後で重ねる描画では、G-buffer に累積アルファが必要。
+	QFE::GRAPHIC::CreateGraphicPSO(d3d12GraphicEngine, resources.shaderPairHandle,
+		QFE::GRAPHIC::RasterizerType::Default, QFE::GRAPHIC::BlendMode::kBlendModeGBufferLayer,
+		QFE::GRAPHIC::DepthStencilDescType::Default, resources.modelLayerPsoHandle);
 
 	// 画面合成用スプライトのシェーダーとPSOを準備する。
 	QFE::GRAPHIC::CreateShaderPair(
-		graphicEngine.get(), vsDirName, psDirName,
+		d3d12GraphicEngine, vsDirName, psDirName,
 		"Object2d.VS.hlsl", "Object2d.PS.hlsl", resources.spriteShaderPairHandle);
 	QFE::GRAPHIC::CreateGraphicPSO(
-		graphicEngine.get(), resources.spriteShaderPairHandle,
+		d3d12GraphicEngine, resources.spriteShaderPairHandle,
 		QFE::GRAPHIC::RasterizerType::CullNone, QFE::GRAPHIC::BlendMode::kBlendModeNormal,
 		QFE::GRAPHIC::DepthStencilDescType::None, DXGI_FORMAT_R8G8B8A8_UNORM,
 		resources.spriteUnormPsoHandle);
 	QFE::GRAPHIC::CreateGraphicPSO(
-		graphicEngine.get(), resources.spriteShaderPairHandle,
+		d3d12GraphicEngine, resources.spriteShaderPairHandle,
 		QFE::GRAPHIC::RasterizerType::CullNone, QFE::GRAPHIC::BlendMode::kBlendModeNormal,
 		QFE::GRAPHIC::DepthStencilDescType::None, DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
 		resources.spriteSrgbPsoHandle);
+	// 透過モデルの色をリニア空間で重ね、合成後のアルファも保持する。
+	QFE::GRAPHIC::CreateGraphicPSO(
+		d3d12GraphicEngine, resources.spriteShaderPairHandle,
+		QFE::GRAPHIC::RasterizerType::CullNone, QFE::GRAPHIC::BlendMode::kBlendModeAlphaComposite,
+		QFE::GRAPHIC::DepthStencilDescType::None, DXGI_FORMAT_R8G8B8A8_UNORM,
+		resources.modelCompositeUnormPsoHandle);
+	QFE::GRAPHIC::CreateGraphicPSO(
+		d3d12GraphicEngine, resources.spriteShaderPairHandle,
+		QFE::GRAPHIC::RasterizerType::CullNone, QFE::GRAPHIC::BlendMode::kBlendModeAlphaComposite,
+		QFE::GRAPHIC::DepthStencilDescType::None, DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+		resources.modelCompositeSrgbPsoHandle);
 
 	const std::vector<MeshVertexData> spriteVertices = QFE::ASSET::CreatePrimitiveMesh("Primitive/Quad");
 	QFE::GRAPHIC::CreateVertexBuffer(
-		graphicEngine.get(), spriteVertices, "SpriteQuad", resources.spriteVertexBufferHandle);
+		d3d12GraphicEngine, spriteVertices, "SpriteQuad", resources.spriteVertexBufferHandle);
 
 	// GPUパーティクル用の描画・コンピュートパイプラインを準備する。
 	QFE::GRAPHIC::CreateShaderPair(
-		graphicEngine.get(), vsDirName, psDirName,
+		d3d12GraphicEngine, vsDirName, psDirName,
 		"GpuParticle.VS.hlsl", "GpuParticle.PS.hlsl", resources.particleShaderPairHandle);
 	QFE::GRAPHIC::CreateGraphicPSO(
-		graphicEngine.get(), resources.particleShaderPairHandle,
+		d3d12GraphicEngine, resources.particleShaderPairHandle,
 		QFE::GRAPHIC::RasterizerType::CullNone, QFE::GRAPHIC::BlendMode::kBlendModeAdd,
 		QFE::GRAPHIC::DepthStencilDescType::Translucent, DXGI_FORMAT_R8G8B8A8_UNORM,
 		resources.particleUnormPsoHandle);
 	QFE::GRAPHIC::CreateGraphicPSO(
-		graphicEngine.get(), resources.particleShaderPairHandle,
+		d3d12GraphicEngine, resources.particleShaderPairHandle,
 		QFE::GRAPHIC::RasterizerType::CullNone, QFE::GRAPHIC::BlendMode::kBlendModeAdd,
 		QFE::GRAPHIC::DepthStencilDescType::Translucent, DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
 		resources.particleSrgbPsoHandle);
 	QFE::GRAPHIC::CreateComputePSO(
-		graphicEngine.get(), csDirName, "ParticleEmitter.CS.hlsl",
+		d3d12GraphicEngine, csDirName, "ParticleEmitter.CS.hlsl",
 		resources.particleComputePsoHandle);
 
-	QFE::GRAPHIC::GetBlackCubeMapTextureHandle(graphicEngine.get(), resources.textureHandleMap["BlackCubeMap"]);
-	QFE::GRAPHIC::GetWhite1x1TextureHandle(graphicEngine.get(), resources.textureHandleMap["White1x1"]);
+	QFE::GRAPHIC::GetBlackCubeMapTextureHandle(d3d12GraphicEngine, resources.textureHandleMap["BlackCubeMap"]);
+	QFE::GRAPHIC::GetWhite1x1TextureHandle(d3d12GraphicEngine, resources.textureHandleMap["White1x1"]);
 
 	// オフスクリーンレンダーターゲットの作成
 	for (int i = 0; i < 4; ++i) {
 		QFE::GRAPHIC::RenderTargetHandle offScreenRenderTargetHandle;
 		QFE::GRAPHIC::CreateOffScreenRenderTarget(
-			graphicEngine.get(), offScreenRenderTargetHandle, resources.windowWidth, resources.windowHeight, DXGI_FORMAT_R16G16B16A16_FLOAT);
+			d3d12GraphicEngine, offScreenRenderTargetHandle, resources.windowWidth, resources.windowHeight, DXGI_FORMAT_R16G16B16A16_FLOAT);
 		resources.renderTargets.push_back(offScreenRenderTargetHandle);
 	}
 
 	// ビューポートとシザー矩形の作成
-	QFE::GRAPHIC::CreateViewport(graphicEngine.get(), resources.viewportHandle, resources.windowWidth, resources.windowHeight);
-	QFE::GRAPHIC::CreateScissorRect(graphicEngine.get(), resources.scissorRectHandle, 0, 0,
+	QFE::GRAPHIC::CreateViewport(d3d12GraphicEngine, resources.viewportHandle, resources.windowWidth, resources.windowHeight);
+	QFE::GRAPHIC::CreateScissorRect(d3d12GraphicEngine, resources.scissorRectHandle, 0, 0,
 		static_cast<int32_t>(resources.windowWidth), static_cast<int32_t>(resources.windowHeight));
 
 	// シーン合成の出力をポストプロセスへ渡せるようにする。
 	const bool postProcessEnabled = resources.config.postProcess.IsEnabled();
 	if (!resources.sceneLighting.Initialize(*graphicEngine, vsDirName, psDirName, csDirName,
-		resources.windowWidth, resources.windowHeight, postProcessEnabled)) {
+		resources.windowWidth, resources.windowHeight)) {
 		QFE_LOG("Failed to initialize scene lighting.", QFE::LogLevel::Error);
 	}
 	if (postProcessEnabled && !resources.scenePostProcess.Initialize(
@@ -919,7 +944,7 @@ void QFE::FRAMEWORK::EnginePreDraw(WindowsQuickForgeEngineSystems& systems, Wind
 #endif
 
 	// 旧スカイボックスと同様、シーン内の最初の可視キューブマップを背景に使う。
-	QFE::GRAPHIC::GetBlackCubeMapTextureHandle(graphicEngine.get(), resources.skyBoxTextureHandle);
+	QFE::GRAPHIC::GetBlackCubeMapTextureHandle(d3d12GraphicEngine, resources.skyBoxTextureHandle);
 	resources.skyBoxVisible = false;
 	if (sceneManager.IsSceneVisible(QFE::SCENE::MainSceneId)) entityManager.Each<QFE::SCENE::SkyBoxComponent>(
 		[&](uint32_t, QFE::SCENE::SkyBoxComponent& skyBox) {
@@ -948,7 +973,7 @@ void QFE::FRAMEWORK::EnginePreDraw(WindowsQuickForgeEngineSystems& systems, Wind
 			skyBox.renderErrorMessage.clear();
 		});
 
-	auto& meshes = d3d12GraphicEngine->GetMeshManager();
+	auto& meshes = d3d12GraphicEngine->GetMeshRegister();
 	const auto loadedScenes = sceneManager.GetSceneIds();
 	// サブシーンが破棄された場合も、専用のメッシュスロットを GPU の完了後に返す。
 	std::erase_if(resources.modelScenes, [&](const auto& entry) {
@@ -1001,7 +1026,7 @@ void QFE::FRAMEWORK::EnginePreDraw(WindowsQuickForgeEngineSystems& systems, Wind
 					d3d12GraphicEngine->GetDirectXResourceAllocator();
 				QFE::GRAPHIC::DirectXResourceHandle transformMatrixBufferHandle =
 					resourceAllocator->AllocateConstantBuffer<ObjectTransformGpuData>();
-				QFE::GRAPHIC::UpdateObject3dWVPMatrix(graphicEngine.get(), transformMatrixBufferHandle, worldMatrix, resources.viewProj);
+				QFE::GRAPHIC::UpdateObject3dWVPMatrix(d3d12GraphicEngine, transformMatrixBufferHandle, worldMatrix, resources.viewProj);
 				modelRenderComp.transformMatrixBufferHandle =
 					static_cast<uint32_t>(transformMatrixBufferHandle);
 
@@ -1130,9 +1155,14 @@ void QFE::FRAMEWORK::EnginePreDraw(WindowsQuickForgeEngineSystems& systems, Wind
 								return;
 							}
 							modelRenderComp.animatedMeshHandle = static_cast<uint32_t>(animatedMesh);
-						} else if (!meshes.UpdateVertices(animatedMesh, sampledVertices)) {
-							modelRenderComp.renderErrorMessage = "Failed to update animated mesh: " + modelKey;
-							return;
+						} else {
+							// 前フレームの GPU 処理を待った後、個体専用の頂点だけを描画前に上書きする。
+							const auto* buffers = meshes.Get(animatedMesh);
+							if (!buffers || !QFE::GRAPHIC::UpdateVertexBuffer(
+								*d3d12GraphicEngine->GetDirectXResourceContainer(), buffers->vertices, sampledVertices)) {
+								modelRenderComp.renderErrorMessage = "Failed to update animated mesh: " + modelKey;
+								return;
+							}
 						}
 						modelRenderComp.meshHandle = static_cast<uint32_t>(animatedMesh);
 						modelState.animatedMeshesByEntity[entityId] = animatedMesh;
@@ -1150,7 +1180,7 @@ void QFE::FRAMEWORK::EnginePreDraw(WindowsQuickForgeEngineSystems& systems, Wind
 
 				// テクスチャの更新: White1x1 < モデル内蔵 < 明示指定
 				QFE::GRAPHIC::DirectXResourceHandle textureHandle;
-				QFE::GRAPHIC::GetWhite1x1TextureHandle(graphicEngine.get(), textureHandle);
+				QFE::GRAPHIC::GetWhite1x1TextureHandle(d3d12GraphicEngine, textureHandle);
 				std::string effectiveTextureName;
 				const QFE::ASSET::ModelMaterialData* modelMaterial = nullptr;
 				{
@@ -1229,12 +1259,16 @@ void QFE::FRAMEWORK::EnginePostDraw(WindowsQuickForgeEngineSystems& systems, Win
 	QFE::SCENE::SceneManager& sceneManager = *systems.sceneManager;
 	const DeathScreenView deathScreen = FindDeathScreen(sceneManager);
 	const bool deathScreenActive = deathScreen.active;
+	const auto& viewProjection = resources.viewProj;
+	const auto& cameraPosition = resources.cameraPosition;
+	// 描画エンジンからフレーム用キューを受け取り、カメラ切り替えとモデル描画を順に処理する。
+	// コマンドには、このフレームを描画するエンジンを実行時に渡す。
+	const auto modelDrawBatches = d3d12GraphicEngine->GetRenderCommand().Execute(*d3d12GraphicEngine);
 	// 更新を止めたシーンは GPU 上の粒子状態も進めない。
 	for (const auto sceneId : sceneManager.GetSceneIds()) {
 		if (!deathScreenActive && !resources.gamePaused && sceneManager.IsSceneUpdating(sceneId) && sceneManager.SetCurrentScene(sceneId)) UpdateParticleEmitters(systems, resources);
 	}
 	sceneManager.SetCurrentScene(QFE::SCENE::MainSceneId);
-
 
 	// 表示中のシーンのライトを集め、既存と同じ順序で上限を適用する。
 	std::vector<std::pair<std::pair<uint64_t, uint32_t>, DirectionalLightGpu>> lights;
@@ -1252,19 +1286,25 @@ void QFE::FRAMEWORK::EnginePostDraw(WindowsQuickForgeEngineSystems& systems, Win
 			[&](uint32_t entityId, const QFE::SCENE::ModelRenderComponent& model) {
 				if (!model.canRender) return;
 				using Handle = QFE::GRAPHIC::DirectXResourceHandle;
+				// ECS の描画データを取り出し、API からの描画依頼と同じリストへ渡す。
+				const auto* transform = d3d12GraphicEngine->GetConstantBufferData<ObjectTransformGpuData>(
+					static_cast<Handle>(model.transformMatrixBufferHandle));
+				const auto* material = d3d12GraphicEngine->GetConstantBufferData<MaterialGpuData>(
+					static_cast<Handle>(model.materialResourceHandle));
+				if (!transform || !material) return;
+				const auto* shader = entities.GetComponentPtr<QFE::SCENE::ShaderComponent>(entityId);
 				const QFE::GRAPHIC::MeshDrawItem item{
 					static_cast<QFE::GRAPHIC::MeshHandle>(model.meshHandle),
-					static_cast<Handle>(model.transformMatrixBufferHandle),
-					static_cast<Handle>(model.materialResourceHandle),
-					static_cast<Handle>(model.textureResourceHandle)
+					static_cast<Handle>(model.textureResourceHandle),
+					{ *transform, *material },
+					!shader || shader->castShadow
 				};
 				sceneModels.push_back(item);
-				const auto* shader = entities.GetComponentPtr<QFE::SCENE::ShaderComponent>(entityId);
-				if (!deathScreenActive && (!shader || shader->castShadow)) shadowCasters.push_back(item);
+				if (!deathScreenActive && item.castShadow) shadowCasters.push_back(item);
 			});
 	}
 	// 通常描画はブレンド順を保ち、深度だけの影はメッシュとテクスチャでまとめる。
-	if (!QFE::GRAPHIC::DrawMeshInstances(*graphicEngine, resources.psoHandle, resources.viewportHandle,
+	if (!QFE::GRAPHIC::DrawMeshInstances(*d3d12GraphicEngine, resources.psoHandle, resources.viewportHandle,
 		resources.scissorRectHandle, resources.renderTargets, sceneModels)) {
 		QFE_LOG("Failed to draw scene mesh instances.", QFE::LogLevel::Warning);
 	}
@@ -1285,24 +1325,24 @@ void QFE::FRAMEWORK::EnginePostDraw(WindowsQuickForgeEngineSystems& systems, Win
 	// 背景は描画モデルのないシーンでも生成し、ポストプロセスには既存のG-bufferを渡す。
 	std::array<QFE::GRAPHIC::DirectXResourceHandle, 4> gBuffer;
 	for (size_t i = 0; i < gBuffer.size(); ++i) {
-		QFE::GRAPHIC::GetRenderResourceHandle(graphicEngine.get(), resources.renderTargets[i], gBuffer[i]);
+		QFE::GRAPHIC::GetRenderResourceHandle(d3d12GraphicEngine, resources.renderTargets[i], gBuffer[i]);
 	}
-	auto sceneColor = resources.sceneLighting.Render(*graphicEngine, gBuffer, resources.viewProj,
-		resources.cameraPosition, resources.skyBoxTextureHandle, resources.skyBoxVisible, deathScreenActive,
+	auto sceneColor = resources.sceneLighting.Render(*graphicEngine, gBuffer, viewProjection,
+		cameraPosition, resources.skyBoxTextureHandle, resources.skyBoxVisible, deathScreenActive,
 		activeLights, shadowCasters);
 	if (sceneColor != QFE::GRAPHIC::DirectXResourceHandle::Invalid) {
 		if (!deathScreenActive) {
 			auto depth = QFE::GRAPHIC::DirectXResourceHandle::Invalid;
-			QFE::GRAPHIC::GetDepthStencilResourceHandle(graphicEngine.get(), depth);
+			QFE::GRAPHIC::GetDepthStencilResourceHandle(d3d12GraphicEngine, depth);
 			sceneColor = resources.scenePostProcess.Apply(*graphicEngine, resources.config.postProcess,
-				sceneColor, gBuffer[0], gBuffer[1], depth, resources.viewProj, resources.cameraPosition);
+				sceneColor, gBuffer[0], gBuffer[1], depth, viewProjection, cameraPosition);
 		}
-		QFE::GRAPHIC::CopySceneColorToRenderTarget(graphicEngine.get(), sceneColor, resources.finalRenderTargetHandle);
+		QFE::GRAPHIC::CopySceneColorToRenderTarget(d3d12GraphicEngine, sceneColor, resources.finalRenderTargetHandle);
 	}
 
 	// 表示を止めたシーンはその粒子を描かない。
 	for (const auto sceneId : sceneManager.GetSceneIds()) {
-		if (!deathScreenActive && sceneManager.IsSceneVisible(sceneId) && sceneManager.SetCurrentScene(sceneId)) DrawParticleEmitters(systems, resources);
+		if (!deathScreenActive && sceneManager.IsSceneVisible(sceneId) && sceneManager.SetCurrentScene(sceneId)) DrawParticleEmitters(systems, resources, viewProjection, cameraPosition);
 	}
 	sceneManager.SetCurrentScene(QFE::SCENE::MainSceneId);
 
@@ -1310,6 +1350,58 @@ void QFE::FRAMEWORK::EnginePostDraw(WindowsQuickForgeEngineSystems& systems, Win
 		resources.finalRenderTargetHandle == QFE::GRAPHIC::RenderTargetHandle::SwapChain
 		? resources.spriteSrgbPsoHandle
 		: resources.spriteUnormPsoHandle;
+	if (!modelDrawBatches.empty()) {
+		const auto compositePso = resources.finalRenderTargetHandle == QFE::GRAPHIC::RenderTargetHandle::SwapChain
+			? resources.modelCompositeSrgbPsoHandle
+			: resources.modelCompositeUnormPsoHandle;
+		// シーンの色と粒子を描き終えてから、カメラごとの色をキューの順に重ねる。
+		auto* commands = d3d12GraphicEngine->GetDirectXCommandManager()->GetCommandList(D3D12_COMMAND_LIST_TYPE_DIRECT);
+		auto* renderPass = d3d12GraphicEngine->GetRenderPass();
+		const auto depth = d3d12GraphicEngine->GetDepthStencilBufferHandle();
+		auto& meshes = d3d12GraphicEngine->GetMeshRegister();
+		std::vector<QFE::GRAPHIC::MeshDrawItem> layerItems;
+		for (const auto& batch : modelDrawBatches) {
+			// キューに積んだ後で解除されたメッシュを除外する。
+			layerItems.clear();
+			for (const auto& item : batch.items) {
+				if (meshes.Get(item.mesh)) layerItems.push_back(item);
+			}
+			if (layerItems.empty()) continue;
+			if (!renderPass->ClearOffscreenTargets(commands, gBuffer) ||
+				!QFE::GRAPHIC::TransitionResourceToState(d3d12GraphicEngine, depth, D3D12_RESOURCE_STATE_DEPTH_WRITE)) {
+				QFE_LOG("Failed to clear the model camera's render targets.", QFE::LogLevel::Warning);
+				break;
+			}
+			d3d12GraphicEngine->ClearDepthStencil(depth);
+			if (!QFE::GRAPHIC::DrawMeshInstances(*d3d12GraphicEngine, resources.modelLayerPsoHandle,
+				resources.viewportHandle, resources.scissorRectHandle, resources.renderTargets, layerItems)) {
+				QFE_LOG("Failed to draw a model camera batch.", QFE::LogLevel::Warning);
+				continue;
+			}
+
+			// 各カメラの影は、そのカメラで描いたモデルから生成する。
+			shadowCasters.clear();
+			if (!deathScreenActive) {
+				for (const auto& item : layerItems) {
+					if (item.castShadow) shadowCasters.push_back(item);
+				}
+			}
+			auto layerColor = resources.sceneLighting.Render(*graphicEngine, gBuffer,
+				batch.viewProjection, batch.cameraPosition, resources.skyBoxTextureHandle,
+				resources.skyBoxVisible, deathScreenActive, activeLights, shadowCasters, true);
+			if (layerColor == QFE::GRAPHIC::DirectXResourceHandle::Invalid) continue;
+			if (!deathScreenActive) {
+				layerColor = resources.scenePostProcess.Apply(*graphicEngine, resources.config.postProcess,
+					layerColor, gBuffer[0], gBuffer[1], depth, batch.viewProjection, batch.cameraPosition);
+			}
+			if (QFE::GRAPHIC::TransitionResourceToState(
+				d3d12GraphicEngine, layerColor, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE)) {
+				DrawScreenRectangle(systems, resources, compositePso, 0.0f, 0.0f,
+					static_cast<float>(resources.windowWidth), static_cast<float>(resources.windowHeight),
+					{ 1.0f, 1.0f, 1.0f, 1.0f }, layerColor);
+			}
+		}
+	}
 	// メインを先に描き、読み込み順にサブシーンを重ねる。
 	for (const auto sceneId : sceneManager.GetSceneIds()) {
 		if (deathScreenActive || !sceneManager.IsSceneVisible(sceneId) || !sceneManager.SetCurrentScene(sceneId)) continue;
@@ -1337,7 +1429,7 @@ void QFE::FRAMEWORK::EnginePostDraw(WindowsQuickForgeEngineSystems& systems, Win
 	if (!deathScreenActive && resources.finalRenderTargetHandle == QFE::GRAPHIC::RenderTargetHandle::SwapChain) {
 		// 実行画面では ImGui の foreground に重ね、エディターでは各ビューがそれぞれ描画する。
 		const auto displaySize = ImGui::GetIO().DisplaySize;
-		QFE::FRAMEWORK::DrawDebugLines(resources.debugLines, resources.viewProj,
+		QFE::FRAMEWORK::DrawDebugLines(resources.debugLines, viewProjection,
 			{ 0.0f, 0.0f }, { displaySize.x, displaySize.y }, true);
 	}
 
@@ -1365,9 +1457,9 @@ void QFE::FRAMEWORK::EnginePostDraw(WindowsQuickForgeEngineSystems& systems, Win
 	if (resources.finalRenderTargetHandle != QFE::GRAPHIC::RenderTargetHandle::SwapChain) {
 		QFE::GRAPHIC::DirectXResourceHandle finalRenderTargetResourceHandle;
 		if (QFE::GRAPHIC::GetRenderResourceHandle(
-			graphicEngine.get(), resources.finalRenderTargetHandle, finalRenderTargetResourceHandle)) {
+			d3d12GraphicEngine, resources.finalRenderTargetHandle, finalRenderTargetResourceHandle)) {
 			QFE::GRAPHIC::TransitionResourceToState(
-				graphicEngine.get(), finalRenderTargetResourceHandle,
+				d3d12GraphicEngine, finalRenderTargetResourceHandle,
 				D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 		}
 	}
@@ -1390,7 +1482,9 @@ bool QFE::FRAMEWORK::LoadTexture(
 	std::string texturePath = std::filesystem::is_regular_file(requested, pathError) && !pathError
 		? textureName : textureDir + textureName;
 	QFE::GRAPHIC::DirectXResourceHandle textureHandle;
-	bool result = QFE::GRAPHIC::LoadTextureFromFile(systems.graphicEngine.get(), texturePath, textureHandle);
+	// テクスチャの読み込みに使う D3D12 実装を取得する。
+	auto* d3d12GraphicEngine = dynamic_cast<QFE::GRAPHIC::D3D12GraphicEngine*>(systems.graphicEngine.get());
+	bool result = QFE::GRAPHIC::LoadTextureFromFile(d3d12GraphicEngine, texturePath, textureHandle);
 	if (result) {
 		// 描画パスはテクスチャのハンドルを直接バインドする。
 		textureHandles[textureName] = textureHandle;

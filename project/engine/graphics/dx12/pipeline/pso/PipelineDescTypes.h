@@ -26,6 +26,10 @@ namespace QFE::GRAPHIC {
 		kBlendModeScreen,
 		// G-buffer の位置・法線とタグ情報は混ぜずに画素へ書く。
 		kBlendModeGBuffer,
+		// カメラごとの色を合成できるよう、色のターゲットには累積した不透明度も保存する。
+		kBlendModeGBufferLayer,
+		// 色と不透明度の両方を合成先に重ねる。
+		kBlendModeAlphaComposite,
 		// 利用禁止
 		kCountOfBlendMode,
 	};

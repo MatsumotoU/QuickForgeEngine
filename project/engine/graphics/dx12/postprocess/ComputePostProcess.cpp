@@ -1,7 +1,6 @@
 #include "ComputePostProcess.h"
 
-#include "DirectXRenderFramework.h"
-#include "graphics/D3D12GraphicEngine.h"
+#include "graphics/interface/DirectXRenderFramework.h"
 #include "graphics/dx12/vram/resources/DirectXResourceContainer.h"
 
 using namespace QFE::GRAPHIC;
@@ -23,17 +22,10 @@ namespace {
 	}
 }
 
-ComputePostProcess::ComputePostProcess(IGraphicEngine& graphicEngine)
-	: graphicEngine_(graphicEngine) {}
-
-bool ComputePostProcess::Execute(ComputePSOHandle psoHandle,
+bool ComputePostProcess::Execute(DirectXResourceContainer& resources,
+	const ComputePipelineManager& pipelines, ID3D12GraphicsCommandList* commandList, ComputePSOHandle psoHandle,
 	DirectXResourceHandle inputTexture, DirectXResourceHandle outputTexture,
 	DirectXResourceHandle constants, const std::vector<DirectXResourceHandle>& additionalInputs) const {
-	auto* engine = dynamic_cast<D3D12GraphicEngine*>(&graphicEngine_);
-	if (engine == nullptr || !engine->IsCoreSystemAvailable()) {
-		return false;
-	}
-	const auto& resources = *engine->GetDirectXResourceContainer();
 	auto* input = GetEffectTexture(resources, inputTexture, ViewTypeFlags::ShaderResourceView);
 	auto* output = GetEffectTexture(resources, outputTexture, ViewTypeFlags::UnorderedAccessView);
 	if (input == nullptr || output == nullptr || input == output) {
@@ -63,23 +55,20 @@ bool ComputePostProcess::Execute(ComputePSOHandle psoHandle,
 	handles.push_back(outputTexture);
 	views.push_back(ViewTypeFlags::UnorderedAccessView);
 	// numthreadsの取得、SRV/UAVの状態遷移と書き込みの同期は既存のDispatchに任せる。
-	return DispatchComputePSO(&graphicEngine_, psoHandle, handles, views,
+	return DispatchComputePSO(resources, pipelines, commandList, psoHandle, handles, views,
 		static_cast<uint32_t>(outputDesc.Width), outputDesc.Height);
 }
 
-bool ComputePostProcess::ExecuteInPlace(ComputePSOHandle psoHandle,
+bool ComputePostProcess::ExecuteInPlace(DirectXResourceContainer& resources,
+	const ComputePipelineManager& pipelines, ID3D12GraphicsCommandList* commandList, ComputePSOHandle psoHandle,
 	DirectXResourceHandle texture) const {
-	auto* engine = dynamic_cast<D3D12GraphicEngine*>(&graphicEngine_);
-	if (engine == nullptr || !engine->IsCoreSystemAvailable()) {
-		return false;
-	}
-	auto* output = GetEffectTexture(*engine->GetDirectXResourceContainer(),
+	auto* output = GetEffectTexture(resources,
 		texture, ViewTypeFlags::UnorderedAccessView);
 	if (output == nullptr) {
 		return false;
 	}
 	const auto desc = output->GetDesc();
 	// UAVの型も照合し、SRVだけを要求するCSにはこのテクスチャを渡さない。
-	return DispatchComputePSO(&graphicEngine_, psoHandle, { texture },
+	return DispatchComputePSO(resources, pipelines, commandList, psoHandle, { texture },
 		{ ViewTypeFlags::UnorderedAccessView }, static_cast<uint32_t>(desc.Width), desc.Height);
 }

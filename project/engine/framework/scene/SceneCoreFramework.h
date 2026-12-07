@@ -80,7 +80,6 @@ namespace QFE::SCENE {
 namespace QFE::GRAPHIC {
 	class IGraphicEngine;
 	enum class DirectXResourceHandle : uint32_t;
-	enum class BLASHandle : uint32_t;
 }
 
 namespace QFE::FRAMEWORK {

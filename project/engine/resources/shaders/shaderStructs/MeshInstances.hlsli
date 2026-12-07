@@ -3,18 +3,9 @@
 
 #include "hlslTypeToCpp.h"
 
-// CPU の MeshVertexData と同じ48バイトで SRV から読む。
-struct MeshVertexSrvData {
-    float4 position;
-    float2 texcoord;
-    float3 normal;
-    float3 padding;
-};
-
+// 個体ごとの変換行列とマテリアルは、描画バッチ間で同じバッファを共有する。
 StructuredBuffer<MeshInstanceGpuData> meshInstances : register(t0);
-StructuredBuffer<MeshVertexSrvData> meshVertices[] : register(t1);
 cbuffer MeshDraw : register(b0) {
-    uint meshIndex;
     uint firstInstance;
 };
 

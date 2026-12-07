@@ -2,19 +2,14 @@
 #include <stdint.h>
 
 namespace QFE::FRAMEWORK {
+	/// @brief テクスチャの管理ハンドル
+	enum class TextureHandle : uint32_t {
+		Invalid = UINT32_MAX
+	};
+
 	/// @brief メッシュの管理ハンドル
 	enum class MeshHandle : uint32_t {
-		INVAID = UINT32_MAX
-	};
-
-	/// @brief マテリアルの管理ハンドル
-	enum class MaterialHandle : uint32_t {
-		INVAID = UINT32_MAX
-	};
-
-	/// @brief シェーダーを識別するためのハンドル型です。
-	enum class ShaderHandle : uint32_t {
-		INVAID = UINT32_MAX
+		Invalid = UINT32_MAX
 	};
 
 }

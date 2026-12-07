@@ -75,6 +75,9 @@ namespace QFE::FRAMEWORK {
 		QFE::GRAPHIC::ShaderPairHandle spriteShaderPairHandle = QFE::GRAPHIC::ShaderPairHandle::Invalid;
 		QFE::GRAPHIC::PSOHandle spriteUnormPsoHandle = QFE::GRAPHIC::PSOHandle::Invalid;
 		QFE::GRAPHIC::PSOHandle spriteSrgbPsoHandle = QFE::GRAPHIC::PSOHandle::Invalid;
+		QFE::GRAPHIC::PSOHandle modelLayerPsoHandle = QFE::GRAPHIC::PSOHandle::Invalid; // カメラごとの透過モデル描画用。
+		QFE::GRAPHIC::PSOHandle modelCompositeUnormPsoHandle = QFE::GRAPHIC::PSOHandle::Invalid;
+		QFE::GRAPHIC::PSOHandle modelCompositeSrgbPsoHandle = QFE::GRAPHIC::PSOHandle::Invalid;
 		QFE::GRAPHIC::DirectXResourceHandle spriteVertexBufferHandle = QFE::GRAPHIC::DirectXResourceHandle::Invalid;
 
 		QFE::GRAPHIC::ShaderPairHandle particleShaderPairHandle = QFE::GRAPHIC::ShaderPairHandle::Invalid;

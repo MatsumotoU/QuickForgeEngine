@@ -16,7 +16,6 @@ namespace QFE::ASSET {
 
 namespace QFE::GRAPHIC {
 	enum class DirectXResourceHandle : uint32_t;
-	enum class BLASHandle : uint32_t;
 }
 
 namespace QFE {
@@ -63,7 +62,6 @@ namespace QFE::FRAMEWORK {
 		RoomRegionProvider collectRoomRegions = nullptr);
 	/// @brief Windowsアプリケーション用のQuickForgeエンジンの描画後処理を行う関数。
 	void EnginePostDraw(WindowsQuickForgeEngineSystems& systems, WindowsEngineResources& resources);
-
 
 	/// @brief 指定したテクスチャを読み込み、描画に使うリソースハンドルを保存する。
 	bool LoadTexture(

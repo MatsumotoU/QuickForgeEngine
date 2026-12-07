@@ -23,15 +23,3 @@ void DirectCommandList::Reset() {
 ID3D12GraphicsCommandList* DirectCommandList::GetCommandList() const {
 	return commandList_.Get();
 }
-
-ID3D12GraphicsCommandList4* QFE::GRAPHIC::DirectCommandList::GetCommandList4() const {
-	// 通常の描画では基本インターフェースだけを使う。
-	if (commandList_ && !commandList4_) {
-		const auto type = commandList_->GetType();
-		if (type == D3D12_COMMAND_LIST_TYPE_DIRECT || type == D3D12_COMMAND_LIST_TYPE_COMPUTE ||
-			type == D3D12_COMMAND_LIST_TYPE_COPY) {
-			commandList_.As(&commandList4_);
-		}
-	}
-	return commandList4_.Get();
-}

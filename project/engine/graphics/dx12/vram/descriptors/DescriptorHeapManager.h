@@ -30,9 +30,7 @@ namespace QFE::GRAPHIC {
 		DescriptorHeapManager& operator=(DescriptorHeapManager&&) = delete;
 
 		/// @brief ディスクリタヒープを初期化する関数
-		void Initialize(ID3D12Device* device, uint32_t meshDescriptorCount = 0);
-		// 頂点シェーダーから配列として参照するため、連続した SRV を一度に確保する。
-		[[nodiscard]] std::vector<DescriptorHandles> ReserveMeshDescriptors(uint32_t count);
+		void Initialize(ID3D12Device* device);
 		/// @brief RTVディスクリタヒープからRTVディスクリタを割り当てる関数
 		[[nodiscard]] DescriptorHandles AssignRtvHeap(
 			ID3D12Device* device, ID3D12Resource* resource, const D3D12_RENDER_TARGET_VIEW_DESC* desc);

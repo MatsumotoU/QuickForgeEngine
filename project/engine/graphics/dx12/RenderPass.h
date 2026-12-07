@@ -7,6 +7,7 @@
 
 #include <memory>
 #include <vector>
+#include <span>
 #include <functional>
 
 #include "GraphicEngineHandleTypes.h"
@@ -46,7 +47,9 @@ namespace QFE::GRAPHIC {
 		void Initialize(const RenderPassInitializeInfo& initializeInfo);
 		/// @brief 描画先のリソースを描画用に変更するバリアを発行します。
 		void PreDraw(ID3D12GraphicsCommandList* commandList);
-		/// @brief 描画先のリソースを読み込み用に変更するバリアを発行します。
+		/// @brief 指定したオフスクリーンだけを描画状態に戻してクリアする。
+	bool ClearOffscreenTargets(ID3D12GraphicsCommandList* commandList, std::span<const DirectXResourceHandle> targets);
+	/// @brief 描画先のリソースを読み込み用に変更するバリアを発行します。
 		void PostDraw(ID3D12GraphicsCommandList* commandList);
 		/// @brief バックバッファを画面に表示します。
 		void Present();

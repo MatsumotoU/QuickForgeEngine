@@ -2,7 +2,6 @@
 
 #include "graphics/D3D12GraphicEngine.h"
 #include "graphics/dx12/pipeline/GraphicPipelineManager.h"
-#include "graphics/dx12/pipeline/RaytracingPipelineManager.h"
 #include "graphics/dx12/pipeline/ComputePipelineManager.h"
 #include "graphics/dx12/vram/DirectXResourceAllocator.h"
 #include "graphics/dx12/vram/resources/DirectXResourceContainer.h"
@@ -10,32 +9,31 @@
 #include "graphics/dx12/DirectXDevice.h"
 #include "graphics/dx12/command/DirectXCommandManager.h"
 #include "graphics/dx12/RenderPass.h"
-#include "graphics/dx12/pipeline/rtpso/RaytracingAccelerationStructure.h"
 #include "graphics/dx12/Fence.h"
-
-#include "graphics/dx12/pipeline/rtpso/TLAS.h"
 
 #include "core/math/transform/Transform.h"
 #include "core/string/MyString.h"
 #include "resources/shaders/shaderStructs/hlslTypeToCpp.h"
+#include <cstring>
 
 namespace {
-	[[nodiscard]] QFE::GRAPHIC::D3D12GraphicEngine* ResolveD3D12GraphicEngine(
-		QFE::GRAPHIC::IGraphicEngine* graphicEngine) {
-		auto* d3d12GraphicEngine =
-			dynamic_cast<QFE::GRAPHIC::D3D12GraphicEngine*>(graphicEngine);
-		if (d3d12GraphicEngine == nullptr || !d3d12GraphicEngine->IsCoreSystemAvailable()) {
+	// D3D12 型を受け取っても初期化の前後ではリソース管理機能を使えない。
+	[[nodiscard]] bool IsResourceEngineReady(const QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine) {
+		if (graphicEngine == nullptr) {
 			QFE_LOG("A DirectX 12 graphic engine with an initialized core system is required.");
-			return nullptr;
+			return false;
 		}
-		return d3d12GraphicEngine;
+		return true;
 	}
 }
 
 bool QFE::GRAPHIC::GetWhite1x1TextureHandle(
-	QFE::GRAPHIC::IGraphicEngine* graphicEngine, QFE::GRAPHIC::DirectXResourceHandle& outTextureHandle) {
+	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine, QFE::GRAPHIC::DirectXResourceHandle& outTextureHandle) {
+	if (!IsResourceEngineReady(graphicEngine)) {
+		return false;
+	}
 
-	QFE::GRAPHIC::TextureLoader* textureLoader = ResolveD3D12GraphicEngine(graphicEngine)->GetTextureLoader();
+	QFE::GRAPHIC::TextureLoader* textureLoader = graphicEngine->GetTextureLoader();
 	outTextureHandle = textureLoader->GetDummyWhite1x1TextureHandle();
 	// 成否の確認
 	if (outTextureHandle == QFE::GRAPHIC::DirectXResourceHandle::Invalid) {
@@ -46,9 +44,12 @@ bool QFE::GRAPHIC::GetWhite1x1TextureHandle(
 }
 
 bool QFE::GRAPHIC::GetBlackCubeMapTextureHandle(
-	QFE::GRAPHIC::IGraphicEngine* graphicEngine, QFE::GRAPHIC::DirectXResourceHandle& outTextureHandle) {
+	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine, QFE::GRAPHIC::DirectXResourceHandle& outTextureHandle) {
+	if (!IsResourceEngineReady(graphicEngine)) {
+		return false;
+	}
 
-	QFE::GRAPHIC::TextureLoader* textureLoader = ResolveD3D12GraphicEngine(graphicEngine)->GetTextureLoader();
+	QFE::GRAPHIC::TextureLoader* textureLoader = graphicEngine->GetTextureLoader();
 	outTextureHandle = textureLoader->GetDummyBlackCubeMapHandle();
 	// 成否の確認
 	if (outTextureHandle == QFE::GRAPHIC::DirectXResourceHandle::Invalid) {
@@ -58,9 +59,13 @@ bool QFE::GRAPHIC::GetBlackCubeMapTextureHandle(
 	return true;
 }
 
-bool QFE::GRAPHIC::UAVBarrierTransition(QFE::GRAPHIC::IGraphicEngine* graphicEngine, const QFE::GRAPHIC::DirectXResourceHandle& resourceHandle) {
-	QFE::GRAPHIC::DirectXResourceContainer* resourceContainer = ResolveD3D12GraphicEngine(graphicEngine)->GetDirectXResourceContainer();
-	QFE::GRAPHIC::DirectXCommandManager* commandManager = ResolveD3D12GraphicEngine(graphicEngine)->GetDirectXCommandManager();
+bool QFE::GRAPHIC::UAVBarrierTransition(QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine, const QFE::GRAPHIC::DirectXResourceHandle& resourceHandle) {
+	if (!IsResourceEngineReady(graphicEngine)) {
+		return false;
+	}
+
+	QFE::GRAPHIC::DirectXResourceContainer* resourceContainer = graphicEngine->GetDirectXResourceContainer();
+	QFE::GRAPHIC::DirectXCommandManager* commandManager = graphicEngine->GetDirectXCommandManager();
 
 	D3D12_RESOURCE_BARRIER barrier{};
 	barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
@@ -71,9 +76,12 @@ bool QFE::GRAPHIC::UAVBarrierTransition(QFE::GRAPHIC::IGraphicEngine* graphicEng
 }
 
 bool QFE::GRAPHIC::GetResourceArraySize(
-	QFE::GRAPHIC::IGraphicEngine* graphicEngine, QFE::GRAPHIC::DirectXResourceHandle resourceHandle, size_t& outResourceArraySize) {
+	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine, QFE::GRAPHIC::DirectXResourceHandle resourceHandle, size_t& outResourceArraySize) {
+	if (!IsResourceEngineReady(graphicEngine)) {
+		return false;
+	}
 
-	QFE::GRAPHIC::DirectXResourceContainer* resourceContainer = ResolveD3D12GraphicEngine(graphicEngine)->GetDirectXResourceContainer();
+	QFE::GRAPHIC::DirectXResourceContainer* resourceContainer = graphicEngine->GetDirectXResourceContainer();
 
 	// リソースの配列サイズを取得
 	size_t strideSize = resourceContainer->GetResourceStrideInBytes(resourceHandle);
@@ -89,9 +97,12 @@ bool QFE::GRAPHIC::GetResourceArraySize(
 }
 
 bool QFE::GRAPHIC::GetRenderResourceHandle(
-	QFE::GRAPHIC::IGraphicEngine* graphicEngine, QFE::GRAPHIC::RenderTargetHandle renderTargetHandle, QFE::GRAPHIC::DirectXResourceHandle& outResourceHandle) {
+	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine, QFE::GRAPHIC::RenderTargetHandle renderTargetHandle, QFE::GRAPHIC::DirectXResourceHandle& outResourceHandle) {
+	if (!IsResourceEngineReady(graphicEngine)) {
+		return false;
+	}
 
-	QFE::GRAPHIC::RenderPass* renderPass = ResolveD3D12GraphicEngine(graphicEngine)->GetRenderPass();
+	QFE::GRAPHIC::RenderPass* renderPass = graphicEngine->GetRenderPass();
 	outResourceHandle = renderPass->GetRenderTargetResourceHandle(renderTargetHandle);
 	// 成否の確認
 	if (outResourceHandle == QFE::GRAPHIC::DirectXResourceHandle::Invalid) {
@@ -102,9 +113,12 @@ bool QFE::GRAPHIC::GetRenderResourceHandle(
 }
 
 bool QFE::GRAPHIC::GetDepthStencilResourceHandle(
-	QFE::GRAPHIC::IGraphicEngine* graphicEngine, QFE::GRAPHIC::DirectXResourceHandle& outDepthStencilHandle) {
+	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine, QFE::GRAPHIC::DirectXResourceHandle& outDepthStencilHandle) {
+	if (!IsResourceEngineReady(graphicEngine)) {
+		return false;
+	}
 
-	QFE::GRAPHIC::DirectXResourceHandle depthStencilHandle = ResolveD3D12GraphicEngine(graphicEngine)->GetDepthStencilBufferHandle();
+	QFE::GRAPHIC::DirectXResourceHandle depthStencilHandle = graphicEngine->GetDepthStencilBufferHandle();
 	outDepthStencilHandle = depthStencilHandle;
 	// 成否の確認
 	if (outDepthStencilHandle == QFE::GRAPHIC::DirectXResourceHandle::Invalid) {
@@ -115,11 +129,14 @@ bool QFE::GRAPHIC::GetDepthStencilResourceHandle(
 }
 
 bool QFE::GRAPHIC::CreateUAVBuffer(
-	QFE::GRAPHIC::IGraphicEngine* graphicEngine, QFE::GRAPHIC::DirectXResourceHandle& outUAVBufferHandle,
+	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine, QFE::GRAPHIC::DirectXResourceHandle& outUAVBufferHandle,
 	uint32_t width, uint32_t height, const std::wstring& name, bool createShaderResourceView) {
+	if (!IsResourceEngineReady(graphicEngine)) {
+		return false;
+	}
 
-	QFE::GRAPHIC::DirectXDevice* directXDevice = ResolveD3D12GraphicEngine(graphicEngine)->GetDirectXDevice();
-	QFE::GRAPHIC::DirectXResourceContainer* resourceContainer = ResolveD3D12GraphicEngine(graphicEngine)->GetDirectXResourceContainer();
+	QFE::GRAPHIC::DirectXDevice* directXDevice = graphicEngine->GetDirectXDevice();
+	QFE::GRAPHIC::DirectXResourceContainer* resourceContainer = graphicEngine->GetDirectXResourceContainer();
 
 	D3D12_RESOURCE_DESC texDesc{};
 	texDesc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
@@ -162,7 +179,10 @@ bool QFE::GRAPHIC::CreateUAVBuffer(
 }
 
 bool QFE::GRAPHIC::CreateObject3dGBufferRootResources(
-	QFE::GRAPHIC::IGraphicEngine* graphicEngine, QFE::GRAPHIC::DirectXResourceHandle* rootResources, size_t rootResourcesSize) {
+	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine, QFE::GRAPHIC::DirectXResourceHandle* rootResources, size_t rootResourcesSize) {
+	if (!IsResourceEngineReady(graphicEngine)) {
+		return false;
+	}
 
 	// ルートリソースの数を確認
 	if (rootResourcesSize < 3) {
@@ -171,9 +191,9 @@ bool QFE::GRAPHIC::CreateObject3dGBufferRootResources(
 	}
 
 	// リソースアロケータを取得
-	QFE::GRAPHIC::DirectXResourceAllocator* resourceAllocator = ResolveD3D12GraphicEngine(graphicEngine)->GetDirectXResourceAllocator();
+	QFE::GRAPHIC::DirectXResourceAllocator* resourceAllocator = graphicEngine->GetDirectXResourceAllocator();
 	// テクスチャマネージャを取得
-	QFE::GRAPHIC::TextureLoader* textureLoader = ResolveD3D12GraphicEngine(graphicEngine)->GetTextureLoader();
+	QFE::GRAPHIC::TextureLoader* textureLoader = graphicEngine->GetTextureLoader();
 
 	// EulerTransform
 	ObjectTransformGpuData transformMatrix;
@@ -199,12 +219,15 @@ bool QFE::GRAPHIC::CreateObject3dGBufferRootResources(
 }
 
 bool QFE::GRAPHIC::TransitionResourceToState(
-	QFE::GRAPHIC::IGraphicEngine* graphicEngine,
+	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine,
 	const QFE::GRAPHIC::DirectXResourceHandle& resourceHandle,
 	D3D12_RESOURCE_STATES newState) {
+	if (!IsResourceEngineReady(graphicEngine)) {
+		return false;
+	}
 
-	QFE::GRAPHIC::DirectXCommandManager* commandManager = ResolveD3D12GraphicEngine(graphicEngine)->GetDirectXCommandManager();
-	QFE::GRAPHIC::DirectXResourceContainer* resourceContainer = ResolveD3D12GraphicEngine(graphicEngine)->GetDirectXResourceContainer();
+	QFE::GRAPHIC::DirectXCommandManager* commandManager = graphicEngine->GetDirectXCommandManager();
+	QFE::GRAPHIC::DirectXResourceContainer* resourceContainer = graphicEngine->GetDirectXResourceContainer();
 
 	// コマンドリストを取得
 	ID3D12GraphicsCommandList* commandList = commandManager->GetCommandList(D3D12_COMMAND_LIST_TYPE_DIRECT);
@@ -212,10 +235,13 @@ bool QFE::GRAPHIC::TransitionResourceToState(
 }
 
 bool QFE::GRAPHIC::CreateCameraPosBuffer(
-	QFE::GRAPHIC::IGraphicEngine* graphicEngine, const std::wstring& name, QFE::GRAPHIC::DirectXResourceHandle& outCameraPosBufferHandle) {
+	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine, const std::wstring& name, QFE::GRAPHIC::DirectXResourceHandle& outCameraPosBufferHandle) {
+	if (!IsResourceEngineReady(graphicEngine)) {
+		return false;
+	}
 
 	// リソースアロケータを取得
-	QFE::GRAPHIC::DirectXResourceAllocator* resourceAllocator = ResolveD3D12GraphicEngine(graphicEngine)->GetDirectXResourceAllocator();
+	QFE::GRAPHIC::DirectXResourceAllocator* resourceAllocator = graphicEngine->GetDirectXResourceAllocator();
 	// カメラ位置バッファを作成
 	outCameraPosBufferHandle = resourceAllocator->AllocateConstantBuffer<QFE::MATH::Vector3>(ConvertString(name));
 	// 成否の確認
@@ -227,12 +253,15 @@ bool QFE::GRAPHIC::CreateCameraPosBuffer(
 }
 
 bool QFE::GRAPHIC::AllocateConstantBuffer(
-	QFE::GRAPHIC::IGraphicEngine* graphicEngine,
+	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine,
 	const std::wstring& name, size_t bufferSize,
 	QFE::GRAPHIC::DirectXResourceHandle& outConstantBufferHandle) {
+	if (!IsResourceEngineReady(graphicEngine)) {
+		return false;
+	}
 
 	// リソースアロケータを取得
-	QFE::GRAPHIC::DirectXResourceAllocator* resourceAllocator = ResolveD3D12GraphicEngine(graphicEngine)->GetDirectXResourceAllocator();
+	QFE::GRAPHIC::DirectXResourceAllocator* resourceAllocator = graphicEngine->GetDirectXResourceAllocator();
 	// 定数バッファを作成
 	outConstantBufferHandle = resourceAllocator->AllocateRawConstantBuffer(bufferSize, ConvertString(name));
 	// 成否の確認
@@ -244,12 +273,15 @@ bool QFE::GRAPHIC::AllocateConstantBuffer(
 }
 
 bool QFE::GRAPHIC::AllocateStructuredBuffer(
-	QFE::GRAPHIC::IGraphicEngine* graphicEngine,
+	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine,
 	const std::wstring& name, size_t elementCount, size_t elementStride,
 	QFE::GRAPHIC::DirectXResourceHandle& outStructuredBufferHandle) {
+	if (!IsResourceEngineReady(graphicEngine)) {
+		return false;
+	}
 
 	// リソースアロケータを取得
-	QFE::GRAPHIC::DirectXResourceAllocator* resourceAllocator = ResolveD3D12GraphicEngine(graphicEngine)->GetDirectXResourceAllocator();
+	QFE::GRAPHIC::DirectXResourceAllocator* resourceAllocator = graphicEngine->GetDirectXResourceAllocator();
 	// 構造化バッファを作成
 	outStructuredBufferHandle = resourceAllocator->AllocateRawStructuredBuffer(elementCount * elementStride, elementStride, ConvertString(name));
 	// 成否の確認
@@ -261,20 +293,19 @@ bool QFE::GRAPHIC::AllocateStructuredBuffer(
 }
 
 bool QFE::GRAPHIC::CreateReadWriteStructuredBuffer(
-	QFE::GRAPHIC::IGraphicEngine* graphicEngine,
+	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine,
 	const std::wstring& name,
 	size_t elementCount,
 	size_t elementStride,
 	QFE::GRAPHIC::DirectXResourceHandle& outStructuredBufferHandle) {
 	outStructuredBufferHandle = QFE::GRAPHIC::DirectXResourceHandle::Invalid;
-	auto* d3d12GraphicEngine = ResolveD3D12GraphicEngine(graphicEngine);
-	if (d3d12GraphicEngine == nullptr || elementCount == 0 || elementStride == 0) {
+	if (!IsResourceEngineReady(graphicEngine) || elementCount == 0 || elementStride == 0) {
 		return false;
 	}
 
 	QFE::GRAPHIC::DirectXResourceContainer* resourceContainer =
-		d3d12GraphicEngine->GetDirectXResourceContainer();
-	QFE::GRAPHIC::DirectXDevice* directXDevice = d3d12GraphicEngine->GetDirectXDevice();
+		graphicEngine->GetDirectXResourceContainer();
+	QFE::GRAPHIC::DirectXDevice* directXDevice = graphicEngine->GetDirectXDevice();
 	if (resourceContainer == nullptr || directXDevice == nullptr) {
 		return false;
 	}
@@ -317,7 +348,7 @@ bool QFE::GRAPHIC::CreateReadWriteStructuredBuffer(
 }
 
 void QFE::GRAPHIC::UpdateObject3dWVPMatrix(
-	QFE::GRAPHIC::IGraphicEngine* graphicEngine, const QFE::GRAPHIC::DirectXResourceHandle& transformMatrixBufferHandle,
+	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine, const QFE::GRAPHIC::DirectXResourceHandle& transformMatrixBufferHandle,
 	const QFE::MATH::EulerTransform& transform, const QFE::MATH::Matrix4x4& viewProjectionMatrix) {
 	UpdateObject3dWVPMatrix(
 		graphicEngine,
@@ -327,21 +358,27 @@ void QFE::GRAPHIC::UpdateObject3dWVPMatrix(
 }
 
 void QFE::GRAPHIC::UpdateObject3dWVPMatrix(
-	QFE::GRAPHIC::IGraphicEngine* graphicEngine, const QFE::GRAPHIC::DirectXResourceHandle& transformMatrixBufferHandle,
+	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine, const QFE::GRAPHIC::DirectXResourceHandle& transformMatrixBufferHandle,
 	const QFE::MATH::Matrix4x4& worldMatrix, const QFE::MATH::Matrix4x4& viewProjectionMatrix) {
+	if (!IsResourceEngineReady(graphicEngine)) {
+		return;
+	}
 	ObjectTransformGpuData* transformMatrixData =
-		ResolveD3D12GraphicEngine(graphicEngine)->GetConstantBufferData<ObjectTransformGpuData>(transformMatrixBufferHandle);
+		graphicEngine->GetConstantBufferData<ObjectTransformGpuData>(transformMatrixBufferHandle);
 	transformMatrixData->World = worldMatrix;
 	transformMatrixData->WVP = QFE::MATH::Matrix4x4::Multiply(worldMatrix, viewProjectionMatrix);
 }
 
 bool QFE::GRAPHIC::CreateVertexBuffer(
-	QFE::GRAPHIC::IGraphicEngine* graphicEngine, const std::vector<MeshVertexData>& vertexPositions,
+	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine, const std::vector<MeshVertexData>& vertexPositions,
 	const std::string& meshName, QFE::GRAPHIC::DirectXResourceHandle& outVertexBufferHandle) {
+	if (!IsResourceEngineReady(graphicEngine)) {
+		return false;
+	}
 
 	// 使用機能の取得
-	QFE::GRAPHIC::DirectXDevice* directXDevice = ResolveD3D12GraphicEngine(graphicEngine)->GetDirectXDevice();
-	QFE::GRAPHIC::DirectXResourceContainer* resourceContainer = ResolveD3D12GraphicEngine(graphicEngine)->GetDirectXResourceContainer();
+	QFE::GRAPHIC::DirectXDevice* directXDevice = graphicEngine->GetDirectXDevice();
+	QFE::GRAPHIC::DirectXResourceContainer* resourceContainer = graphicEngine->GetDirectXResourceContainer();
 
 	// バッファを作成
 	QFE::GRAPHIC::DirectXResourceHandle handle =
@@ -367,10 +404,28 @@ bool QFE::GRAPHIC::CreateVertexBuffer(
 	return true;
 }
 
-bool QFE::GRAPHIC::CreateIndexBuffer(QFE::GRAPHIC::IGraphicEngine* graphicEngine, const std::vector<uint32_t>& indices, const std::string& meshName, QFE::GRAPHIC::DirectXResourceHandle& outIndexBufferHandle) {
+bool QFE::GRAPHIC::UpdateVertexBuffer(DirectXResourceContainer& resources, DirectXResourceHandle handle,
+	std::span<const MeshVertexData> vertices) {
+	if (handle == DirectXResourceHandle::Invalid || vertices.empty()) return false;
+	auto* mapped = resources.GetMappedData<MeshVertexData>(handle);
+	if (!mapped || resources.GetResourceStrideInBytes(handle) != sizeof(MeshVertexData) ||
+		resources.GetResourceSizeInBytes(handle) != vertices.size_bytes()) {
+		return false;
+	}
+
+	// 頂点数とレイアウトを維持し、登録済みのインデックスとバッファを再利用する。
+	std::memcpy(mapped, vertices.data(), vertices.size_bytes());
+	return true;
+}
+
+bool QFE::GRAPHIC::CreateIndexBuffer(QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine, const std::vector<uint32_t>& indices, const std::string& meshName, QFE::GRAPHIC::DirectXResourceHandle& outIndexBufferHandle) {
+	if (!IsResourceEngineReady(graphicEngine)) {
+		return false;
+	}
+
 	// 使用機能の取得
-	QFE::GRAPHIC::DirectXDevice* directXDevice = ResolveD3D12GraphicEngine(graphicEngine)->GetDirectXDevice();
-	QFE::GRAPHIC::DirectXResourceContainer* resourceContainer = ResolveD3D12GraphicEngine(graphicEngine)->GetDirectXResourceContainer();
+	QFE::GRAPHIC::DirectXDevice* directXDevice = graphicEngine->GetDirectXDevice();
+	QFE::GRAPHIC::DirectXResourceContainer* resourceContainer = graphicEngine->GetDirectXResourceContainer();
 
 	// バッファを作成（サイズはインデックス数 * 4 バイト）
 	QFE::GRAPHIC::DirectXResourceHandle handle =
@@ -399,227 +454,17 @@ bool QFE::GRAPHIC::CreateIndexBuffer(QFE::GRAPHIC::IGraphicEngine* graphicEngine
 	return true;
 }
 
-bool QFE::GRAPHIC::CreateBLAS(
-	QFE::GRAPHIC::IGraphicEngine* graphicEngine, const std::vector<MeshVertexData>& vertices,
-	const std::vector<uint32_t>& indices,
-	const std::string& name, QFE::GRAPHIC::BLASHandle& outBLASHandle, bool allowUpdate) {
-
-	// 使用機能の取得
-	QFE::GRAPHIC::DirectXDevice* directXDevice = ResolveD3D12GraphicEngine(graphicEngine)->GetDirectXDevice();
-	QFE::GRAPHIC::RaytracingAccelerationStructure* accelerationStructure = ResolveD3D12GraphicEngine(graphicEngine)->GetRaytracingAccelerationStructure();
-
-	// vertexをVector3に変換してBLASを作成
-	std::vector<QFE::MATH::Vector3> vertexPositions = GetModelVertexPositions(vertices.data(), vertices.size());
-	outBLASHandle = accelerationStructure->CreateBLAS(
-		directXDevice->GetDevice5(),
-		ResolveD3D12GraphicEngine(graphicEngine)->GetDirectXCommandManager()->GetCommandList4(D3D12_COMMAND_LIST_TYPE_DIRECT),
-		vertexPositions, indices, name, allowUpdate);
-	// BLASの作成に失敗した場合はログを出力してfalseを返す
-	if (outBLASHandle == QFE::GRAPHIC::BLASHandle::Invalid) {
-		QFE_LOG("Failed to create BLAS for model: " + name);
+bool QFE::GRAPHIC::LoadTextureFromFile(QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine, const std::string& filePath, QFE::GRAPHIC::DirectXResourceHandle& outTextureHandle) {
+	// エンジンが動いているか確認
+	if (!IsResourceEngineReady(graphicEngine)) {
 		return false;
 	}
-	return true;
-}
-
-bool QFE::GRAPHIC::LoadTextureFromFile(QFE::GRAPHIC::IGraphicEngine* graphicEngine, const std::string& filePath, QFE::GRAPHIC::DirectXResourceHandle& outTextureHandle) {
-	QFE::GRAPHIC::TextureLoader* textureLoader = ResolveD3D12GraphicEngine(graphicEngine)->GetTextureLoader();
+	// テクスチャローダーを取得します
+	QFE::GRAPHIC::TextureLoader* textureLoader = graphicEngine->GetTextureLoader();
 
 	outTextureHandle = textureLoader->LoadTexture(filePath);
 	if (outTextureHandle == QFE::GRAPHIC::DirectXResourceHandle::Invalid) {
 		return false;
 	}
-	return true;
-}
-
-std::vector<QFE::MATH::Vector3> QFE::GRAPHIC::GetModelVertexPositions(const MeshVertexData* vertices, size_t vertexCount) {
-	std::vector<QFE::MATH::Vector3> vertexPositions;
-	vertexPositions.reserve(vertexCount);
-	for (size_t i = 0; i < vertexCount; ++i) {
-		const MeshVertexData& vertex = vertices[i];
-		vertexPositions.push_back({ vertex.position.x, vertex.position.y, vertex.position.z });
-	}
-	return vertexPositions;
-}
-
-bool QFE::GRAPHIC::EnsureBufferCapacityAndUpload(
-	QFE::GRAPHIC::IGraphicEngine* graphicEngine, QFE::GRAPHIC::DirectXResourceHandle& inOutHandle,
-	const void* data, size_t byteSize, UINT elementStride, const std::string& name) {
-
-	if (!graphicEngine) {
-		return false;
-	}
-	auto* device = ResolveD3D12GraphicEngine(graphicEngine)->GetDirectXDevice();
-	auto* rc = ResolveD3D12GraphicEngine(graphicEngine)->GetDirectXResourceContainer();
-
-	// 空データではアップロードせず、既存のバッファは再利用可能なまま保持する。
-	if (byteSize == 0) {
-		return true;
-	}
-
-	// 新規作成 or 既存サイズ取得
-	bool needCreateView = false;
-	if (inOutHandle == QFE::GRAPHIC::DirectXResourceHandle::Invalid) {
-		needCreateView = true;
-	} else {
-		size_t curSize = rc->GetResourceSizeInBytes(inOutHandle);
-		if (curSize < byteSize) {
-			// 既存バッファでは小さい -> 新規作成して差し替え
-			needCreateView = true;
-		}
-	}
-
-	if (needCreateView) {
-		// 新しいバッファを作成してハンドルを差し替える
-		QFE::GRAPHIC::DirectXResourceHandle newHandle = rc->CreateBuffer(device->GetDevice(), byteSize);
-		if (newHandle == QFE::GRAPHIC::DirectXResourceHandle::Invalid) return false;
-
-		rc->MapResource(newHandle);
-		if (byteSize > 0 && data) {
-			void* mapped = rc->GetMappedData<void>(newHandle);
-			if (mapped) memcpy(mapped, data, byteSize);
-		}
-		rc->SetResourceName(newHandle, QFE::ConvertString(name));
-		rc->SetResourceStrideInBytes(newHandle, elementStride);
-
-		// SRV を作る（Shader4ComponentMapping を忘れずに）
-		QFE::GRAPHIC::CreateViewInfo viewInfo{};
-		viewInfo.viewType = QFE::GRAPHIC::ViewTypeFlags::ShaderResourceView;
-		viewInfo.srvDesc.Format = DXGI_FORMAT_UNKNOWN;
-		viewInfo.srvDesc.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
-		viewInfo.srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-		viewInfo.srvDesc.Buffer.NumElements = static_cast<UINT>(byteSize / elementStride);
-		viewInfo.srvDesc.Buffer.StructureByteStride = elementStride;
-		viewInfo.srvDesc.Buffer.Flags = D3D12_BUFFER_SRV_FLAG_NONE;
-		rc->CreateResourceView(newHandle, viewInfo);
-
-		// 既存ハンドルがあれば置き換える（リソース解放は container に任せる想定）
-		inOutHandle = newHandle;
-		return true;
-	} else {
-		// 既存バッファを再利用してデータ更新だけ行う（Map + memcpy）
-		rc->MapResource(inOutHandle);
-		if (byteSize > 0 && data) {
-			void* mapped = rc->GetMappedData<void>(inOutHandle);
-			if (mapped) memcpy(mapped, data, byteSize);
-		}
-		// strideは念のため再設定
-		rc->SetResourceStrideInBytes(inOutHandle, elementStride);
-		return true;
-	}
-
-}
-
-bool QFE::GRAPHIC::UploadGlobalMeshBuffers(
-	QFE::GRAPHIC::IGraphicEngine* graphicEngine,
-	const std::vector<RaytracingVertexAttribute>& globalVertexAttributes,
-	const std::vector<uint32_t>& globalTriIndices, const std::vector<RaytracingInstanceMeta>& instanceMeta,
-	QFE::GRAPHIC::DirectXResourceHandle& outUVHandle, QFE::GRAPHIC::DirectXResourceHandle& outTriHandle,
-	QFE::GRAPHIC::DirectXResourceHandle& outInstanceMetaHandle) {
-
-	if (!graphicEngine) return false;
-	auto* device = ResolveD3D12GraphicEngine(graphicEngine)->GetDirectXDevice();
-	auto* rc = ResolveD3D12GraphicEngine(graphicEngine)->GetDirectXResourceContainer();
-
-	// 1) 頂点属性バッファ
-	{
-		size_t byteSize = globalVertexAttributes.size() * sizeof(RaytracingVertexAttribute);
-		auto handle = rc->CreateBuffer(device->GetDevice(), byteSize);
-		if (handle == QFE::GRAPHIC::DirectXResourceHandle::Invalid) return false;
-
-		rc->MapResource(handle);
-		RaytracingVertexAttribute* mapped = rc->GetMappedData<RaytracingVertexAttribute>(handle);
-		if (mapped && !globalVertexAttributes.empty()) {
-			memcpy(mapped, globalVertexAttributes.data(), byteSize);
-		}
-		rc->SetResourceName(handle, QFE::ConvertString(std::string("GlobalVertexAttributes")));
-		rc->SetResourceStrideInBytes(handle, static_cast<UINT>(sizeof(RaytracingVertexAttribute)));
-
-		// SRV 作成（Shader4ComponentMapping を明示的に設定）
-		QFE::GRAPHIC::CreateViewInfo viewInfo{};
-		viewInfo.viewType = QFE::GRAPHIC::ViewTypeFlags::ShaderResourceView;
-		viewInfo.srvDesc.Format = DXGI_FORMAT_UNKNOWN;
-		viewInfo.srvDesc.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
-		viewInfo.srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-		viewInfo.srvDesc.Buffer.NumElements = static_cast<UINT>(globalVertexAttributes.size());
-		viewInfo.srvDesc.Buffer.StructureByteStride = sizeof(RaytracingVertexAttribute);
-		viewInfo.srvDesc.Buffer.Flags = D3D12_BUFFER_SRV_FLAG_NONE;
-		rc->CreateResourceView(handle, viewInfo);
-
-		outUVHandle = handle;
-	}
-
-	// 2) TriIndices バッファ（flattened uint triplets）
-	{
-		size_t byteSize = globalTriIndices.size() * sizeof(uint32_t);
-		auto handle = rc->CreateBuffer(device->GetDevice(), byteSize);
-		if (handle == QFE::GRAPHIC::DirectXResourceHandle::Invalid) return false;
-
-		rc->MapResource(handle);
-		uint32_t* mapped = rc->GetMappedData<uint32_t>(handle);
-		if (mapped && !globalTriIndices.empty()) {
-			memcpy(mapped, globalTriIndices.data(), byteSize);
-		}
-		rc->SetResourceName(handle, QFE::ConvertString(std::string("GlobalTriIndices")));
-		// tri ごとの stride は 3 * uint32
-		rc->SetResourceStrideInBytes(handle, static_cast<UINT>(sizeof(uint32_t) * 3));
-
-		QFE::GRAPHIC::CreateViewInfo viewInfo{};
-		viewInfo.viewType = QFE::GRAPHIC::ViewTypeFlags::ShaderResourceView;
-		viewInfo.srvDesc.Format = DXGI_FORMAT_UNKNOWN;
-		viewInfo.srvDesc.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
-		viewInfo.srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-		viewInfo.srvDesc.Buffer.NumElements = static_cast<UINT>(globalTriIndices.size() / 3);
-		viewInfo.srvDesc.Buffer.StructureByteStride = sizeof(uint32_t) * 3;
-		viewInfo.srvDesc.Buffer.Flags = D3D12_BUFFER_SRV_FLAG_NONE;
-		rc->CreateResourceView(handle, viewInfo);
-
-		outTriHandle = handle;
-	}
-
-	// 3) InstanceMeta バッファ
-	{
-		size_t byteSize = instanceMeta.size() * sizeof(RaytracingInstanceMeta);
-		auto handle = rc->CreateBuffer(device->GetDevice(), byteSize);
-		if (handle == QFE::GRAPHIC::DirectXResourceHandle::Invalid) return false;
-
-		rc->MapResource(handle);
-		RaytracingInstanceMeta* mapped = rc->GetMappedData<RaytracingInstanceMeta>(handle);
-		if (mapped && !instanceMeta.empty()) {
-			memcpy(mapped, instanceMeta.data(), byteSize);
-		}
-		rc->SetResourceName(handle, QFE::ConvertString(std::string("InstanceMeta")));
-		rc->SetResourceStrideInBytes(handle, static_cast<UINT>(sizeof(RaytracingInstanceMeta)));
-
-		QFE::GRAPHIC::CreateViewInfo viewInfo{};
-		viewInfo.viewType = QFE::GRAPHIC::ViewTypeFlags::ShaderResourceView;
-		viewInfo.srvDesc.Format = DXGI_FORMAT_UNKNOWN;
-		viewInfo.srvDesc.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
-		viewInfo.srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-		viewInfo.srvDesc.Buffer.NumElements = static_cast<UINT>(instanceMeta.size());
-		viewInfo.srvDesc.Buffer.StructureByteStride = sizeof(RaytracingInstanceMeta);
-		viewInfo.srvDesc.Buffer.Flags = D3D12_BUFFER_SRV_FLAG_NONE;
-		rc->CreateResourceView(handle, viewInfo);
-
-		outInstanceMetaHandle = handle;
-	}
-
-	return true;
-}
-
-bool QFE::GRAPHIC::UpdateBLASInstanceBuffer(
-	QFE::GRAPHIC::IGraphicEngine* graphicEngine, const std::vector<QFE::GRAPHIC::RaytracingInstance>& instances) {
-
-	// 使用機能の取得
-	QFE::GRAPHIC::DirectXCommandManager* commandManager = ResolveD3D12GraphicEngine(graphicEngine)->GetDirectXCommandManager();
-	QFE::GRAPHIC::Fence* fence = ResolveD3D12GraphicEngine(graphicEngine)->GetFence();
-	QFE::GRAPHIC::RaytracingAccelerationStructure* accelerationStructure = ResolveD3D12GraphicEngine(graphicEngine)->GetRaytracingAccelerationStructure();
-
-	// TLASの更新
-	accelerationStructure->UpdateTLAS(commandManager->GetCommandList4(D3D12_COMMAND_LIST_TYPE_DIRECT), instances);
-	commandManager->ExecuteCommandList();
-	fence->Signal(commandManager->GetCommandQueue(D3D12_COMMAND_LIST_TYPE_DIRECT));
-	fence->Wait();
-	commandManager->ResetCommandList();
 	return true;
 }

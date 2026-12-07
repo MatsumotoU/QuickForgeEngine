@@ -27,8 +27,6 @@ namespace QFE::GRAPHIC {
 		[[nodiscard]] IDXGIFactory7* GetDxgiFactory() const;
 		/// @brief ID3D12Deviceを取得する
 		[[nodiscard]] ID3D12Device* GetDevice() const;
-		/// @brief DXRなどで必要になった時点でID3D12Device5を取得する。非対応時はnullptrを返す。
-		[[nodiscard]] ID3D12Device5* GetDevice5() const;
 		/// @brief Adapterを取得する。
 		[[nodiscard]] IDXGIAdapter4* GetUseAdapter() const;
 #ifdef QFE_OPTIMIZE_OFF
@@ -45,7 +43,6 @@ namespace QFE::GRAPHIC {
 
 		Microsoft::WRL::ComPtr<ID3D12Device> device_;
 
-		mutable Microsoft::WRL::ComPtr<ID3D12Device5> device5_;
 
 		Microsoft::WRL::ComPtr<IDXGIAdapter4> useAdapter_;
 

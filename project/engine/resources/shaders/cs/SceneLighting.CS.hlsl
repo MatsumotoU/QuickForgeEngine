@@ -9,6 +9,7 @@ cbuffer SceneLightingConstants : register(b0) {
     uint skyVisible;
     uint deathScreenActive;
     float inverseShadowDepthRange;
+    uint transparentBackground;
 };
 
 Texture2D<float4> positions : register(t0);
@@ -69,6 +70,11 @@ void main(uint3 threadId : SV_DispatchThreadID) {
 
     const int3 pixel = int3(threadId.xy, 0);
     const float4 position = positions.Load(pixel);
+    // 他のカメラの描画を残すため、モデルがなかった画素は透明にする。
+    if (transparentBackground != 0 && position.w == 0.0f) {
+        sceneColor[threadId.xy] = 0.0f;
+        return;
+    }
     if (deathScreenActive != 0) {
         const bool selected = position.w != 0.0f && materials.Load(pixel).b > 2.5f;
         sceneColor[threadId.xy] = float4(selected ? 1.0f : 0.0f, 0.0f, 0.0f, 1.0f);
@@ -83,7 +89,11 @@ void main(uint3 threadId : SV_DispatchThreadID) {
     }
 
     const float3 normal = normalize(normals.Load(pixel).xyz);
-    const float4 surface = albedo.Load(pixel);
+    float4 surface = albedo.Load(pixel);
+    if (transparentBackground != 0) {
+        // G-buffer の色にはすでにアルファが掛かっている。画面合成で再び掛ける前に戻す。
+        surface.rgb /= max(surface.a, 0.0001f);
+    }
     const float4 material = materials.Load(pixel);
     float lightAmount = 0.12f;
     if (lightCount == 0) {

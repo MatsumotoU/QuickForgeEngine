@@ -18,13 +18,14 @@ namespace QFE::FRAMEWORK {
 	public:
 		[[nodiscard]] bool Initialize(QFE::GRAPHIC::IGraphicEngine& engine, const std::string& vertexShaderDirectory,
 			const std::string& pixelShaderDirectory, const std::string& computeShaderDirectory,
-			uint32_t width, uint32_t height, bool postProcessEnabled);
+			uint32_t width, uint32_t height);
 
 		[[nodiscard]] QFE::GRAPHIC::DirectXResourceHandle Render(QFE::GRAPHIC::IGraphicEngine& engine,
 			const std::array<QFE::GRAPHIC::DirectXResourceHandle, 4>& gBuffer,
 			const QFE::MATH::Matrix4x4& viewProjection, const QFE::MATH::Vector3& cameraPosition,
 			QFE::GRAPHIC::DirectXResourceHandle skybox, bool skyVisible, bool deathScreenActive,
-			std::span<const DirectionalLightGpu> lights, std::span<const QFE::GRAPHIC::MeshDrawItem> casters) const;
+			std::span<const DirectionalLightGpu> lights, std::span<const QFE::GRAPHIC::MeshDrawItem> casters,
+			bool transparentBackground = false) const;
 
 	private:
 		QFE::GRAPHIC::ComputePSOHandle lightingPso_ = QFE::GRAPHIC::ComputePSOHandle::Invalid;

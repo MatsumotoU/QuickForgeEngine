@@ -215,6 +215,7 @@ bool QFE::FRAMEWORK::RestoreScene(SCENE::SceneManager& scene, const SCENE::Scene
 uint32_t QFE::FRAMEWORK::LoadSceneEntity(SCENE::SceneManager& scene, const std::string& path) { return scene.LoadEntityOnCurrentSceneFromJsonObject(path); }
 uint32_t QFE::FRAMEWORK::AppendScene(SCENE::SceneManager& scene, const std::string& path, const QFE::MATH::Vector3& origin) { return scene.AppendScene(path, origin); }
 #include "framework/scene/SceneCoreFramework.h"
+#include "graphics/D3D12GraphicEngine.h"
 #include "scene/SceneManager.h"
 #include "components/AllComponent.h"
 #include "components/TransformHierarchy.h"
@@ -279,7 +280,9 @@ void QFE::FRAMEWORK::DrawSceneSprites(
 	QFE::GRAPHIC::ScissorRectHandle scissorRectHandle,
 	QFE::GRAPHIC::DirectXResourceHandle vertexBufferHandle,
 	QFE::GRAPHIC::RenderTargetHandle renderTarget) {
-	if (!graphicEngine || vertexBufferHandle == QFE::GRAPHIC::DirectXResourceHandle::Invalid) return;
+	// スプライトごとに変換せず、描画に使う D3D12 実装を先に取得する。
+	auto* d3d12GraphicEngine = dynamic_cast<QFE::GRAPHIC::D3D12GraphicEngine*>(graphicEngine);
+	if (!d3d12GraphicEngine || vertexBufferHandle == QFE::GRAPHIC::DirectXResourceHandle::Invalid) return;
 
 	struct SpriteDrawItem {
 		uint32_t entityId;
@@ -311,7 +314,7 @@ void QFE::FRAMEWORK::DrawSceneSprites(
 			static_cast<QFE::GRAPHIC::DirectXResourceHandle>(sprite.textureResourceHandle)
 		};
 		QFE::GRAPHIC::DrawGraphicPSO(
-			graphicEngine, psoHandle, viewportHandle, scissorRectHandle,
+			d3d12GraphicEngine, psoHandle, viewportHandle, scissorRectHandle,
 			vertexBufferHandle, rootResources, { renderTarget });
 	}
 }

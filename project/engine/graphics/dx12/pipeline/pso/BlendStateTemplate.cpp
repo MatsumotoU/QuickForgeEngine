@@ -57,6 +57,14 @@ void BlendStateTemplate::Initialize() {
 	gBufferBlend.RenderTarget[0].BlendEnable = FALSE;
 	gBufferBlend.RenderTarget[1].BlendEnable = FALSE;
 	blendDescMap_[BlendMode::kBlendModeGBuffer] = gBufferBlend;
+	// 色のアルファを重ねて保存し、後から前のカメラの描画と合成できるようにする。
+	gBufferBlend.RenderTarget[2].DestBlendAlpha = D3D12_BLEND_INV_SRC_ALPHA;
+	blendDescMap_[BlendMode::kBlendModeGBufferLayer] = gBufferBlend;
+
+	// 画面に合成した後のアルファにも、それまでに描かれたレイヤーの被覆を残す。
+	auto alphaComposite = blendDescMap_.at(BlendMode::kBlendModeNormal);
+	alphaComposite.RenderTarget[0].DestBlendAlpha = D3D12_BLEND_INV_SRC_ALPHA;
+	blendDescMap_[BlendMode::kBlendModeAlphaComposite] = alphaComposite;
 }
 
 D3D12_BLEND_DESC BlendStateTemplate::GetBlendDesc(BlendMode mode) const {

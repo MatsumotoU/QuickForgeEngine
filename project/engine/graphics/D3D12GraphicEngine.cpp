@@ -4,18 +4,18 @@
 #include "dx12/checker/DirectX12DebugCore.h"
 
 #include "dx12/vram/descriptors/DescriptorHeapManager.h"
-#include "dx12/MeshManager.h"
+#include "dx12/MeshRegister.h"
 #include "dx12/command/DirectXCommandManager.h"
 #include "dx12/RenderPass.h"
 #include "dx12/Fence.h"
 
 #include "dx12/pipeline/pso/ShaderCompiler.h"
 #include "dx12/pipeline/pso/ShaderReflection.h"
-#include "dx12/pipeline/rtpso/ShaderLibReflection.h"
 
 #include "dx12/pipeline/GraphicPipelineManager.h"
 #include "dx12/pipeline/ComputePipelineManager.h"
-#include "dx12/pipeline/RayTracingPipelineManager.h"
+#include "dx12/postprocess/ComputePostProcess.h"
+#include "dx12/render/RenderCommandExecuter.h"
 
 #include "dx12/TextureLoader.h"
 
@@ -33,7 +33,8 @@ namespace {
 
 QFE::GRAPHIC::D3D12GraphicEngine::D3D12GraphicEngine(
 	HWND hwnd0) :
-	hwnd_(hwnd0)
+	hwnd_(hwnd0),
+	renderCommand_(std::make_unique<RenderCommandExecuter>())
 {
 }
 
@@ -42,9 +43,6 @@ D3D12GraphicEngine::~D3D12GraphicEngine() {
 }
 
 bool QFE::GRAPHIC::D3D12GraphicEngine::Initialize(uint32_t meshCapacity, bool enableSceneRendering) {
-	if (IsCoreSystemAvailable()) {
-		return true;
-	}
 	if (hwnd_ == nullptr) {
 		QFE_LOG("D3D12GraphicEngine: A valid window is required to set up the core system.");
 		return false;
@@ -82,7 +80,7 @@ bool QFE::GRAPHIC::D3D12GraphicEngine::Initialize(uint32_t meshCapacity, bool en
 	shaderCompiler_->Initialize();
 	// DescriptorHeapManagerの初期化
 	meshCapacity = (std::min)(meshCapacity, MaxMeshCount);
-	descriptorHeapManager_->Initialize(directXDevice_->GetDevice(), meshCapacity);
+	descriptorHeapManager_->Initialize(directXDevice_->GetDevice());
 	// CommandManagerの初期化
 	commandManager_->Initialize(directXDevice_->GetDevice());
 
@@ -99,9 +97,8 @@ bool QFE::GRAPHIC::D3D12GraphicEngine::Initialize(uint32_t meshCapacity, bool en
 	resourceContainerInfo.assignTextureFunc = [&](ID3D12Resource* resource, const D3D12_SHADER_RESOURCE_VIEW_DESC* desc)
 		{return descriptorHeapManager_->AssignTexture(directXDevice_->GetDevice(), resource, *desc); };
 	resourceContainer_->Initialize(resourceContainerInfo);
-	meshManager_ = std::make_unique<MeshManager>();
-	meshManager_->Initialize(*directXDevice_->GetDevice(), *resourceContainer_,
-		descriptorHeapManager_->ReserveMeshDescriptors(meshCapacity));
+	meshRegister_ = std::make_unique<MeshRegister>();
+	meshRegister_->Initialize(*directXDevice_->GetDevice(), *resourceContainer_, meshCapacity);
 
 	// リソースアロケータの初期化
 	resourceAllocator_->Initialize(resourceContainer_.get(), directXDevice_->GetDevice());
@@ -185,12 +182,11 @@ bool QFE::GRAPHIC::D3D12GraphicEngine::Initialize(uint32_t meshCapacity, bool en
 	graphicPipelineManagerInfo.getInputLayoutFunc =
 		[&](IDxcBlob* shaderBlob) { return shaderReflection_->GetInputLayoutElement(shaderBlob); };
 	graphicPipelineManagerInfo.getRootParameterFunc =
-		[this, meshCapacity](IDxcBlob* shaderBlob) {
+		[this](IDxcBlob* shaderBlob) {
 			auto elements = shaderReflection_->GetRootParameterElement(shaderBlob);
-			// HLSL のメッシュ配列を、起動時に確保した SRV の数に合わせる。
+			// 描画バッチが使うインスタンス配列の先頭を、32 ビット定数として渡す。
 			for (auto& element : elements) {
-				if (element.friendlyName == "meshVertices") element.descriptorCount = static_cast<int>(meshCapacity);
-				if (element.friendlyName == "MeshDraw") element.rootConstantCount = 2;
+				if (element.friendlyName == "MeshDraw") element.rootConstantCount = 1;
 			}
 			return elements;
 		};
@@ -222,11 +218,9 @@ void QFE::GRAPHIC::D3D12GraphicEngine::InitializeTextureLoader() {
 	textureLoaderInfo.createResourceFunc =
 		[&](const D3D12_RESOURCE_DESC& desc) { return resourceContainer_->CreateResource(directXDevice_->GetDevice(), desc, D3D12_RESOURCE_STATE_GENERIC_READ); };
 	textureLoaderInfo.removeResourceFunc = [&](DirectXResourceHandle handle) { resourceContainer_->RemoveResource(handle); };
-	// テクスチャのSRV作成に必要な関数をDirectXResourceContainerのCreateResourceView関数を呼び出すラムダ式で初期化
+	// テクスチャ専用のヒープ領域に SRV を確保し、コンテナのリソースに関連付ける。
 	textureLoaderInfo.createShaderResourceViewFunc =
 		[&](DirectXResourceHandle resourceHandle, const D3D12_SHADER_RESOURCE_VIEW_DESC& desc) {
-		// Texture2D 配列からインデックス参照できるよう、全テクスチャを
-		// DescriptorHeapManager の連続したTextureブロックへ登録する。
 		return resourceContainer_->CreateTextureResourceView(resourceHandle, desc); };
 	// テクスチャのアップロードに必要な関数をDirectXResourceContainerのUploadResource関数を呼び出すラムダ式で初期化
 	textureLoaderInfo.uploadTextureDataFunc =
@@ -254,43 +248,10 @@ void QFE::GRAPHIC::D3D12GraphicEngine::InitializeComputePipeline() {
 
 	// ビルトインの Compute PSO まで準備してから、管理クラスを利用可能にする。
 	computePipelineManager->CreateBuiltInComputePSOs();
+	// ポストプロセスは同じコンピュート機能を使うため、ここで一緒に用意する。
+	auto computePostProcess = std::make_unique<ComputePostProcess>();
 	computePipelineManager_ = std::move(computePipelineManager);
-}
-
-bool QFE::GRAPHIC::D3D12GraphicEngine::SetUpRayTracingPipeline() {
-	if (IsRayTracingPipelineAvailable()) {
-		return true;
-	}
-	if (!IsCoreSystemAvailable()) {
-		QFE_LOG("D3D12GraphicEngine: Set up the core system before the ray tracing pipeline.");
-		return false;
-	}
-
-	// 使えるかどうか確認
-	if(directXDevice_->GetDevice5() == nullptr) {
-		return false;
-	}
-	auto shaderLibReflection = std::make_unique<ShaderLibReflection>();
-	auto rayTracingPipelineManager = std::make_unique<RaytracingPipelineManager>();
-	auto accelerationStructure = std::make_unique<RaytracingAccelerationStructure>();
-
-	// RayTracingパイプラインマネージャの初期化
-	RaytracingPipelineManagerInitializeInfo rayTracingPipelineManagerInfo{};
-	rayTracingPipelineManagerInfo.compileFunc =
-		[&](const std::wstring& filePath, const wchar_t* profile) { return shaderCompiler_->CompileShader(filePath, profile); };
-	rayTracingPipelineManagerInfo.getRootParameterFunc =
-		[shaderLibReflectionPtr = shaderLibReflection.get()](IDxcBlob* shaderBlob) {
-			return shaderLibReflectionPtr->GetRootParameterElement(shaderBlob);
-		};
-	rayTracingPipelineManagerInfo.device = directXDevice_->GetDevice5();
-	rayTracingPipelineManager->Initialize(rayTracingPipelineManagerInfo);
-
-	// レイトレーシング用のアクセラレーション構造体の初期化
-	accelerationStructure->Initialize(directXDevice_->GetDevice5());
-	shaderLibReflection_ = std::move(shaderLibReflection);
-	rayTracingPipelineManager_ = std::move(rayTracingPipelineManager);
-	accelerationStructure_ = std::move(accelerationStructure);
-	return true;
+	computePostProcess_ = std::move(computePostProcess);
 }
 
 void QFE::GRAPHIC::D3D12GraphicEngine::InitializeLineRenderingPipeline() {
@@ -324,10 +285,6 @@ void QFE::GRAPHIC::D3D12GraphicEngine::InitializeLineRenderingPipeline() {
 }
 
 void D3D12GraphicEngine::PreDraw() {
-	if (!IsCoreSystemAvailable()) {
-		QFE_LOG("D3D12GraphicEngine: PreDraw requires the core system.");
-		return;
-	}
 
 	// ディスクリプタヒープの登録
 	descriptorHeapManager_->RegisterDescriptorHeaps(commandManager_->GetCommandList(D3D12_COMMAND_LIST_TYPE_DIRECT));
@@ -340,10 +297,6 @@ void D3D12GraphicEngine::PreDraw() {
 }
 
 void D3D12GraphicEngine::PostDraw() {
-	if (!IsCoreSystemAvailable()) {
-		QFE_LOG("D3D12GraphicEngine: PostDraw requires the core system.");
-		return;
-	}
 
 	// スワップチェーンのリソース状態を表示可能に変更
 	renderPass_->PostDraw(commandManager_->GetCommandList(D3D12_COMMAND_LIST_TYPE_DIRECT));
@@ -359,8 +312,8 @@ void D3D12GraphicEngine::PostDraw() {
 	fence_->Wait();
 	// コマンドリストをリセット
 	commandManager_->ResetCommandList();
-	// 使用済みの SRV を差し替えられるのは、GPU がこのフレームを完了した後だけ。
-	meshManager_->EndFrame();
+	// 記録済みの描画が参照するメッシュバッファは、GPU の完了後に解放・差し替えする。
+	meshRegister_->EndFrame();
 
 	// 中間リソースの解放
 	resourceContainer_->EndFrame();
@@ -369,13 +322,14 @@ void D3D12GraphicEngine::PostDraw() {
 	resourceAllocator_->ResetFrame();
 }
 
+RenderCommandExecuter& D3D12GraphicEngine::GetRenderCommand() noexcept {
+	return *renderCommand_;
+}
+
 void D3D12GraphicEngine::DrawLine(
 	const QFE::MATH::Vector3& start,
 	const QFE::MATH::Vector3& end,
 	const QFE::MATH::Vector4& color) {
-	if (!IsLineRenderingAvailable()) {
-		return;
-	}
 	if (lineVertices_.size() >= kMaxLineCount_ * 2) {
 		return;
 	}
@@ -396,7 +350,7 @@ void D3D12GraphicEngine::RenderLines(
 	ViewPortHandle viewportHandle,
 	ScissorRectHandle scissorRectHandle,
 	RenderTargetHandle renderTargetHandle) {
-	if (!IsLineRenderingAvailable() || lineVertices_.empty()) {
+	if (lineVertices_.empty()) {
 		return;
 	}
 
@@ -465,9 +419,6 @@ void D3D12GraphicEngine::RenderLines(
 }
 
 void D3D12GraphicEngine::Shutdown() {
-	if (rayTracingPipelineManager_ != nullptr) {
-		rayTracingPipelineManager_->Finalize();
-	}
 	if (textureLoader_ != nullptr) {
 		textureLoader_->Finalize();
 	}
@@ -485,6 +436,7 @@ void D3D12GraphicEngine::Shutdown() {
 	}
 
 	// 描画データの破棄と同時に、利用判定に使うハンドルも無効化する。
+	renderCommand_->Clear();
 	lineVertices_.clear();
 	lineVertexBufferHandle_ = DirectXResourceHandle::Invalid;
 	linePsoHdrHandle_ = PSOHandle::Invalid;
@@ -492,9 +444,7 @@ void D3D12GraphicEngine::Shutdown() {
 	linePsoUnormHandle_ = PSOHandle::Invalid;
 	depthStencilBufferHandle_ = DirectXResourceHandle::Invalid;
 
-	accelerationStructure_.reset();
-	rayTracingPipelineManager_.reset();
-	shaderLibReflection_.reset();
+	computePostProcess_.reset();
 	computePipelineManager_.reset();
 	textureLoader_.reset();
 	graphicPipelineManager_.reset();
@@ -505,50 +455,21 @@ void D3D12GraphicEngine::Shutdown() {
 	commandManager_.reset();
 	descriptorHeapManager_.reset();
 	resourceAllocator_.reset();
-	meshManager_.reset();
+	meshRegister_.reset();
 	resourceContainer_.reset();
 	directXDevice_.reset();
 	debugCore_.reset();
 }
 
-QFE::GRAPHIC::InternalApiType QFE::GRAPHIC::D3D12GraphicEngine::GetInternalApiType() const {
-	return QFE::GRAPHIC::InternalApiType::DirectX12;
-}
-
 bool QFE::GRAPHIC::D3D12GraphicEngine::IsCoreSystemAvailable() const noexcept {
-	// 深度バッファのハンドルは初期化の最後に格納し、終了時には無効化する。
+	// 深度バッファのハンドルは共通の描画基盤が揃ってから設定し、終了時に無効化する。
 	return depthStencilBufferHandle_ != DirectXResourceHandle::Invalid;
-}
-
-bool QFE::GRAPHIC::D3D12GraphicEngine::IsTextureLoaderAvailable() const noexcept {
-	return textureLoader_ != nullptr;
 }
 
 bool QFE::GRAPHIC::D3D12GraphicEngine::IsComputePipelineAvailable() const noexcept {
 	return computePipelineManager_ != nullptr;
 }
 
-bool QFE::GRAPHIC::D3D12GraphicEngine::IsRayTracingPipelineAvailable() const noexcept {
-	// DXR の描画にはパイプラインとアクセラレーション構造体の両方が必要。
-	return rayTracingPipelineManager_ != nullptr && accelerationStructure_ != nullptr;
-}
-
-bool QFE::GRAPHIC::D3D12GraphicEngine::AreBuiltInPipelineStateObjectsAvailable() const noexcept {
-	return graphicPipelineManager_ != nullptr && graphicPipelineManager_->HasBuiltInPipelineStateObjects();
-}
-
-bool QFE::GRAPHIC::D3D12GraphicEngine::IsLineRenderingAvailable() const noexcept {
-	// 線は描画先の形式に応じて PSO を選ぶため、各形式と頂点バッファのハンドルを確認する。
-	return lineVertexBufferHandle_ != DirectXResourceHandle::Invalid &&
-		linePsoHdrHandle_ != PSOHandle::Invalid &&
-		linePsoSrgbHandle_ != PSOHandle::Invalid &&
-		linePsoUnormHandle_ != PSOHandle::Invalid;
-}
-
-bool QFE::GRAPHIC::D3D12GraphicEngine::IsBuildInComputePipelineStateObjectsAvailable() const noexcept {
-	// Compute の管理クラスはビルトイン PSO を生成した後に格納する。
-	return IsComputePipelineAvailable();
-}
 
 DirectXDevice* QFE::GRAPHIC::D3D12GraphicEngine::GetDirectXDevice() const {
 	assert(directXDevice_ != nullptr);
@@ -565,8 +486,8 @@ DirectXResourceAllocator* QFE::GRAPHIC::D3D12GraphicEngine::GetDirectXResourceAl
 	return resourceAllocator_.get();
 }
 
-MeshManager& D3D12GraphicEngine::GetMeshManager() const {
-	return *meshManager_;
+MeshRegister& D3D12GraphicEngine::GetMeshRegister() const {
+	return *meshRegister_;
 }
 
 DescriptorHeapManager* QFE::GRAPHIC::D3D12GraphicEngine::GetDescriptorHeapManager() const {
@@ -589,11 +510,6 @@ ShaderReflection* QFE::GRAPHIC::D3D12GraphicEngine::GetShaderReflection() const 
 	return shaderReflection_.get();
 }
 
-ShaderLibReflection* QFE::GRAPHIC::D3D12GraphicEngine::GetShaderLibReflection() const {
-	assert(shaderLibReflection_ != nullptr);
-	return shaderLibReflection_.get();
-}
-
 ShaderCompiler* QFE::GRAPHIC::D3D12GraphicEngine::GetShaderCompiler() const {
 	assert(shaderCompiler_ != nullptr);
 	return shaderCompiler_.get();
@@ -609,9 +525,8 @@ ComputePipelineManager* QFE::GRAPHIC::D3D12GraphicEngine::GetComputePipelineMana
 	return computePipelineManager_.get();
 }
 
-RaytracingPipelineManager* QFE::GRAPHIC::D3D12GraphicEngine::GetRayTracingPipelineManager() const {
-	assert(rayTracingPipelineManager_ != nullptr);
-	return rayTracingPipelineManager_.get();
+ComputePostProcess* QFE::GRAPHIC::D3D12GraphicEngine::GetComputePostProcess() const noexcept {
+	return computePostProcess_.get();
 }
 
 TextureLoader* QFE::GRAPHIC::D3D12GraphicEngine::GetTextureLoader() const {
@@ -630,11 +545,6 @@ QFE::UniqueContainer<D3D12_RECT>& QFE::GRAPHIC::D3D12GraphicEngine::GetScissorRe
 RenderPass* QFE::GRAPHIC::D3D12GraphicEngine::GetRenderPass() const {
 	assert(renderPass_ != nullptr);
 	return renderPass_.get();
-}
-
-RaytracingAccelerationStructure* QFE::GRAPHIC::D3D12GraphicEngine::GetRaytracingAccelerationStructure() {
-	assert(accelerationStructure_ != nullptr);
-	return accelerationStructure_.get();
 }
 
 DirectXResourceHandle QFE::GRAPHIC::D3D12GraphicEngine::GetDepthStencilBufferHandle() const {

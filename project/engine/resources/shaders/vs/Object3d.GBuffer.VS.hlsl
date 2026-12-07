@@ -1,9 +1,8 @@
 #include "../ShaderStructs/Object3d.GBuffer.hlsli"
 #include "../ShaderStructs/MeshInstances.hlsli"
 
-VertexShaderOutput main(uint vertexId : SV_VertexID, uint instanceId : SV_InstanceID)
+VertexShaderOutput main(MeshVertexData input, uint instanceId : SV_InstanceID)
 {
-    const MeshVertexSrvData input = meshVertices[meshIndex][vertexId];
     const MeshInstanceGpuData instance = meshInstances[firstInstance + instanceId];
     VertexShaderOutput output;
     output.position = mul(input.position, instance.transform.WVP);

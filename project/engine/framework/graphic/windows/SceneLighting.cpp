@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <cstddef>
 #include <limits>
 #include <vector>
 #include "graphics/D3D12GraphicEngine.h"
@@ -21,7 +22,7 @@ namespace {
 	constexpr float kShadowDistance = 120.0f;
 	constexpr float kShadowCasterPadding = 120.0f;
 
-	struct LightingConstants {
+	struct alignas(16) LightingConstants {
 		Matrix4x4 inverseViewProjection;
 		Matrix4x4 lightViewProjection;
 		Vector3 cameraPosition;
@@ -30,8 +31,11 @@ namespace {
 		uint32_t skyVisible;
 		uint32_t deathScreenActive;
 		float inverseShadowDepthRange;
+		uint32_t transparentBackground; // カメラを重ねる場合は、モデルのある画素だけを出力する。
+		uint32_t padding[3]{}; // HLSL の16バイト境界に合わせる。
 	};
-	static_assert(sizeof(LightingConstants) == 160);
+	static_assert(offsetof(LightingConstants, transparentBackground) == 160);
+	static_assert(sizeof(LightingConstants) == 176);
 
 	bool FitShadowMap(LightingConstants& constants, const Vector3& lightDirection) {
 		// 光の進行方向を+Zにした座標系で、カメラの手前側の視錐台を囲む。
@@ -84,22 +88,22 @@ namespace {
 
 bool SceneLighting::Initialize(IGraphicEngine& engine, const std::string& vertexShaderDirectory,
 	const std::string& pixelShaderDirectory, const std::string& computeShaderDirectory,
-	uint32_t width, uint32_t height, bool postProcessEnabled) {
+	uint32_t width, uint32_t height) {
 	auto* graphics = dynamic_cast<D3D12GraphicEngine*>(&engine);
-	if (graphics == nullptr || !graphics->IsCoreSystemAvailable()) return false;
+	if (graphics == nullptr) return false;
 
 	// 通常描画と同じ頂点形式と深度形式で、ライト用の描画先だけを別に確保する。
 	shadowMap_ = graphics->CreateDepthStencilBuffer(kShadowMapSize, kShadowMapSize);
 	ShaderPairHandle shadowShaders = ShaderPairHandle::Invalid;
 	if (shadowMap_ == DirectXResourceHandle::Invalid ||
-		!CreateViewport(&engine, shadowViewport_, kShadowMapSize, kShadowMapSize) ||
-		!CreateScissorRect(&engine, shadowScissor_, 0, 0, kShadowMapSize, kShadowMapSize) ||
-		!CreateShaderPair(&engine, vertexShaderDirectory, pixelShaderDirectory,
+		!CreateViewport(graphics, shadowViewport_, kShadowMapSize, kShadowMapSize) ||
+		!CreateScissorRect(graphics, shadowScissor_, 0, 0, kShadowMapSize, kShadowMapSize) ||
+		!CreateShaderPair(graphics, vertexShaderDirectory, pixelShaderDirectory,
 			"ShadowMap.VS.hlsl", "ShadowMap.PS.hlsl", shadowShaders) ||
-		!CreateGraphicPSO(&engine, shadowShaders, RasterizerType::Default, BlendMode::kBlendModeNormal,
+		!CreateGraphicPSO(graphics, shadowShaders, RasterizerType::Default, BlendMode::kBlendModeNormal,
 			DepthStencilDescType::Default, shadowPso_) ||
-		!CreateUAVBuffer(&engine, sceneColor_, width, height, L"SceneLightingColor", postProcessEnabled) ||
-		!CreateComputePSO(&engine, computeShaderDirectory, "SceneLighting.CS.hlsl", lightingPso_)) {
+		!CreateUAVBuffer(graphics, sceneColor_, width, height, L"SceneLightingColor", true) ||
+		!CreateComputePSO(graphics, computeShaderDirectory, "SceneLighting.CS.hlsl", lightingPso_)) {
 		return false;
 	}
 	width_ = width;
@@ -110,7 +114,7 @@ bool SceneLighting::Initialize(IGraphicEngine& engine, const std::string& vertex
 DirectXResourceHandle SceneLighting::Render(IGraphicEngine& engine,
 	const std::array<DirectXResourceHandle, 4>& gBuffer, const Matrix4x4& viewProjection,
 	const Vector3& cameraPosition, DirectXResourceHandle skybox, bool skyVisible, bool deathScreenActive,
-	std::span<const DirectionalLightGpu> lights, std::span<const MeshDrawItem> casters) const {
+	std::span<const DirectionalLightGpu> lights, std::span<const MeshDrawItem> casters, bool transparentBackground) const {
 	auto* graphics = dynamic_cast<D3D12GraphicEngine*>(&engine);
 	if (graphics == nullptr || lightingPso_ == ComputePSOHandle::Invalid) return DirectXResourceHandle::Invalid;
 	auto* allocator = graphics->GetDirectXResourceAllocator();
@@ -123,7 +127,8 @@ DirectXResourceHandle SceneLighting::Render(IGraphicEngine& engine,
 	if (constants == nullptr || lightData == nullptr) return DirectXResourceHandle::Invalid;
 	std::copy(lights.begin(), lights.end(), lightData);
 	*constants = { viewProjection.Inverse(), Matrix4x4::MakeIdentity4x4(), cameraPosition,
-		static_cast<uint32_t>(lights.size()), UINT32_MAX, skyVisible ? 1u : 0u, deathScreenActive ? 1u : 0u, 0.0f };
+		static_cast<uint32_t>(lights.size()), UINT32_MAX, skyVisible ? 1u : 0u, deathScreenActive ? 1u : 0u, 0.0f,
+		transparentBackground ? 1u : 0u };
 
 	// 軽量な描画経路ではシャドウマップを1枚とし、最も強い平行光源に割り当てる。
 	const auto brightest = std::max_element(lights.begin(), lights.end(), [](const auto& lhs, const auto& rhs) {
@@ -133,11 +138,11 @@ DirectXResourceHandle SceneLighting::Render(IGraphicEngine& engine,
 		FitShadowMap(*constants, brightest->directionAndIntensity.xyz())) {
 		const auto shadowTransform = allocator->AllocateConstantBuffer<Matrix4x4>("ShadowViewProjection");
 		if (auto* matrix = graphics->GetConstantBufferData<Matrix4x4>(shadowTransform);
-			matrix && TransitionResourceToState(&engine, shadowMap_, D3D12_RESOURCE_STATE_DEPTH_WRITE)) {
+			matrix && TransitionResourceToState(graphics, shadowMap_, D3D12_RESOURCE_STATE_DEPTH_WRITE)) {
 			*matrix = constants->lightViewProjection;
 			graphics->ClearDepthStencil(shadowMap_);
 			// 影は深度だけを書き、同じメッシュとテクスチャのインスタンスをまとめる。
-			if (DrawMeshInstances(engine, shadowPso_, shadowViewport_, shadowScissor_, {}, casters, shadowMap_, shadowTransform)) {
+			if (DrawMeshInstances(*graphics, shadowPso_, shadowViewport_, shadowScissor_, {}, casters, shadowMap_, shadowTransform)) {
 				constants->shadowLightIndex = static_cast<uint32_t>(brightest - lights.begin());
 			}
 		}
@@ -145,7 +150,7 @@ DirectXResourceHandle SceneLighting::Render(IGraphicEngine& engine,
 
 	// 同じビュー種別のSRVはシェーダーのレジスタ順に渡す。
 	const auto srv = ViewTypeFlags::ShaderResourceView;
-	return DispatchComputePSO(&engine, lightingPso_,
+	return DispatchComputePSO(graphics, lightingPso_,
 		{ constantsHandle, gBuffer[0], gBuffer[1], gBuffer[2], gBuffer[3], skybox, lightHandle, shadowMap_, sceneColor_ },
 		{ ViewTypeFlags::ConstantBufferView, srv, srv, srv, srv, srv, srv, srv, ViewTypeFlags::UnorderedAccessView },
 		width_, height_) ? sceneColor_ : DirectXResourceHandle::Invalid;

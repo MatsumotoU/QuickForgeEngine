@@ -52,14 +52,6 @@ namespace QFE::GRAPHIC {
 		return device_.Get();
 	}
 
-	ID3D12Device5* DirectXDevice::GetDevice5() const {
-		// 通常の描画時は基本デバイスから追加インターフェースを取得しない。
-		if (device_ && !device5_) {
-			device_.As(&device5_);
-		}
-		return device5_.Get();
-	}
-
 	IDXGIAdapter4* DirectXDevice::GetUseAdapter() const {
 		return useAdapter_.Get();
 	}

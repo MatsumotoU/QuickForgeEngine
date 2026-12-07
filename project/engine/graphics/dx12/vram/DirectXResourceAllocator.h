@@ -10,7 +10,7 @@
 #include "string/MyString.h"
 
 namespace QFE::GRAPHIC {
-
+    /// @brief GPUリソースの割り当てをするクラス
     class DirectXResourceAllocator {
     private:
         struct SizeBucket {

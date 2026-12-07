@@ -1,7 +1,8 @@
 #include "framework/graphic/ScenePostProcess.h"
 
 #include "graphics/D3D12GraphicEngine.h"
-#include "graphics/interface/ComputePostProcess.h"
+#include "graphics/dx12/command/DirectXCommandManager.h"
+#include "graphics/dx12/postprocess/ComputePostProcess.h"
 #include "graphics/interface/DirectXRenderFramework.h"
 #include "graphics/interface/DirectXResourceFramework.h"
 #include <algorithm>
@@ -26,9 +27,14 @@ namespace {
 
 bool ScenePostProcess::Initialize(IGraphicEngine& engine,
 	const std::string& shaderDirectory, uint32_t width, uint32_t height) {
+	// 出力テクスチャの作成には D3D12 のリソース管理機能が必要。
+	auto* graphics = dynamic_cast<D3D12GraphicEngine*>(&engine);
+	if (graphics == nullptr) {
+		return false;
+	}
 	// 輝点の周囲を読むため、ライティングCSの出力とは別のテクスチャへ書き込む。
-	return CreateComputePSO(&engine, shaderDirectory, "ScenePostProcess.CS.hlsl", pso_) &&
-		CreateUAVBuffer(&engine, output_, width, height, L"ScenePostProcessOutput");
+	return CreateComputePSO(graphics, shaderDirectory, "ScenePostProcess.CS.hlsl", pso_) &&
+		CreateUAVBuffer(graphics, output_, width, height, L"ScenePostProcessOutput", true);
 }
 
 DirectXResourceHandle ScenePostProcess::Apply(IGraphicEngine& engine,
@@ -38,6 +44,12 @@ DirectXResourceHandle ScenePostProcess::Apply(IGraphicEngine& engine,
 	auto* graphics = dynamic_cast<D3D12GraphicEngine*>(&engine);
 	if (!settings.IsEnabled() || pso_ == ComputePSOHandle::Invalid ||
 		output_ == DirectXResourceHandle::Invalid || graphics == nullptr) {
+		return sceneColor;
+	}
+
+	// ポストプロセスはエンジンのコンピュート機能が有効な場合だけ使える。
+	const auto* postProcess = graphics->GetComputePostProcess();
+	if (postProcess == nullptr) {
 		return sceneColor;
 	}
 
@@ -81,11 +93,13 @@ DirectXResourceHandle ScenePostProcess::Apply(IGraphicEngine& engine,
 		}
 	}
 
-	const bool applied = ComputePostProcess(engine).Execute(pso_, sceneColor, output_, handle,
+	const bool applied = postProcess->Execute(*graphics->GetDirectXResourceContainer(), *graphics->GetComputePipelineManager(),
+		graphics->GetDirectXCommandManager()->GetCommandList(D3D12_COMMAND_LIST_TYPE_DIRECT),
+		pso_, sceneColor, output_, handle,
 		{ worldPosition, normalAndOutline, depth });
 	// 粒子など後続の描画は同じ深度バッファを DSV として使う。
 	if (depth != DirectXResourceHandle::Invalid) {
-		TransitionResourceToState(&engine, depth, D3D12_RESOURCE_STATE_DEPTH_WRITE);
+		TransitionResourceToState(graphics, depth, D3D12_RESOURCE_STATE_DEPTH_WRITE);
 	}
 	return applied ? output_ : sceneColor;
 }

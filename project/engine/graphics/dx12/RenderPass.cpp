@@ -66,16 +66,22 @@ void RenderPass::PreDraw(ID3D12GraphicsCommandList* commandList) {
 	// バックバッファをクリア
 	commandList->ClearRenderTargetView(swapChain_->GetCurrentBackBufferView(), kClearColor, 0, nullptr);
 
-	// オフスクリーンを描画用に変更するバリアを発行してクリア
-	for (const auto& offscreenHandle : offscreenRenderTargetsHandle_) {
-		if (!initializeInfo_.transitionFunc(offscreenHandle, D3D12_RESOURCE_STATE_RENDER_TARGET)) {
-			QFE_REPORT_SYSTEM_ERROR("Failed to transition offscreen render target to render target state", SystemError::Abort);
-			return;
-		}
-		// オフスクリーンのレンダーターゲットをクリア
-		const D3D12_CPU_DESCRIPTOR_HANDLE* rtvHandle = initializeInfo_.getResourceRtvFunc(offscreenHandle);
-		commandList->ClearRenderTargetView(*rtvHandle, kOffscreenClearColor, 0, nullptr);
+	if (!ClearOffscreenTargets(commandList, offscreenRenderTargetsHandle_)) {
+		QFE_REPORT_SYSTEM_ERROR("Failed to transition offscreen render target to render target state", SystemError::Abort);
 	}
+}
+
+bool RenderPass::ClearOffscreenTargets(
+	ID3D12GraphicsCommandList* commandList, std::span<const DirectXResourceHandle> targets) {
+	// カメラ切り替え時は G-buffer だけをクリアし、合成済みの描画先は保持する。
+	for (const auto target : targets) {
+		if (target == DirectXResourceHandle::Invalid ||
+			!initializeInfo_.transitionFunc(target, D3D12_RESOURCE_STATE_RENDER_TARGET)) return false;
+		const auto* rtv = initializeInfo_.getResourceRtvFunc(target);
+		if (!rtv) return false;
+		commandList->ClearRenderTargetView(*rtv, kOffscreenClearColor, 0, nullptr);
+	}
+	return true;
 }
 
 void RenderPass::PostDraw(ID3D12GraphicsCommandList* commandList) {
