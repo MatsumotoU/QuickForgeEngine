@@ -50,7 +50,8 @@ namespace QFE::GRAPHIC {
 
 	public:
 		/// @brief 初期化処理
-		void Initialize(GraphicPipelineManagerInitializeInfo initializeInfo);
+		/// 初期化情報はメンバへコピーして保持する。
+		void Initialize(const GraphicPipelineManagerInitializeInfo& initializeInfo);
 		/// @brief 終了処理
 		void Finalize();
 
@@ -61,28 +62,29 @@ namespace QFE::GRAPHIC {
 		ShaderPairHandle GenerateShaderPair(
 			const ShaderPairElement& element);
 		/// @brief パイプラインステートオブジェクトを生成します
+		/// 各設定は参照で受け取り、新規作成時にだけ生成用の構造体へコピーする。
 		PSOHandle GeneratePipelineStateObject(
-			const ShaderPairHandle& shaderHandle, ID3D12Device* device
-			, D3D12_PRIMITIVE_TOPOLOGY_TYPE topologyType, D3D12_RASTERIZER_DESC rasterizerDesc,
-			D3D12_BLEND_DESC blendDesc, D3D12_DEPTH_STENCIL_DESC depthStencilDesc,
+			ShaderPairHandle shaderHandle, ID3D12Device* device,
+			D3D12_PRIMITIVE_TOPOLOGY_TYPE topologyType, const D3D12_RASTERIZER_DESC& rasterizerDesc,
+			const D3D12_BLEND_DESC& blendDesc, const D3D12_DEPTH_STENCIL_DESC& depthStencilDesc,
 			DXGI_FORMAT renderTargetFormat = DXGI_FORMAT_R16G16B16A16_FLOAT);
 		/// @brief シェーダーペアと各種情報からパイプラインステートオブジェクトを生成します
 		PSOHandle GeneratePipelineStateObject(
-			ID3D12Device* device, const ShaderPairHandle& shaderHandle, BlendMode blendMode,
+			ID3D12Device* device, ShaderPairHandle shaderHandle, BlendMode blendMode,
 			RasterizerType rasterizerType, DepthStencilDescType depthStencilDescType,
 			DXGI_FORMAT renderTargetFormat = DXGI_FORMAT_R16G16B16A16_FLOAT,
 			D3D12_PRIMITIVE_TOPOLOGY_TYPE topologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE);
 
 		/// @brief PSOハンドルからパイプラインステートオブジェクトを取得します
-		PipelineStateObject* GetPipelineStateObject(const PSOHandle& psoHandle) const;
+		PipelineStateObject* GetPipelineStateObject(PSOHandle psoHandle) const;
 		/// @brief PSOハンドルからパイプラインステートを取得します
-		ID3D12PipelineState* GetPipelineState(const PSOHandle& psoHandle) const;
+		ID3D12PipelineState* GetPipelineState(PSOHandle psoHandle) const;
 		/// @brief PSOハンドルからルートシグネチャを取得します
-		ID3D12RootSignature* GetRootSignature(const PSOHandle& psoHandle) const;
+		ID3D12RootSignature* GetRootSignature(PSOHandle psoHandle) const;
 		/// @brief PSOハンドルからルートパラメータのタイプを取得します
-		std::vector<D3D12_ROOT_PARAMETER_TYPE> GetRootParameterTypes(const PSOHandle& psoHandle) const;
+		std::vector<D3D12_ROOT_PARAMETER_TYPE> GetRootParameterTypes(PSOHandle psoHandle) const;
 		/// @brief PSOハンドルから各ルートパラメータが要求するビュータイプを取得します
-		std::vector<ViewTypeFlags> GetRootParameterViewTypes(const PSOHandle& psoHandle) const;
+		std::vector<ViewTypeFlags> GetRootParameterViewTypes(PSOHandle psoHandle) const;
 		UINT GetRootParameterIndex(PSOHandle pso, const std::string& name) const;
 		/// @brief 共通のパイプライン管理クラスにビルトインの登録があるか確認する。
 		[[nodiscard]] bool HasBuiltInPipelineStateObjects() const noexcept {

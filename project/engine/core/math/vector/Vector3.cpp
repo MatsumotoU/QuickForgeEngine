@@ -20,7 +20,8 @@ Vector2 Vector3::XY() {
 }
 
 float Vector3::Length() const {
-	return sqrtf(this->x * this->x + this->y * this->y + this->z * this->z);
+	// 成分の二乗和は LengthSq と共通にする。
+	return sqrtf(LengthSq());
 }
 
 float Vector3::LengthSq() const {
@@ -41,15 +42,8 @@ Vector3 Vector3::Normalize() const {
 }
 
 Vector3 Vector3::Normalize(const Vector3& vector) {
-	Vector3 result = {};
-	const float length = vector.Length();
-	if (length != 0.0f) {
-		result.x = vector.x / length;
-		result.y = vector.y / length;
-		result.z = vector.z / length;
-	}
-
-	return result;
+	// 静的版とメンバ版で同じ計算を使う。
+	return vector.Normalize();
 }
 
 float Vector3::Dot(const Vector3& v1, const Vector3& v2) {

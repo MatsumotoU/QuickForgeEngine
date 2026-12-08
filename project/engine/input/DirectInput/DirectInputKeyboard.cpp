@@ -13,7 +13,7 @@ DirectInputKeyboard::~DirectInputKeyboard() {
 	keyboard_->Release();
 }
 
-void DirectInputKeyboard::Initialize(const HWND& hwnd, IDirectInput8* directInput) {
+void DirectInputKeyboard::Initialize(HWND hwnd, IDirectInput8* directInput) {
 	directInput_ = directInput;
 	hwnd_ = hwnd;
 	keyboard_ = CreateKeyboard();

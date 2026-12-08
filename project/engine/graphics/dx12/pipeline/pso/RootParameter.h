@@ -17,22 +17,24 @@ namespace QFE::GRAPHIC {
 		/// @brief 初期化処理.引数無しで呼び出すとVSが有効なルートシグネチャを作成します.
 		void Initialize(D3D12_ROOT_SIGNATURE_FLAGS flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT);
 
-		/// @brief RootParamaterを追加する
+		/// @brief RootParameter を追加する。
+		/// 種類や個数を表す小さな値は、そのまま受け取る。
 		void CreateRootParameter(
 			const std::string& friendlyName,
-			const D3D12_ROOT_PARAMETER_TYPE& parameterType,
-			const D3D12_SHADER_VISIBILITY& shaderVisibility,
+			D3D12_ROOT_PARAMETER_TYPE parameterType,
+			D3D12_SHADER_VISIBILITY shaderVisibility,
 			int shaderRegisterIndex);
 		/// @brief DescriptorRangeを設定する
 		void SetDescriptorRange(
 			const std::string& friendlyName,
-			const D3D12_DESCRIPTOR_RANGE_TYPE& rangeType,
+			D3D12_DESCRIPTOR_RANGE_TYPE rangeType,
 			UINT numDescriptors, UINT baseShaderRegister);
 
 		/// @brief RootParameterをついかします
-		void CreateRootParameter(const RootParameterElement& rootParameterElement, const D3D12_SHADER_VISIBILITY& shaderVisibility);
+		/// シェーダーの可視性は列挙値として受け取る。
+		void CreateRootParameter(const RootParameterElement& rootParameterElement, D3D12_SHADER_VISIBILITY shaderVisibility);
 		/// @brief 静的サンプラーをルートシグネチャに割り当てます
-		void AssignStaticSampler(const D3D12_STATIC_SAMPLER_DESC* staticSamplerDescs,const UINT& size);
+		void AssignStaticSampler(const D3D12_STATIC_SAMPLER_DESC* staticSamplerDescs, UINT size);
 
 #ifdef QFE_OPTIMIZE_OFF
 		void CheckIntegrityData();

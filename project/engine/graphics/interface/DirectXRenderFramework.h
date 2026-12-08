@@ -33,27 +33,28 @@ namespace QFE::GRAPHIC {
 		const std::string& vsFileName, const std::string& psFileName,
 		QFE::GRAPHIC::ShaderPairHandle& outShaderPairHandle);
 	/// @brief パイプラインステートオブジェクトを作成する関数
+	/// ハンドルとパイプラインの設定種別は列挙値として受け取る。
 	bool CreateGraphicPSO(
 		QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine,
-		const QFE::GRAPHIC::ShaderPairHandle& shaderPairHandle,
-		const QFE::GRAPHIC::RasterizerType& rasterizerType,
-		const QFE::GRAPHIC::BlendMode& blendMode,
-		const QFE::GRAPHIC::DepthStencilDescType& depthStencilDescType,
+		QFE::GRAPHIC::ShaderPairHandle shaderPairHandle,
+		QFE::GRAPHIC::RasterizerType rasterizerType,
+		QFE::GRAPHIC::BlendMode blendMode,
+		QFE::GRAPHIC::DepthStencilDescType depthStencilDescType,
 		QFE::GRAPHIC::PSOHandle& outPSOHandle);
 	/// @brief 出力先のRTVフォーマットを指定してパイプラインステートオブジェクトを作成する関数
 	bool CreateGraphicPSO(
 		QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine,
-		const QFE::GRAPHIC::ShaderPairHandle& shaderPairHandle,
-		const QFE::GRAPHIC::RasterizerType& rasterizerType,
-		const QFE::GRAPHIC::BlendMode& blendMode,
-		const QFE::GRAPHIC::DepthStencilDescType& depthStencilDescType,
+		QFE::GRAPHIC::ShaderPairHandle shaderPairHandle,
+		QFE::GRAPHIC::RasterizerType rasterizerType,
+		QFE::GRAPHIC::BlendMode blendMode,
+		QFE::GRAPHIC::DepthStencilDescType depthStencilDescType,
 		DXGI_FORMAT renderTargetFormat,
 		QFE::GRAPHIC::PSOHandle& outPSOHandle);
 
 	/// @brief パイプラインステートオブジェクトのルートパラメータの型を取得する関数
 	bool GetGraphicPSORootParameterTypeList(
 		QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine,
-		const QFE::GRAPHIC::PSOHandle& psoHandle,
+		QFE::GRAPHIC::PSOHandle psoHandle,
 		std::vector<D3D12_ROOT_PARAMETER_TYPE>& outRootParameterTypeList);
 
 	/// @brief コンピュートシェーダーをコンパイルし、パイプラインステートオブジェクトを作成する関数
@@ -68,13 +69,13 @@ namespace QFE::GRAPHIC {
 	///          この関数は結果のコピーやリソースの最終状態への遷移を行わない。
 	bool DispatchComputePSO(
 		QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine,
-		const QFE::GRAPHIC::ComputePSOHandle& psoHandle,
-		const QFE::GRAPHIC::DirectXResourceHandle& uavHandle);
+		QFE::GRAPHIC::ComputePSOHandle psoHandle,
+		QFE::GRAPHIC::DirectXResourceHandle uavHandle);
 	/// @brief 複数のCBV/SRV/UAVをバインドしてコンピュートパイプラインを実行する。
 	/// @param workItemCountX シェーダーに処理させるX方向の要素数。
 	bool DispatchComputePSO(
 		QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine,
-		const QFE::GRAPHIC::ComputePSOHandle& psoHandle,
+		QFE::GRAPHIC::ComputePSOHandle psoHandle,
 		const std::vector<QFE::GRAPHIC::DirectXResourceHandle>& rootResources,
 		const std::vector<QFE::GRAPHIC::ViewTypeFlags>& resourceViewTypes,
 		uint32_t workItemCountX,
@@ -86,7 +87,7 @@ namespace QFE::GRAPHIC {
 		DirectXResourceContainer& resourceContainer,
 		const ComputePipelineManager& computePipelineManager,
 		ID3D12GraphicsCommandList* commandList,
-		const ComputePSOHandle& psoHandle,
+		ComputePSOHandle psoHandle,
 		const std::vector<DirectXResourceHandle>& rootResources,
 		const std::vector<ViewTypeFlags>& resourceViewTypes,
 		uint32_t workItemCountX,
@@ -120,7 +121,7 @@ namespace QFE::GRAPHIC {
 	/// @brief レンダーターゲットを設定する関数
 	bool SetRenderTarget(
 		QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine,
-		const QFE::GRAPHIC::DirectXResourceHandle& depthStencilBufferHandle,
+		QFE::GRAPHIC::DirectXResourceHandle depthStencilBufferHandle,
 		const std::vector<QFE::GRAPHIC::RenderTargetHandle>& renderTargets);
 	/// @brief 深度ステンシルを使用せずにレンダーターゲットを設定する関数
 	bool SetRenderTarget(
@@ -130,10 +131,10 @@ namespace QFE::GRAPHIC {
 	/// @brief グラフィックパイプラインステートオブジェクトを使用して描画する関数
 	bool DrawGraphicPSO(
 		QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine,
-		const QFE::GRAPHIC::PSOHandle& psoHandle,
-		const QFE::GRAPHIC::ViewPortHandle& viewportHandle,
-		const QFE::GRAPHIC::ScissorRectHandle& scissorRectHandle,
-		const QFE::GRAPHIC::DirectXResourceHandle& vertexBufferHandle,
+		QFE::GRAPHIC::PSOHandle psoHandle,
+		QFE::GRAPHIC::ViewPortHandle viewportHandle,
+		QFE::GRAPHIC::ScissorRectHandle scissorRectHandle,
+		QFE::GRAPHIC::DirectXResourceHandle vertexBufferHandle,
 		const std::vector<QFE::GRAPHIC::DirectXResourceHandle>& rootResources,
 		const std::vector<QFE::GRAPHIC::RenderTargetHandle>& renderTargets,
 		uint32_t instanceCount = 1,
@@ -142,21 +143,21 @@ namespace QFE::GRAPHIC {
 	/// @brief グラフィックパイプラインステートオブジェクトを使用して描画する関数.ルートパラメータを直接指定するバージョン
 	bool DrawGraphicPSO(
 		QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine,
-		const QFE::GRAPHIC::PSOHandle& psoHandle,
-		const QFE::GRAPHIC::ViewPortHandle& viewportHandle,
-		const QFE::GRAPHIC::ScissorRectHandle& scissorRectHandle,
-		const QFE::GRAPHIC::DirectXResourceHandle& vertexBufferHandle,
+		QFE::GRAPHIC::PSOHandle psoHandle,
+		QFE::GRAPHIC::ViewPortHandle viewportHandle,
+		QFE::GRAPHIC::ScissorRectHandle scissorRectHandle,
+		QFE::GRAPHIC::DirectXResourceHandle vertexBufferHandle,
 		const std::vector<QFE::GRAPHIC::DirectXResourceHandle>& rootResources,
 		const std::vector<QFE::GRAPHIC::RenderTargetHandle>& renderTargets,
 		const std::vector<D3D12_ROOT_PARAMETER_TYPE>& rootParameterTypes);
 	/// @brief グラフィックパイプラインステートオブジェクトを使用して描画する関数.ルートパラメータを直接指定するバージョン.インデックスバッファを指定するバージョン
 	bool DrawGraphicPSO(
 		QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine,
-		const QFE::GRAPHIC::PSOHandle& psoHandle,
-		const QFE::GRAPHIC::ViewPortHandle& viewportHandle,
-		const QFE::GRAPHIC::ScissorRectHandle& scissorRectHandle,
-		const QFE::GRAPHIC::DirectXResourceHandle& vertexBufferHandle,
-		const QFE::GRAPHIC::DirectXResourceHandle& indexBufferHandle,
+		QFE::GRAPHIC::PSOHandle psoHandle,
+		QFE::GRAPHIC::ViewPortHandle viewportHandle,
+		QFE::GRAPHIC::ScissorRectHandle scissorRectHandle,
+		QFE::GRAPHIC::DirectXResourceHandle vertexBufferHandle,
+		QFE::GRAPHIC::DirectXResourceHandle indexBufferHandle,
 		std::span<const QFE::GRAPHIC::DirectXResourceHandle> rootResources,
 		const std::vector<QFE::GRAPHIC::RenderTargetHandle>& renderTargets,
 		std::span<const D3D12_ROOT_PARAMETER_TYPE> rootParameterTypes,

@@ -11,7 +11,8 @@ namespace QFE::INPUT {
 		~DirectInputKeyboard();
 
 	public:// コアの関数
-		void Initialize(const HWND& hwnd, IDirectInput8* directInput);
+		/// Win32 のハンドルは値で受け取る。
+		void Initialize(HWND hwnd, IDirectInput8* directInput);
 		void Update();
 
 	public:// キー管理関数

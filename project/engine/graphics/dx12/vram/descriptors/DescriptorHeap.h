@@ -10,8 +10,8 @@ namespace QFE::GRAPHIC {
 	/// @brief ディスクリプタヒープ自体とヒープの空きスロットの管理を行うクラス
 	class DescriptorHeap {
 	public:
-		/// @brief ディスクリタヒープを生成する関数
-		void Create(ID3D12Device* device, DescriptorHeapInfo info);
+		/// @brief ディスクリプタヒープを生成し、検証済みの設定をメンバへコピーする。
+		void Create(ID3D12Device* device, const DescriptorHeapInfo& info);
 
 		/// @brief ディスクリタヒープからディスクリタハンドルを複数作成する関数
 		[[nodiscard]] std::vector<DescriptorHandles> CreateDescriptorHandles(uint32_t count);

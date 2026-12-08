@@ -12,7 +12,8 @@ namespace QFE::INPUT {
 		DirectInputManager() = default;
 		~DirectInputManager() = default;
 
-		void Initialize(const HWND& hwnd, const HINSTANCE& hInstance);
+		/// Win32 のハンドルは値で受け取る。
+		void Initialize(HWND hwnd, HINSTANCE hInstance);
 		void Finalize();
 		void Update();
 

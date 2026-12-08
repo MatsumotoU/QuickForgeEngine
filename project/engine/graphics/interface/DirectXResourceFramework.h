@@ -36,15 +36,15 @@ namespace QFE::GRAPHIC {
 		QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine,
 		QFE::GRAPHIC::DirectXResourceHandle& outTextureHandle);
 
-	/// @brief UAVバリアの状態遷移を行う関数
+	/// @brief ハンドルで指定したリソースに UAV バリアを設定する。
 	bool UAVBarrierTransition(
 		QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine,
-		const QFE::GRAPHIC::DirectXResourceHandle& resourceHandle);
+		QFE::GRAPHIC::DirectXResourceHandle resourceHandle);
 
 	/// @brief リソースの状態を変更する関数
 	bool TransitionResourceToState(
 		QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine,
-		const QFE::GRAPHIC::DirectXResourceHandle& resourceHandle,
+		QFE::GRAPHIC::DirectXResourceHandle resourceHandle,
 		D3D12_RESOURCE_STATES newState);
 	/// @brief リソースの配列サイズを取得する関数
 	bool GetResourceArraySize(
@@ -118,11 +118,11 @@ namespace QFE::GRAPHIC {
 	/// @brief Object3dのワールド行列とワールドビュー射影行列を更新する関数
 	void UpdateObject3dWVPMatrix(
 		QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine,
-		const QFE::GRAPHIC::DirectXResourceHandle& transformMatrixBufferHandle,
+		QFE::GRAPHIC::DirectXResourceHandle transformMatrixBufferHandle,
 		const QFE::MATH::EulerTransform& transform, const QFE::MATH::Matrix4x4& viewProjectionMatrix);
 	/// @brief Object3dのワールド行列とワールドビュー射影行列を更新する関数
 	void UpdateObject3dWVPMatrix(
 		QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine,
-		const QFE::GRAPHIC::DirectXResourceHandle& transformMatrixBufferHandle,
+		QFE::GRAPHIC::DirectXResourceHandle transformMatrixBufferHandle,
 		const QFE::MATH::Matrix4x4& worldMatrix, const QFE::MATH::Matrix4x4& viewProjectionMatrix);
 }

@@ -22,10 +22,11 @@ namespace QFE::MATH {
 		Vector2& operator*=(const Vector2& other) { x *= other.x; y *= other.y; return *this; }
 		Vector2& operator/=(const Vector2& other) { x /= other.x; y /= other.y; return *this; }
 
-		Vector2 operator+(const float& other) const { return { x + other,y + other }; };
-		Vector2 operator-(const float& other) const { return { x - other,y - other }; };
-		Vector2 operator/(const float& other) const { return { x / other,y / other }; };
-		Vector2 operator*(const float& other) const { return { x * other,y * other }; };
+		/// スカラー演算では単一の float を値で受け取る。
+		Vector2 operator+(float other) const { return { x + other,y + other }; };
+		Vector2 operator-(float other) const { return { x - other,y - other }; };
+		Vector2 operator/(float other) const { return { x / other,y / other }; };
+		Vector2 operator*(float other) const { return { x * other,y * other }; };
 
 	public:
 		/// <summary>

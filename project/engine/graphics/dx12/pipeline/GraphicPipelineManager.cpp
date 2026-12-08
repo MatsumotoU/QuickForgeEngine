@@ -30,7 +30,7 @@ QFE::GRAPHIC::GraphicPipelineManager::GraphicPipelineManager() = default;
 
 QFE::GRAPHIC::GraphicPipelineManager::~GraphicPipelineManager() = default;
 
-void GraphicPipelineManager::Initialize(GraphicPipelineManagerInitializeInfo initializeInfo) {
+void GraphicPipelineManager::Initialize(const GraphicPipelineManagerInitializeInfo& initializeInfo) {
 	// 必要な機能のインスタンス生成
 	staticSamplers_ = std::make_unique<StaticSamplerTemplate>();
 	rasterizerState_ = std::make_unique<RasterizerTemplate>();
@@ -94,9 +94,9 @@ ShaderPairHandle QFE::GRAPHIC::GraphicPipelineManager::GenerateShaderPair(const 
 }
 
 PSOHandle QFE::GRAPHIC::GraphicPipelineManager::GeneratePipelineStateObject(
-	const ShaderPairHandle& shaderHandle, ID3D12Device* device
-	, D3D12_PRIMITIVE_TOPOLOGY_TYPE topologyType, D3D12_RASTERIZER_DESC rasterizerDesc,
-	D3D12_BLEND_DESC blendDesc, D3D12_DEPTH_STENCIL_DESC depthStencilDesc,
+	ShaderPairHandle shaderHandle, ID3D12Device* device,
+	D3D12_PRIMITIVE_TOPOLOGY_TYPE topologyType, const D3D12_RASTERIZER_DESC& rasterizerDesc,
+	const D3D12_BLEND_DESC& blendDesc, const D3D12_DEPTH_STENCIL_DESC& depthStencilDesc,
 	DXGI_FORMAT renderTargetFormat) {
 
 	// PSOの一意性を保証するためのキーを生成
@@ -135,7 +135,7 @@ PSOHandle QFE::GRAPHIC::GraphicPipelineManager::GeneratePipelineStateObject(
 }
 
 PSOHandle GraphicPipelineManager::GeneratePipelineStateObject(
-	ID3D12Device* device, const ShaderPairHandle& shaderHandle, BlendMode blendMode,
+	ID3D12Device* device, ShaderPairHandle shaderHandle, BlendMode blendMode,
 	RasterizerType rasterizerType, DepthStencilDescType depthStencilDescType,
 	DXGI_FORMAT renderTargetFormat, D3D12_PRIMITIVE_TOPOLOGY_TYPE topologyType) {
 
@@ -158,7 +158,7 @@ PSOHandle GraphicPipelineManager::GeneratePipelineStateObject(
 	return static_cast<PSOHandle>(pipelineStateObjectKeyCounter_++);
 }
 
-PipelineStateObject* GraphicPipelineManager::GetPipelineStateObject(const PSOHandle& psoHandle) const {
+PipelineStateObject* GraphicPipelineManager::GetPipelineStateObject(PSOHandle psoHandle) const {
 	if (pipelineStateObjects_.Contains(static_cast<uint32_t>(psoHandle))) {
 		return pipelineStateObjects_.at(static_cast<uint32_t>(psoHandle)).get();
 	}
@@ -167,7 +167,7 @@ PipelineStateObject* GraphicPipelineManager::GetPipelineStateObject(const PSOHan
 	return nullptr;
 }
 
-ID3D12PipelineState* QFE::GRAPHIC::GraphicPipelineManager::GetPipelineState(const PSOHandle& psoHandle) const {
+ID3D12PipelineState* QFE::GRAPHIC::GraphicPipelineManager::GetPipelineState(PSOHandle psoHandle) const {
 	PipelineStateObject* pso = GetPipelineStateObject(psoHandle);
 	if(pso) {
 		return pso->GetPipelineState();
@@ -177,7 +177,7 @@ ID3D12PipelineState* QFE::GRAPHIC::GraphicPipelineManager::GetPipelineState(cons
 	return nullptr;
 }
 
-ID3D12RootSignature* GraphicPipelineManager::GetRootSignature(const PSOHandle& psoHandle) const {
+ID3D12RootSignature* GraphicPipelineManager::GetRootSignature(PSOHandle psoHandle) const {
 	PipelineStateObject* pso = GetPipelineStateObject(psoHandle);
 	if(pso) {
 		return pso->GetRootSignature();
@@ -186,7 +186,7 @@ ID3D12RootSignature* GraphicPipelineManager::GetRootSignature(const PSOHandle& p
 	return nullptr;
 }
 
-std::vector<D3D12_ROOT_PARAMETER_TYPE> GraphicPipelineManager::GetRootParameterTypes(const PSOHandle& psoHandle) const {
+std::vector<D3D12_ROOT_PARAMETER_TYPE> GraphicPipelineManager::GetRootParameterTypes(PSOHandle psoHandle) const {
 	// PSOハンドルからPSOを取得し、そこからシェーダーペアのハンドルを取得して、シェーダーペアからルートパラメータのタイプを取得する
 	PipelineStateObject* pso = GetPipelineStateObject(psoHandle);
 	if (pso) {
@@ -197,7 +197,7 @@ std::vector<D3D12_ROOT_PARAMETER_TYPE> GraphicPipelineManager::GetRootParameterT
 	return {};
 }
 
-std::vector<ViewTypeFlags> GraphicPipelineManager::GetRootParameterViewTypes(const PSOHandle& psoHandle) const {
+std::vector<ViewTypeFlags> GraphicPipelineManager::GetRootParameterViewTypes(PSOHandle psoHandle) const {
 	PipelineStateObject* pso = GetPipelineStateObject(psoHandle);
 	if (pso) {
 		const uint32_t shaderPairHandle = pso->GetShaderPairHandle();

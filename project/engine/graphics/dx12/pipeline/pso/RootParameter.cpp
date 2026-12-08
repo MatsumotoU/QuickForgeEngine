@@ -14,7 +14,7 @@ void RootParameter::Initialize(D3D12_ROOT_SIGNATURE_FLAGS flags) {
 	friendlyNames_.clear();
 }
 
-void RootParameter::CreateRootParameter(const std::string& friendlyName, const D3D12_ROOT_PARAMETER_TYPE& parameterType, const D3D12_SHADER_VISIBILITY& shaderVisibility, int shaderRegisterIndex) {
+void RootParameter::CreateRootParameter(const std::string& friendlyName, D3D12_ROOT_PARAMETER_TYPE parameterType, D3D12_SHADER_VISIBILITY shaderVisibility, int shaderRegisterIndex) {
 	// RootParameterの追加
 	D3D12_ROOT_PARAMETER rootParameters{};
 	rootParameters_.push_back(rootParameters);
@@ -28,7 +28,7 @@ void RootParameter::CreateRootParameter(const std::string& friendlyName, const D
 	friendlyNames_.push_back(friendlyName);
 }
 
-void RootParameter::SetDescriptorRange(const std::string& friendlyName, const D3D12_DESCRIPTOR_RANGE_TYPE& rangeType, UINT numDescriptors, UINT baseShaderRegister) {
+void RootParameter::SetDescriptorRange(const std::string& friendlyName, D3D12_DESCRIPTOR_RANGE_TYPE rangeType, UINT numDescriptors, UINT baseShaderRegister) {
 	D3D12_ROOT_PARAMETER* rootParameter = GetRootParameter(friendlyName);
 	if (rootParameter == nullptr) {
 		QFE_LOG("RootParameter: RootParameter not found for the given friendly name.");
@@ -54,7 +54,7 @@ void RootParameter::SetDescriptorRange(const std::string& friendlyName, const D3
 	rootParameter->DescriptorTable.pDescriptorRanges = &descriptorRanges_[friendlyName];
 }
 
-void QFE::GRAPHIC::RootParameter::CreateRootParameter(const RootParameterElement& rootParameterElement, const D3D12_SHADER_VISIBILITY& shaderVisibility) {
+void QFE::GRAPHIC::RootParameter::CreateRootParameter(const RootParameterElement& rootParameterElement, D3D12_SHADER_VISIBILITY shaderVisibility) {
 	if (rootParameterElement.rootConstantCount != 0) {
 		CreateRootParameter(rootParameterElement.friendlyName, D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS,
 			shaderVisibility, rootParameterElement.shaderRegisterIndex);
@@ -112,7 +112,7 @@ void QFE::GRAPHIC::RootParameter::CreateRootParameter(const RootParameterElement
 	}
 }
 
-void QFE::GRAPHIC::RootParameter::AssignStaticSampler(const D3D12_STATIC_SAMPLER_DESC* staticSamplerDescs, const UINT& size) {
+void QFE::GRAPHIC::RootParameter::AssignStaticSampler(const D3D12_STATIC_SAMPLER_DESC* staticSamplerDescs, UINT size) {
 	descriptionRootSignature_.pStaticSamplers = staticSamplerDescs;
 	descriptionRootSignature_.NumStaticSamplers = size;
 }

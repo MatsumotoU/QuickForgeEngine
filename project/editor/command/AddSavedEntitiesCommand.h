@@ -12,8 +12,9 @@ namespace QFE::EDITOR {
 	class AddSavedEntitiesCommand final : public IEditorCommand {
 	public:
 		/// @brief 読み込み先のシーンとEntityファイルのUTF-8パスを指定する。
+		/// 配置原点は実行時に使うため、このコマンドのメンバへコピーする。
 		AddSavedEntitiesCommand(SCENE::SceneManager* scene, std::string path,
-			QFE::MATH::Vector3 origin = { 0.0f, 0.0f, 0.0f });
+			const QFE::MATH::Vector3& origin = { 0.0f, 0.0f, 0.0f });
 		/// @brief 保存されたEntity群を追加する。
 		void Execute() override;
 		/// @brief このコマンドで追加したEntity群を削除する。

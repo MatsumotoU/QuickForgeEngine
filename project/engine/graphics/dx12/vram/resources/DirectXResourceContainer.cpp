@@ -22,7 +22,7 @@ namespace {
 }
 
 void DirectXResourceContainer::Initialize(
-	DirectXResourceContainerInitializeInfo initializeInfo) {
+	const DirectXResourceContainerInitializeInfo& initializeInfo) {
 
 	info_ = initializeInfo;
 }
@@ -123,7 +123,7 @@ void DirectXResourceContainer::MapResource(DirectXResourceHandle handle, UINT su
 	}
 }
 
-void DirectXResourceContainer::CreateResourceView(DirectXResourceHandle handle, CreateViewInfo createViewInfo) {
+void DirectXResourceContainer::CreateResourceView(DirectXResourceHandle handle, const CreateViewInfo& createViewInfo) {
 	// 引数の検査
 	if (handle == DirectXResourceHandle::Invalid) {
 		QFE_REPORT_SYSTEM_ERROR("Invalid resource handle in DirectXResourceContainer::CreateResourceView", SystemError::Abort);
@@ -195,7 +195,7 @@ bool QFE::GRAPHIC::DirectXResourceContainer::CreateTextureResourceView(
 }
 
 void QFE::GRAPHIC::DirectXResourceContainer::UploadResource(
-	DirectXResourceHandle handle, std::vector<D3D12_SUBRESOURCE_DATA> subresources,
+	DirectXResourceHandle handle, const std::vector<D3D12_SUBRESOURCE_DATA>& subresources,
 	ID3D12Device* device, ID3D12GraphicsCommandList* commandList) {
 
 	// 指定のリソースがあるか

@@ -151,8 +151,8 @@ bool QFE::FRAMEWORK::TargetCamera(
 
 bool QFE::FRAMEWORK::DrawModel(
 	QFE::GRAPHIC::IGraphicEngine* graphicEngine, MeshHandle meshHandle,
-	QFE::MATH::EulerTransform transform, QFE::MATH::Vector4 color,
-	TextureHandle textureHandle, QFE::MATH::Vector4 material) {
+	const QFE::MATH::EulerTransform& transform, const QFE::MATH::Vector4& color,
+	TextureHandle textureHandle, const QFE::MATH::Vector4& material) {
 	// 変換
 	auto* graphics = dynamic_cast<QFE::GRAPHIC::D3D12GraphicEngine*>(graphicEngine);
 	if (graphics == nullptr || !graphics->IsCoreSystemAvailable() ||

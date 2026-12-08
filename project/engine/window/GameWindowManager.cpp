@@ -30,7 +30,7 @@ namespace QFE::WINDOW {
 		windows.clear();
 	}
 
-	void GameWindowManager::AddWindow(const uint32_t& width, const uint32_t& height, const std::string& windowName) {
+	void GameWindowManager::AddWindow(uint32_t width, uint32_t height, const std::string& windowName) {
 		auto window = std::make_unique<GameWindow>();
 		window->Initialize(width, height, windowName);
 		windows.push_back(std::move(window));
@@ -57,7 +57,7 @@ namespace QFE::WINDOW {
 		return result;
 	}
 
-	HWND GameWindowManager::GetWindow(const std::string windowName) const {
+	HWND GameWindowManager::GetWindow(const std::string& windowName) const {
 		for (const auto& window : windows) {
 			if (window->GetWindowName() == windowName) {
 				// IGameWindow* から GameWindow* へキャスト

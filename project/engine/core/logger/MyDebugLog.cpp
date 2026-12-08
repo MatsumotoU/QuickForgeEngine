@@ -144,7 +144,7 @@ void QFE::MyDebugLog::ClearLocationLogs()
 	locationLogMap_.clear();
 }
 
-void QFE::DebugLog(const std::string& message, const LogLevel& logLevel, const std::source_location& location) {
+void QFE::DebugLog(const std::string& message, LogLevel logLevel, const std::source_location& location) {
 
 	MyDebugLog::GetInstance()->Log(message, location, logLevel);
 }

@@ -276,53 +276,36 @@ bool QFE::GAMESYSTEM::PlayerTrackingSystem(
 	QFE::SCENE::SceneManager* sceneManager = systems.sceneManager.get();
 	QFE::EntityManager& entityManager = QFE::FRAMEWORK::GetSceneEntities(*sceneManager);
 
-	// プレイヤー自動トラッキング処理
-	std::vector<uint32_t> playerEntityIds;
-	std::vector<QFE::MATH::Vector3> playerPositions;
+	// 追従対象を動かす前にプレイヤーの位置を集計し、同じ平均を移動と回転で使う。
+	QFE::MATH::Vector3 positionSum{};
+	size_t playerCount = 0;
 	entityManager.Each<QFE::STG::ShootingPlayerComponent>([&](uint32_t entityId, QFE::STG::ShootingPlayerComponent&) {
 		if (entityManager.HasComponent<QFE::SCENE::TransformComponent>(entityId)) {
-			QFE::MATH::EulerTransform& playerTransform = entityManager.GetComponent<QFE::SCENE::TransformComponent>(entityId).transform;
-			playerPositions.push_back(playerTransform.translate);
-			playerEntityIds.push_back(entityId);
+			const auto& playerTransform = entityManager.GetComponent<QFE::SCENE::TransformComponent>(entityId).transform;
+			positionSum += playerTransform.translate;
+			++playerCount;
 		}
 		});
+	// 追従先がなければ現在の位置と回転を保持する。
+	if (playerCount == 0) return true;
+	const QFE::MATH::Vector3 averagePosition = positionSum / static_cast<float>(playerCount);
+
 	entityManager.Each<QFE::STG::PlayerTrackingComponent>([&](uint32_t entityId, QFE::STG::PlayerTrackingComponent& autoTrackComp) {
 		if (IsEncounterEnemyWaiting(entityManager, entityId)) return;
 		if (entityManager.HasComponent<QFE::SCENE::TransformComponent>(entityId)) {
 			QFE::MATH::EulerTransform& transform = entityManager.GetComponent<QFE::SCENE::TransformComponent>(entityId).transform;
-			if (!playerPositions.empty()) {
-				// プレイヤーの平均位置を計算
-				QFE::MATH::Vector3 averagePosition = { 0.0f, 0.0f, 0.0f };
-				for (const auto& pos : playerPositions) {
-					averagePosition += pos;
-				}
-				averagePosition.x /= static_cast<float>(playerPositions.size());
-				averagePosition.y /= static_cast<float>(playerPositions.size());
-				averagePosition.z /= static_cast<float>(playerPositions.size());
-				// オブジェクトの位置をプレイヤーの平均位置に
-				if (autoTrackComp.isTrackingX)
-				{
-					transform.translate.x = averagePosition.x + autoTrackComp.trackingOffsetPos.x;
-				}
-				if (autoTrackComp.isTrackingY)
-				{
-					transform.translate.y = averagePosition.y + autoTrackComp.trackingOffsetPos.y;
-				}
-				if (autoTrackComp.isTrackingZ)
-				{
-					transform.translate.z = averagePosition.z + autoTrackComp.trackingOffsetPos.z;
-				}
+			// 有効な軸だけ、追従オフセットを加えた位置へ移動する。
+			if (autoTrackComp.isTrackingX) {
+				transform.translate.x = averagePosition.x + autoTrackComp.trackingOffsetPos.x;
+			}
+			if (autoTrackComp.isTrackingY) {
+				transform.translate.y = averagePosition.y + autoTrackComp.trackingOffsetPos.y;
+			}
+			if (autoTrackComp.isTrackingZ) {
+				transform.translate.z = averagePosition.z + autoTrackComp.trackingOffsetPos.z;
 			}
 			// 回転のトラッキング
 			if (autoTrackComp.isTrackingRotation) {
-				// プレイヤーの平均位置を計算
-				QFE::MATH::Vector3 averagePosition = { 0.0f, 0.0f, 0.0f };
-				for (const auto& pos : playerPositions) {
-					averagePosition += pos;
-				}
-				averagePosition.x /= static_cast<float>(playerPositions.size());
-				averagePosition.y /= static_cast<float>(playerPositions.size());
-				averagePosition.z /= static_cast<float>(playerPositions.size());
 				QFE::MATH::Vector3 directionToPlayer = averagePosition - transform.translate;
 				directionToPlayer = directionToPlayer.Normalize();
 				float targetYaw = atan2f(directionToPlayer.x, directionToPlayer.z);

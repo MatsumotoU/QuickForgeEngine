@@ -13,8 +13,9 @@ namespace QFE::EDITOR {
 	/// @brief エンティティを作成するコマンド
 	class CreateEntityCommand : public IEditorCommand {
 	public:
+		/// 位置は実行時に使うため、このコマンドのメンバへコピーする。
 		CreateEntityCommand(std::string entityName, 
-			QFE::MATH::Vector3 position, EntityManager* entityManager,
+			const QFE::MATH::Vector3& position, EntityManager* entityManager,
 			std::string modelName = {}, bool createSprite = false, bool createSkyBox = false,
 			std::string spriteTextureName = {});
 

@@ -113,18 +113,18 @@ bool QFE::GRAPHIC::CreateShaderPair(
 }
 
 bool QFE::GRAPHIC::CreateGraphicPSO(
-	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine, const QFE::GRAPHIC::ShaderPairHandle& shaderPairHandle,
-	const QFE::GRAPHIC::RasterizerType& rasterizerType, const QFE::GRAPHIC::BlendMode& blendMode,
-	const QFE::GRAPHIC::DepthStencilDescType& depthStencilDescType, QFE::GRAPHIC::PSOHandle& outPSOHandle) {
+	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine, QFE::GRAPHIC::ShaderPairHandle shaderPairHandle,
+	QFE::GRAPHIC::RasterizerType rasterizerType, QFE::GRAPHIC::BlendMode blendMode,
+	QFE::GRAPHIC::DepthStencilDescType depthStencilDescType, QFE::GRAPHIC::PSOHandle& outPSOHandle) {
 	return CreateGraphicPSO(
 		graphicEngine, shaderPairHandle, rasterizerType, blendMode, depthStencilDescType,
 		DXGI_FORMAT_R16G16B16A16_FLOAT, outPSOHandle);
 }
 
 bool QFE::GRAPHIC::CreateGraphicPSO(
-	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine, const QFE::GRAPHIC::ShaderPairHandle& shaderPairHandle,
-	const QFE::GRAPHIC::RasterizerType& rasterizerType, const QFE::GRAPHIC::BlendMode& blendMode,
-	const QFE::GRAPHIC::DepthStencilDescType& depthStencilDescType, DXGI_FORMAT renderTargetFormat,
+	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine, QFE::GRAPHIC::ShaderPairHandle shaderPairHandle,
+	QFE::GRAPHIC::RasterizerType rasterizerType, QFE::GRAPHIC::BlendMode blendMode,
+	QFE::GRAPHIC::DepthStencilDescType depthStencilDescType, DXGI_FORMAT renderTargetFormat,
 	QFE::GRAPHIC::PSOHandle& outPSOHandle) {
 	if (!IsRenderEngineReady(graphicEngine)) {
 		return false;
@@ -151,7 +151,7 @@ bool QFE::GRAPHIC::CreateGraphicPSO(
 }
 
 bool QFE::GRAPHIC::GetGraphicPSORootParameterTypeList(
-	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine, const QFE::GRAPHIC::PSOHandle& psoHandle,
+	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine, QFE::GRAPHIC::PSOHandle psoHandle,
 	std::vector<D3D12_ROOT_PARAMETER_TYPE>& outRootParameterTypeList) {
 	if (!IsRenderEngineReady(graphicEngine)) {
 		return false;
@@ -201,8 +201,8 @@ bool QFE::GRAPHIC::CreateComputePSO(
 
 bool QFE::GRAPHIC::DispatchComputePSO(
 	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine,
-	const QFE::GRAPHIC::ComputePSOHandle& psoHandle,
-	const QFE::GRAPHIC::DirectXResourceHandle& uavHandle) {
+	QFE::GRAPHIC::ComputePSOHandle psoHandle,
+	QFE::GRAPHIC::DirectXResourceHandle uavHandle) {
 
 	if (!IsRenderEngineReady(graphicEngine) || !graphicEngine->IsComputePipelineAvailable()) {
 		QFE_LOG("The compute pipeline is not available.");
@@ -238,16 +238,6 @@ bool QFE::GRAPHIC::DispatchComputePSO(
 		return false;
 	}
 
-	UINT threadGroupSizeX = 0;
-	UINT threadGroupSizeY = 0;
-	UINT threadGroupSizeZ = 0;
-	if (!computePipelineManager->GetThreadGroupSize(
-		psoHandle, threadGroupSizeX, threadGroupSizeY, threadGroupSizeZ) ||
-		threadGroupSizeX == 0 || threadGroupSizeY == 0 || threadGroupSizeZ == 0) {
-		QFE_LOG("Failed to get a valid compute shader thread group size.");
-		return false;
-	}
-
 	const UINT resourceWidth = resourceContainer->GetResourceWidth(uavHandle);
 	const UINT resourceHeight = resourceContainer->GetResourceHeight(uavHandle);
 	if (resourceWidth == 0 || resourceHeight == 0) {
@@ -255,51 +245,16 @@ bool QFE::GRAPHIC::DispatchComputePSO(
 		return false;
 	}
 
-	ID3D12PipelineState* pipelineState = computePipelineManager->GetPipelineState(psoHandle);
-	ID3D12RootSignature* rootSignature = computePipelineManager->GetRootSignature(psoHandle);
-	if (pipelineState == nullptr || rootSignature == nullptr) {
-		QFE_LOG("Failed to resolve the compute pipeline state.");
-		return false;
-	}
-
-	ID3D12GraphicsCommandList* commandList =
-		commandManager->GetCommandList(D3D12_COMMAND_LIST_TYPE_DIRECT);
-	if (commandList == nullptr) {
-		QFE_LOG("Failed to get the direct command list for compute dispatch.");
-		return false;
-	}
-
-	resourceContainer->TransitionResource(
-		uavHandle, commandList, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-
-	// 直前のUAV書き込みを、このdispatchより前に完了させる。
-	D3D12_RESOURCE_BARRIER uavBarrier{};
-	uavBarrier.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
-	uavBarrier.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
-	uavBarrier.UAV.pResource = resourceContainer->GetResource(uavHandle);
-	commandList->ResourceBarrier(1, &uavBarrier);
-
-	commandList->SetPipelineState(pipelineState);
-	commandList->SetComputeRootSignature(rootSignature);
-	commandList->SetComputeRootDescriptorTable(
-		0,
-		resourceContainer->GetDescriptorHandleGPU(
-			uavHandle, QFE::GRAPHIC::ViewTypeFlags::UnorderedAccessView));
-
-	const UINT dispatchX =
-		resourceWidth / threadGroupSizeX + static_cast<UINT>(resourceWidth % threadGroupSizeX != 0);
-	const UINT dispatchY =
-		resourceHeight / threadGroupSizeY + static_cast<UINT>(resourceHeight % threadGroupSizeY != 0);
-	commandList->Dispatch(dispatchX, dispatchY, 1);
-
-	// このdispatchによるUAV書き込みを、後続のCopyResourceや別パイプラインから確実に参照できるようにする。
-	commandList->ResourceBarrier(1, &uavBarrier);
-	return true;
+	// UAV の寸法を処理範囲に使い、バインドと実行は複数リソース版と共通にする。
+	return DispatchComputePSO(*resourceContainer, *computePipelineManager,
+		commandManager->GetCommandList(D3D12_COMMAND_LIST_TYPE_DIRECT), psoHandle,
+		{ uavHandle }, { QFE::GRAPHIC::ViewTypeFlags::UnorderedAccessView },
+		resourceWidth, resourceHeight, 1);
 }
 
 bool QFE::GRAPHIC::DispatchComputePSO(
 	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine,
-	const QFE::GRAPHIC::ComputePSOHandle& psoHandle,
+	QFE::GRAPHIC::ComputePSOHandle psoHandle,
 	const std::vector<QFE::GRAPHIC::DirectXResourceHandle>& rootResources,
 	const std::vector<QFE::GRAPHIC::ViewTypeFlags>& resourceViewTypes,
 	uint32_t workItemCountX,
@@ -329,7 +284,7 @@ bool QFE::GRAPHIC::DispatchComputePSO(
 	DirectXResourceContainer& resourceContainer,
 	const ComputePipelineManager& computePipelineManager,
 	ID3D12GraphicsCommandList* commandList,
-	const ComputePSOHandle& psoHandle,
+	ComputePSOHandle psoHandle,
 	const std::vector<DirectXResourceHandle>& rootResources,
 	const std::vector<ViewTypeFlags>& resourceViewTypes,
 	uint32_t workItemCountX,
@@ -412,6 +367,7 @@ bool QFE::GRAPHIC::DispatchComputePSO(
 		}
 	}
 
+	// 実行前は先行する UAV 書き込みを待ち、実行後はこの処理の書き込みを後続処理に引き渡す。
 	if (!uavBarriers.empty()) {
 		commandList->ResourceBarrier(static_cast<UINT>(uavBarriers.size()), uavBarriers.data());
 	}
@@ -440,9 +396,13 @@ bool QFE::GRAPHIC::DispatchComputePSO(
 		}
 	}
 
-	const UINT dispatchX = (workItemCountX + threadGroupSizeX - 1) / threadGroupSizeX;
-	const UINT dispatchY = (workItemCountY + threadGroupSizeY - 1) / threadGroupSizeY;
-	const UINT dispatchZ = (workItemCountZ + threadGroupSizeZ - 1) / threadGroupSizeZ;
+	// 割り切れない分を1グループ足し、切り上げ前の加算によるオーバーフローを避ける。
+	const UINT dispatchX = workItemCountX / threadGroupSizeX +
+		static_cast<UINT>(workItemCountX % threadGroupSizeX != 0);
+	const UINT dispatchY = workItemCountY / threadGroupSizeY +
+		static_cast<UINT>(workItemCountY % threadGroupSizeY != 0);
+	const UINT dispatchZ = workItemCountZ / threadGroupSizeZ +
+		static_cast<UINT>(workItemCountZ % threadGroupSizeZ != 0);
 	commandList->Dispatch(dispatchX, dispatchY, dispatchZ);
 	if (!uavBarriers.empty()) {
 		commandList->ResourceBarrier(static_cast<UINT>(uavBarriers.size()), uavBarriers.data());
@@ -556,7 +516,7 @@ bool QFE::GRAPHIC::CreateScissorRect(
 
 
 bool QFE::GRAPHIC::SetRenderTarget(
-	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine, const QFE::GRAPHIC::DirectXResourceHandle& depthStencilBufferHandle,
+	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine, QFE::GRAPHIC::DirectXResourceHandle depthStencilBufferHandle,
 	const std::vector<QFE::GRAPHIC::RenderTargetHandle>& renderTargets) {
 	if (!IsRenderEngineReady(graphicEngine)) {
 		return false;
@@ -596,9 +556,9 @@ bool QFE::GRAPHIC::SetRenderTarget(
 }
 
 bool QFE::GRAPHIC::DrawGraphicPSO(
-	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine, const QFE::GRAPHIC::PSOHandle& psoHandle,
-	const QFE::GRAPHIC::ViewPortHandle& viewportHandle, const QFE::GRAPHIC::ScissorRectHandle& scissorRectHandle,
-	const QFE::GRAPHIC::DirectXResourceHandle& vertexBufferHandle, const std::vector<QFE::GRAPHIC::DirectXResourceHandle>& rootResources,
+	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine, QFE::GRAPHIC::PSOHandle psoHandle,
+	QFE::GRAPHIC::ViewPortHandle viewportHandle, QFE::GRAPHIC::ScissorRectHandle scissorRectHandle,
+	QFE::GRAPHIC::DirectXResourceHandle vertexBufferHandle, const std::vector<QFE::GRAPHIC::DirectXResourceHandle>& rootResources,
 	const std::vector<QFE::GRAPHIC::RenderTargetHandle>& renderTargets,
 	uint32_t instanceCount, uint32_t startInstanceLocation) {
 	if (!IsRenderEngineReady(graphicEngine)) {
@@ -692,9 +652,9 @@ bool QFE::GRAPHIC::DrawGraphicPSO(
 }
 
 bool QFE::GRAPHIC::DrawGraphicPSO(
-	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine, const QFE::GRAPHIC::PSOHandle& psoHandle,
-	const QFE::GRAPHIC::ViewPortHandle& viewportHandle, const QFE::GRAPHIC::ScissorRectHandle& scissorRectHandle,
-	const QFE::GRAPHIC::DirectXResourceHandle& vertexBufferHandle, const std::vector<QFE::GRAPHIC::DirectXResourceHandle>& rootResources,
+	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine, QFE::GRAPHIC::PSOHandle psoHandle,
+	QFE::GRAPHIC::ViewPortHandle viewportHandle, QFE::GRAPHIC::ScissorRectHandle scissorRectHandle,
+	QFE::GRAPHIC::DirectXResourceHandle vertexBufferHandle, const std::vector<QFE::GRAPHIC::DirectXResourceHandle>& rootResources,
 	const std::vector<QFE::GRAPHIC::RenderTargetHandle>& renderTargets, const std::vector<D3D12_ROOT_PARAMETER_TYPE>& rootParameterTypes) {
 	if (!IsRenderEngineReady(graphicEngine)) {
 		return false;
@@ -767,9 +727,9 @@ bool QFE::GRAPHIC::DrawGraphicPSO(
 }
 
 bool QFE::GRAPHIC::DrawGraphicPSO(
-	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine, const QFE::GRAPHIC::PSOHandle& psoHandle,
-	const QFE::GRAPHIC::ViewPortHandle& viewportHandle, const QFE::GRAPHIC::ScissorRectHandle& scissorRectHandle,
-	const QFE::GRAPHIC::DirectXResourceHandle& vertexBufferHandle, const QFE::GRAPHIC::DirectXResourceHandle& indexBufferHandle,
+	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine, QFE::GRAPHIC::PSOHandle psoHandle,
+	QFE::GRAPHIC::ViewPortHandle viewportHandle, QFE::GRAPHIC::ScissorRectHandle scissorRectHandle,
+	QFE::GRAPHIC::DirectXResourceHandle vertexBufferHandle, QFE::GRAPHIC::DirectXResourceHandle indexBufferHandle,
 	std::span<const QFE::GRAPHIC::DirectXResourceHandle> rootResources, const std::vector<QFE::GRAPHIC::RenderTargetHandle>& renderTargets,
 	std::span<const D3D12_ROOT_PARAMETER_TYPE> rootParameterTypes, DirectXResourceHandle depthTarget) {
 	// 呼び出し側のモデル個別の CBV とテクスチャを、ルートパラメーターの順で受け取る。

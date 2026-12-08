@@ -23,10 +23,11 @@ namespace QFE::MATH {
 		Vector4& operator*=(const Vector4& other) { x *= other.x; y *= other.y; z *= other.z; w *= other.w; return *this; }
 		Vector4& operator/=(const Vector4& other) { x /= other.x; y /= other.y; z /= other.z; w /= other.w; return *this; }
 
-		Vector4 operator+(const float& other) const { return { x + other,y + other,z + other , w + other }; };
-		Vector4 operator-(const float& other) const { return { x - other,y - other,z - other , w - other }; };
-		Vector4 operator/(const float& other) const { return { x / other,y / other,z / other , w / other }; };
-		Vector4 operator*(const float& other) const { return { x * other,y * other,z * other , w * other }; };
+		/// スカラー演算では単一の float を値で受け取る。
+		Vector4 operator+(float other) const { return { x + other,y + other,z + other , w + other }; };
+		Vector4 operator-(float other) const { return { x - other,y - other,z - other , w - other }; };
+		Vector4 operator/(float other) const { return { x / other,y / other,z / other , w / other }; };
+		Vector4 operator*(float other) const { return { x * other,y * other,z * other , w * other }; };
 
 	public:
 		/// <summary>

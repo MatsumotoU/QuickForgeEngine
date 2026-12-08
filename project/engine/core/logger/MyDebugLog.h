@@ -80,7 +80,8 @@ namespace QFE {
 
 	/// @brief ログを出力する関数. 最適化オフのときのみ有効.
 	/// これ自体を呼び出すときは、QFE_LOGマクロを使用してください.ifdefを毎度書く必要がなくなります.
-	void DebugLog(const std::string& message, const LogLevel& logLevel = LogLevel::EngineInfo, const std::source_location& location = std::source_location::current());
+	/// ログレベルは値、メッセージと呼び出し位置は参照で受け取る。
+	void DebugLog(const std::string& message, LogLevel logLevel = LogLevel::EngineInfo, const std::source_location& location = std::source_location::current());
 
 	/// @brief C#側から呼び出すためのログ出力関数. 最適化オフのときのみ有効.
 	void DebugLogCsharp(const std::string& message);

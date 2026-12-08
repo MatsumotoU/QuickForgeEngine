@@ -4,7 +4,7 @@
 #include <unordered_set>
 #include <utility>
 
-QFE::EDITOR::AddSavedEntitiesCommand::AddSavedEntitiesCommand(SCENE::SceneManager* scene, std::string path, QFE::MATH::Vector3 origin)
+QFE::EDITOR::AddSavedEntitiesCommand::AddSavedEntitiesCommand(SCENE::SceneManager* scene, std::string path, const QFE::MATH::Vector3& origin)
 	: scene_(scene), path_(std::move(path)), origin_(origin) {}
 
 void QFE::EDITOR::AddSavedEntitiesCommand::Execute() {

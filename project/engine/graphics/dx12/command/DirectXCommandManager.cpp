@@ -25,7 +25,7 @@ void DirectXCommandManager::ExecuteCommandList() {
 	}
 }
 
-ID3D12GraphicsCommandList* DirectXCommandManager::GetCommandList(const D3D12_COMMAND_LIST_TYPE& type) const {
+ID3D12GraphicsCommandList* DirectXCommandManager::GetCommandList(D3D12_COMMAND_LIST_TYPE type) const {
 	for (auto& executor : commandExecutors_) {
 		if (executor.GetCommandType() == type) {
 			return executor.GetCommandList();
@@ -36,7 +36,7 @@ ID3D12GraphicsCommandList* DirectXCommandManager::GetCommandList(const D3D12_COM
 	return nullptr;
 }
 
-ID3D12CommandQueue* DirectXCommandManager::GetCommandQueue(const D3D12_COMMAND_LIST_TYPE& type) const {
+ID3D12CommandQueue* DirectXCommandManager::GetCommandQueue(D3D12_COMMAND_LIST_TYPE type) const {
 	for (auto& executor : commandExecutors_) {
 		if (executor.GetCommandType() == type) {
 			return executor.GetCommandQueue();

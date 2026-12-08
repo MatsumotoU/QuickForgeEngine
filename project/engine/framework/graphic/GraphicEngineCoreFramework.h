@@ -76,8 +76,9 @@ namespace QFE::FRAMEWORK {
 	/// @param material x はメタリック、y は滑らかさ、z は影を受けるか、w は影を落とすか。影フラグは正の値で有効。
 	/// @details カメラ未指定のフレームはビュー射影に単位行列を使う。
 	/// @return 依頼を受け付けた場合は true。実際の描画は EnginePostDraw で行う。
+	/// 変換と材質は参照で受け取り、描画コマンドに必要な値だけを保存する。
 	bool DrawModel(
 		QFE::GRAPHIC::IGraphicEngine* graphicEngine, MeshHandle meshHandle,
-		QFE::MATH::EulerTransform transform, QFE::MATH::Vector4 color,
-		TextureHandle textureHandle, QFE::MATH::Vector4 material);
+		const QFE::MATH::EulerTransform& transform, const QFE::MATH::Vector4& color,
+		TextureHandle textureHandle, const QFE::MATH::Vector4& material);
 }

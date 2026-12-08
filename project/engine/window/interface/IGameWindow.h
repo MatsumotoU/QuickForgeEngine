@@ -8,10 +8,8 @@ namespace QFE::WINDOW {
 	public:
 		IGameWindow() = default;
 		virtual ~IGameWindow() = default;
-		/// <summary>
-		/// ウィンドウの初期匁E
-		/// </summary>
-		virtual void Initialize(const uint32_t& width, const uint32_t& height, const std::string& windowName) = 0;
+		/// @brief 指定の幅、高さ、名前でウィンドウを初期化する。
+		virtual void Initialize(uint32_t width, uint32_t height, const std::string& windowName) = 0;
 		/// <summary>
 		/// ウィンドウの更新処琁E
 		/// </summary>

@@ -20,7 +20,7 @@ void InputLayout::CreatePrimitivePresetInputLayout() {
 	CreateInputElementDesc("TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, D3D12_APPEND_ALIGNED_ELEMENT);
 }
 
-void InputLayout::CreateInputElementDesc(const std::string& semanticName, const UINT& semanticIndex, const DXGI_FORMAT& format, const UINT& alignedByteOffset) {
+void InputLayout::CreateInputElementDesc(const std::string& semanticName, UINT semanticIndex, DXGI_FORMAT format, UINT alignedByteOffset) {
 	D3D12_INPUT_ELEMENT_DESC inputElementDescs{};
 	inputElementDescs_.push_back(inputElementDescs);
 	int32_t index = static_cast<int32_t>(inputElementDescs_.size()) - 1;

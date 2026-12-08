@@ -15,7 +15,7 @@
 #include <filesystem>
 
 QFE::EDITOR::CreateEntityCommand::CreateEntityCommand(std::string entityName,
-	QFE::MATH::Vector3 position, EntityManager* entityManager, std::string modelName, bool createSprite, bool createSkyBox,
+	const QFE::MATH::Vector3& position, EntityManager* entityManager, std::string modelName, bool createSprite, bool createSkyBox,
 	std::string spriteTextureName) :
 		entityManager_(entityManager), entityId_(UINT32_MAX),
 		entityName_(std::move(entityName)), modelName_(std::move(modelName)),

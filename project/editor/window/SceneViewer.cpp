@@ -136,7 +136,8 @@ namespace {
 	}
 	class PaintCommand final : public QFE::EDITOR::IEditorCommand {
 	public:
-		PaintCommand(QFE::SCENE::SceneManager* scene, std::string path, Vector3 origin, bool entity,
+		/// 配置原点はコマンドの実行に備えて保持する。
+		PaintCommand(QFE::SCENE::SceneManager* scene, std::string path, const Vector3& origin, bool entity,
 			bool overrideGroup, std::string hierarchyGroup)
 			: scene_(scene), path_(std::move(path)), origin_(origin), entity_(entity),
 			overrideGroup_(overrideGroup), hierarchyGroup_(std::move(hierarchyGroup)) {}

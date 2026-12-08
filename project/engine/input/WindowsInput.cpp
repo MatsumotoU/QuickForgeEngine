@@ -8,7 +8,7 @@
 namespace QFE::INPUT {
 
 	/** @brief 初期化 */
-	void WindowsInput::Initialize(const HWND& hwnd, const HINSTANCE& hInstance) {
+	void WindowsInput::Initialize(HWND hwnd, HINSTANCE hInstance) {
 		keyConfig_.Initialize();
 		directInputManager_.Initialize(hwnd, hInstance);
 	}

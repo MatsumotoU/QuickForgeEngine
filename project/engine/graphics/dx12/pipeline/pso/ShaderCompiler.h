@@ -24,6 +24,9 @@ namespace QFE::GRAPHIC {
 		IDxcBlob* ForceCompileShader(const std::wstring& filePath, const wchar_t* profile);
 
 	private:
+		/// @brief キャッシュに触れず、DXC でシェーダーをコンパイルする。
+		Microsoft::WRL::ComPtr<IDxcBlob> CompileShaderBlob(const std::wstring& filePath, const wchar_t* profile);
+
 		std::map<std::wstring, Microsoft::WRL::ComPtr<IDxcBlob>> dxcBlobMap_;
 		CompilerDevice dxcDevice_;// dxcデバイス
 	};

@@ -29,9 +29,9 @@ namespace QFE::WINDOW {
 		 * @brief ウィンドウの初期化と生成
 		 * @param width ウィンドウの横幅
 		 * @param height ウィンドウの縦幅
-		 * @param windowName ウィンドウのタイトル
+		 * @param windowName UTF-8 のタイトル。初期化時に UTF-16 に変換して保持する。
 		 */
-		void Initialize(const uint32_t& width, const uint32_t& height, const std::string& windowName)override;
+		void Initialize(uint32_t width, uint32_t height, const std::string& windowName) override;
     
 		/** @brief ウィンドウの更新（メッセージ処理など） */
 		void Update()override;

@@ -23,7 +23,8 @@ namespace QFE::GRAPHIC {
 		void CreateDubleBuffering();
 
 		void Present();
-		void AssignDescriptorHandles(const D3D12_CPU_DESCRIPTOR_HANDLE& rtvHandle, uint32_t index);
+		/// ディスクリプタの位置を表すハンドルを値で受け取り、指定位置に保持する。
+		void AssignDescriptorHandles(D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle, uint32_t index);
 		bool CheckBackBufferViews() const;
 
 	private:

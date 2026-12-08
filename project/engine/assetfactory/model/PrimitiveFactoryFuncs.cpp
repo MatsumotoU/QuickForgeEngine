@@ -152,16 +152,7 @@ std::vector<MeshVertexData> CreateBox(bool invertFace) {
 	boxMesh[35].position = { 0.5f, -0.5f,  0.5f, 1.0f }; boxMesh[35].texcoord = { 1.0f, 1.0f }; boxMesh[35].normal = { 0.0f, -1.0f, 0.0f };
 
 	// 面を反転させるかどうかの処理
-	if (invertFace) {
-		// 法線を反転させる
-		for (size_t i = 0; i < boxMesh.size(); ++i) {
-			boxMesh[i].normal = -boxMesh[i].normal;
-		}
-		// 頂点の順序を反転させる
-		for (size_t i = 0; i < boxMesh.size(); i += 3) {
-			std::swap(boxMesh[i], boxMesh[i + 2]);
-		}
-	}
+	ApplyFaceDirection(boxMesh, invertFace);
 
 	return boxMesh;
 }
@@ -208,16 +199,7 @@ std::vector<MeshVertexData> CreateRing(float innerRadius, float outerRadius, uin
 	}
 
 	// 面を反転させるかどうかの処理
-	if (invertFace) {
-		// 法線を反転させる
-		for (size_t i = 0; i < ringMesh.size(); ++i) {
-			ringMesh[i].normal = -ringMesh[i].normal;
-		}
-		// 頂点の順序を反転させる
-		for (size_t i = 0; i < ringMesh.size(); i += 3) {
-			std::swap(ringMesh[i], ringMesh[i + 2]);
-		}
-	}
+	ApplyFaceDirection(ringMesh, invertFace);
 
 	return ringMesh;
 }
@@ -304,17 +286,8 @@ std::vector<MeshVertexData> CreateCylinder(float radius, float height, uint32_t 
 		cylinderMesh[offset + 11] = botNext;
 	}
 
-	// --- 面を反転させるかどうかの処理（リングの実装と完全同一） ---
-	if (invertFace) {
-		// 法線を反転させる
-		for (size_t i = 0; i < cylinderMesh.size(); ++i) {
-			cylinderMesh[i].normal = { -cylinderMesh[i].normal.x, -cylinderMesh[i].normal.y, -cylinderMesh[i].normal.z };
-		}
-		// 頂点の順序を反転させる（巻き順を時計回りに）
-		for (size_t i = 0; i < cylinderMesh.size(); i += 3) {
-			std::swap(cylinderMesh[i], cylinderMesh[i + 2]);
-		}
-	}
+	// 他の形状と同じ手順で、法線と頂点の巻き順を反転できるようにする。
+	ApplyFaceDirection(cylinderMesh, invertFace);
 
 	return cylinderMesh;
 }

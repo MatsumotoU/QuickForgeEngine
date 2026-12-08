@@ -109,21 +109,22 @@ namespace QFE::MATH {
 		/// </summary>
 		/// <param name="radian">ラジアン</param>
 		/// <returns>計算結果</returns>
-		[[nodiscard]] static Matrix4x4 MakeRotateXMatrix(const float& radian);
+		/// 角度のような単一の float は値で受け取る。
+		[[nodiscard]] static Matrix4x4 MakeRotateXMatrix(float radian);
 
 		/// <summary>
 		/// 数学演算を行う。
 		/// </summary>
 		/// <param name="radian">ラジアン</param>
 		/// <returns>計算結果</returns>
-		[[nodiscard]] static Matrix4x4 MakeRotateYMatrix(const float& radian);
+		[[nodiscard]] static Matrix4x4 MakeRotateYMatrix(float radian);
 
 		/// <summary>
 		/// 数学演算を行う。
 		/// </summary>
 		/// <param name="radian">ラジアン</param>
 		/// <returns>計算結果</returns>
-		[[nodiscard]] static Matrix4x4 MakeRotateZMatrix(const float& radian);
+		[[nodiscard]] static Matrix4x4 MakeRotateZMatrix(float radian);
 
 		/// <summary>
 		/// 3次元の回転行列を作成する
@@ -168,7 +169,7 @@ namespace QFE::MATH {
 		/// <param name="nearClip">近平面への距離</param>
 		/// <param name="farClip">遠平面への距離</param>
 		/// <returns>計算結果</returns>
-		[[nodiscard]] static Matrix4x4 MakePerspectiveFovMatrix(const float& fovY, const float& aspectRatio, const float& nearClip, const float& farClip);
+		[[nodiscard]] static Matrix4x4 MakePerspectiveFovMatrix(float fovY, float aspectRatio, float nearClip, float farClip);
 
 		/// <summary>
 		/// 数学演算を行う。
@@ -180,19 +181,19 @@ namespace QFE::MATH {
 		/// <param name="nearClip">近平面への距離</param>
 		/// <param name="farClip">遠平面への距離</param>
 		/// <returns>計算結果</returns>
-		[[nodiscard]] static Matrix4x4 MakeOrthographicMatrix(const float& left, const float& top, const float& right, const float& bottom, const float& nearClip, const float& farClip);
+		[[nodiscard]] static Matrix4x4 MakeOrthographicMatrix(float left, float top, float right, float bottom, float nearClip, float farClip);
 
 		/// <summary>
 		/// 数学演算を行う。
 		/// </summary>
 		/// <param name="left">画面の左端</param>
 		/// <param name="top">画面の上端</param>
-		/// <param name="width">画面の横幁E/param>
-		/// <param name="heigh">画面の縦幁E/param>
+		/// <param name="width">画面の幅</param>
+		/// <param name="height">画面の高さ</param>
 		/// <param name="minDepth">最小深度値</param>
 		/// <param name="maxDepth">最大深度値</param>
 		/// <returns>計算結果</returns>
-		[[nodiscard]] static Matrix4x4 MakeViewportMatrix(const float& left, const float& top, const float& width, const float& heigh, const float& minDepth, const float& maxDepth);
+		[[nodiscard]] static Matrix4x4 MakeViewportMatrix(float left, float top, float width, float height, float minDepth, float maxDepth);
 	};
 
 }

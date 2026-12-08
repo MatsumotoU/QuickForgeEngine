@@ -13,9 +13,10 @@ namespace QFE::GRAPHIC {
 		void ExecuteCommandList();
 
 		/// @brief コマンドリストを取得します。Direct, Compute, Copyタイプのコマンドリストでのみ有効です。
-		ID3D12GraphicsCommandList* GetCommandList(const D3D12_COMMAND_LIST_TYPE& type) const;
+		/// コマンドリストの種類を表す列挙型は値で受け取る。
+		ID3D12GraphicsCommandList* GetCommandList(D3D12_COMMAND_LIST_TYPE type) const;
 		/// @brief コマンドキューを取得します。Direct, Compute, Copyタイプのコマンドキューでのみ有効です。
-		ID3D12CommandQueue* GetCommandQueue(const D3D12_COMMAND_LIST_TYPE& type) const;
+		ID3D12CommandQueue* GetCommandQueue(D3D12_COMMAND_LIST_TYPE type) const;
 
 	private:
 		inline static const uint32_t kCommandExecutorCount_ = 1;

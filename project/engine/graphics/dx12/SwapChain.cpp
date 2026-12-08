@@ -81,7 +81,7 @@ void SwapChain::Present() {
 	static_cast<void>(hr);
 }
 
-void SwapChain::AssignDescriptorHandles(const D3D12_CPU_DESCRIPTOR_HANDLE& rtvHandle, uint32_t index) {
+void SwapChain::AssignDescriptorHandles(D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle, uint32_t index) {
 #ifdef QFE_OPTIMIZE_OFF
 	DebugLog(std::format("Add DescriptorHandles to SwapChain: {}", index));
 #endif // QFE_OPTIMIZE_OFF

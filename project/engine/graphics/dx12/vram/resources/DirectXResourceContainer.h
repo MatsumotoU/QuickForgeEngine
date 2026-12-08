@@ -4,7 +4,7 @@
 
 #include "graphics/dx12/vram/descriptors/ViewTypeFlags.h"
 #include <functional>
-// UploadResourceの引数でD3D12_RESOURCE_DESCを使うために必要
+// UploadResource の引数で使用する D3D12_SUBRESOURCE_DATA を定義する。
 #include "DirectXTex/d3dx12.h"
 
 #include "graphics/dx12/GraphicEngineHandleTypes.h"
@@ -34,7 +34,8 @@ namespace QFE::GRAPHIC {
 	class DirectXResourceContainer final {
 	public:
 		/// @brief DirectX12のリソースをまとめて管理するクラスを初期化します。
-		void Initialize(DirectXResourceContainerInitializeInfo initializeInfo);
+		/// 初期化情報はメンバへコピーして保持する。
+		void Initialize(const DirectXResourceContainerInitializeInfo& initializeInfo);
 		/// @brief アップロードするのに使ったリソースを全て解放します。
 		void EndFrame();
 
@@ -65,14 +66,16 @@ namespace QFE::GRAPHIC {
 		void MapResource(DirectXResourceHandle handle, UINT subresource = 0, const D3D12_RANGE* readRange = nullptr);
 		
 		/// @brief リソースのビューを生成します
-		void CreateResourceView(DirectXResourceHandle handle, CreateViewInfo createViewInfo);
+		/// ビュー記述子はビューの生成中だけ参照する。
+		void CreateResourceView(DirectXResourceHandle handle, const CreateViewInfo& createViewInfo);
 
 		/// @brief テクスチャ用のビューを生成します。連続的な配置をするための関数
 		bool CreateTextureResourceView(DirectXResourceHandle handle, const D3D12_SHADER_RESOURCE_VIEW_DESC& srvDesc);
 
 		/// @brief リソースをGPUにアップロードします
+		/// サブリソースの配列はアップロードの呼び出し中だけ参照する。
 		void UploadResource(
-			DirectXResourceHandle handle, std::vector<D3D12_SUBRESOURCE_DATA> subresources,
+			DirectXResourceHandle handle, const std::vector<D3D12_SUBRESOURCE_DATA>& subresources,
 			ID3D12Device* device, ID3D12GraphicsCommandList* commandList);
 
 		/// @brief あるハンドルがあるビュータイプのリソースを持っているか

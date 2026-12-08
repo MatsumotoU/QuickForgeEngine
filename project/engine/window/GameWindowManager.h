@@ -35,9 +35,9 @@ namespace QFE::WINDOW {
 		 * @brief 新しいウィンドウを追加
 		 * @param width 横幅
 		 * @param height 縦幅
-		 * @param windowName ウィンドウ名
+		 * @param windowName 初期化するウィンドウに渡す名前。
 		 */
-		void AddWindow(const uint32_t& width, const uint32_t& height, const std::string& windowName) override;
+		void AddWindow(uint32_t width, uint32_t height, const std::string& windowName) override;
 
 		/** @brief いずれかのウィンドウがアクティブかどうかを判定 */
 		bool IsWindowActive() const override;
@@ -49,7 +49,7 @@ namespace QFE::WINDOW {
 		 * @param windowName 対象のウィンドウ名
 		 * @return HWND ウィンドウハンドル
 		 */
-		HWND GetWindow(const std::string windowName) const;
+		HWND GetWindow(const std::string& windowName) const;
 
 		/** @brief 最初に追加されたメインウィンドウのハンドルを取得 */
 		HWND GetMainWindow() const;

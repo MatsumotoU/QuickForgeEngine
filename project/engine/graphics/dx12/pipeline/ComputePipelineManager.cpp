@@ -10,7 +10,7 @@ namespace {
 	const std::string kCSFilePath = "engine/resources/shaders/cs/";
 }
 
-void ComputePipelineManager::Initialize(ComputePipelineManagerInitializeInfo initializeInfo) {
+void ComputePipelineManager::Initialize(const ComputePipelineManagerInitializeInfo& initializeInfo) {
 	initializeInfo_ = initializeInfo;
 }
 
@@ -55,7 +55,7 @@ ComputePSOHandle ComputePipelineManager::GenerateComputePipelineStateObject(cons
 	return static_cast<ComputePSOHandle>(handle);
 }
 
-ID3D12RootSignature* QFE::GRAPHIC::ComputePipelineManager::GetRootSignature(const ComputePSOHandle& handle) const {
+ID3D12RootSignature* QFE::GRAPHIC::ComputePipelineManager::GetRootSignature(ComputePSOHandle handle) const {
 	if(!computePSOs_.Contains(static_cast<uint32_t>(handle))) {
 		QFE_LOG(std::format("ComputePSOHandle {} is invalid. Cannot retrieve root signature.", static_cast<uint32_t>(handle)));
 		assert(false && "Invalid ComputePSOHandle.");
@@ -64,7 +64,7 @@ ID3D12RootSignature* QFE::GRAPHIC::ComputePipelineManager::GetRootSignature(cons
 	return computePSOs_.at(static_cast<uint32_t>(handle))->GetRootSignature();
 }
 
-ID3D12PipelineState* QFE::GRAPHIC::ComputePipelineManager::GetPipelineState(const ComputePSOHandle& handle) const {
+ID3D12PipelineState* QFE::GRAPHIC::ComputePipelineManager::GetPipelineState(ComputePSOHandle handle) const {
 	if(!computePSOs_.Contains(static_cast<uint32_t>(handle))) {
 		QFE_LOG(std::format("ComputePSOHandle {} is invalid. Cannot retrieve pipeline state.", static_cast<uint32_t>(handle)));
 		assert(false && "Invalid ComputePSOHandle.");
@@ -73,7 +73,7 @@ ID3D12PipelineState* QFE::GRAPHIC::ComputePipelineManager::GetPipelineState(cons
 	return computePSOs_.at(static_cast<uint32_t>(handle))->GetPipelineState();
 }
 
-std::vector<D3D12_ROOT_PARAMETER_TYPE> QFE::GRAPHIC::ComputePipelineManager::GetRootParameterTypes(const ComputePSOHandle& handle) const {
+std::vector<D3D12_ROOT_PARAMETER_TYPE> QFE::GRAPHIC::ComputePipelineManager::GetRootParameterTypes(ComputePSOHandle handle) const {
 	if(!computePSOs_.Contains(static_cast<uint32_t>(handle))) {
 		QFE_LOG(std::format("ComputePSOHandle {} is invalid. Cannot retrieve root parameter types.", static_cast<uint32_t>(handle)));
 		assert(false && "Invalid ComputePSOHandle.");
@@ -82,7 +82,7 @@ std::vector<D3D12_ROOT_PARAMETER_TYPE> QFE::GRAPHIC::ComputePipelineManager::Get
 	return computePSOs_.at(static_cast<uint32_t>(handle))->GetRootParameter().GetRootParameterTypes();
 }
 
-std::vector<ViewTypeFlags> QFE::GRAPHIC::ComputePipelineManager::GetRootParameterViewTypes(const ComputePSOHandle& handle) const {
+std::vector<ViewTypeFlags> QFE::GRAPHIC::ComputePipelineManager::GetRootParameterViewTypes(ComputePSOHandle handle) const {
 	if (!computePSOs_.Contains(static_cast<uint32_t>(handle))) {
 		QFE_LOG(std::format("ComputePSOHandle {} is invalid. Cannot retrieve root parameter view types.", static_cast<uint32_t>(handle)));
 		return {};
@@ -90,7 +90,7 @@ std::vector<ViewTypeFlags> QFE::GRAPHIC::ComputePipelineManager::GetRootParamete
 	return computePSOs_.at(static_cast<uint32_t>(handle))->GetRootParameter().GetRootParameterViewTypes();
 }
 
-bool ComputePipelineManager::GetThreadGroupSize(const ComputePSOHandle& handle, UINT& sizeX, UINT& sizeY, UINT& sizeZ) const {
+bool ComputePipelineManager::GetThreadGroupSize(ComputePSOHandle handle, UINT& sizeX, UINT& sizeY, UINT& sizeZ) const {
 	if(!computePSOs_.Contains(static_cast<uint32_t>(handle))) {
 		QFE_LOG(std::format("ComputePSOHandle {} is invalid. Cannot retrieve thread group size.", static_cast<uint32_t>(handle)));
 		assert(false && "Invalid ComputePSOHandle.");

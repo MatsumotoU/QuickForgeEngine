@@ -28,10 +28,11 @@ namespace QFE::MATH {
 
 		bool operator==(const Vector3& other) const = default;
 
-		Vector3 operator+(const float& other) const { return { x + other,y + other,z + other }; };
-		Vector3 operator-(const float& other) const { return { x - other,y - other,z - other }; };
-		Vector3 operator/(const float& other) const { return { x / other,y / other,z / other }; };
-		Vector3 operator*(const float& other) const { return { x * other,y * other,z * other }; };
+		/// スカラー演算では単一の float を値で受け取る。
+		Vector3 operator+(float other) const { return { x + other,y + other,z + other }; };
+		Vector3 operator-(float other) const { return { x - other,y - other,z - other }; };
+		Vector3 operator/(float other) const { return { x / other,y / other,z / other }; };
+		Vector3 operator*(float other) const { return { x * other,y * other,z * other }; };
 
 	public:
 		[[nodiscard]] static Vector3 Zero();

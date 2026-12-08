@@ -59,7 +59,7 @@ bool QFE::GRAPHIC::GetBlackCubeMapTextureHandle(
 	return true;
 }
 
-bool QFE::GRAPHIC::UAVBarrierTransition(QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine, const QFE::GRAPHIC::DirectXResourceHandle& resourceHandle) {
+bool QFE::GRAPHIC::UAVBarrierTransition(QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine, QFE::GRAPHIC::DirectXResourceHandle resourceHandle) {
 	if (!IsResourceEngineReady(graphicEngine)) {
 		return false;
 	}
@@ -220,7 +220,7 @@ bool QFE::GRAPHIC::CreateObject3dGBufferRootResources(
 
 bool QFE::GRAPHIC::TransitionResourceToState(
 	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine,
-	const QFE::GRAPHIC::DirectXResourceHandle& resourceHandle,
+	QFE::GRAPHIC::DirectXResourceHandle resourceHandle,
 	D3D12_RESOURCE_STATES newState) {
 	if (!IsResourceEngineReady(graphicEngine)) {
 		return false;
@@ -348,7 +348,7 @@ bool QFE::GRAPHIC::CreateReadWriteStructuredBuffer(
 }
 
 void QFE::GRAPHIC::UpdateObject3dWVPMatrix(
-	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine, const QFE::GRAPHIC::DirectXResourceHandle& transformMatrixBufferHandle,
+	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine, QFE::GRAPHIC::DirectXResourceHandle transformMatrixBufferHandle,
 	const QFE::MATH::EulerTransform& transform, const QFE::MATH::Matrix4x4& viewProjectionMatrix) {
 	UpdateObject3dWVPMatrix(
 		graphicEngine,
@@ -358,7 +358,7 @@ void QFE::GRAPHIC::UpdateObject3dWVPMatrix(
 }
 
 void QFE::GRAPHIC::UpdateObject3dWVPMatrix(
-	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine, const QFE::GRAPHIC::DirectXResourceHandle& transformMatrixBufferHandle,
+	QFE::GRAPHIC::D3D12GraphicEngine* graphicEngine, QFE::GRAPHIC::DirectXResourceHandle transformMatrixBufferHandle,
 	const QFE::MATH::Matrix4x4& worldMatrix, const QFE::MATH::Matrix4x4& viewProjectionMatrix) {
 	if (!IsResourceEngineReady(graphicEngine)) {
 		return;

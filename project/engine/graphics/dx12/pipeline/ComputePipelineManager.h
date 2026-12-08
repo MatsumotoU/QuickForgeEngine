@@ -36,22 +36,24 @@ namespace QFE::GRAPHIC {
 		ComputePipelineManager();
 
 		/// @brief 初期化処理
-		void Initialize(ComputePipelineManagerInitializeInfo initializeInfo);
+		/// 初期化情報はメンバへコピーして保持する。
+		void Initialize(const ComputePipelineManagerInitializeInfo& initializeInfo);
 
 		/// @brief コンピュートパイプラインステートオブジェクトを生成します
 		ComputePSOHandle GenerateComputePipelineStateObject(
 			const std::string& csDirPath, const std::string& csFileName);
 
 		/// @brief コンピュートパイプラインステートオブジェクトを取得します
-		ID3D12RootSignature* GetRootSignature(const ComputePSOHandle& handle) const;
+		/// コンピュート PSO のハンドルは値で受け取る。
+		ID3D12RootSignature* GetRootSignature(ComputePSOHandle handle) const;
 		/// @brief コンピュートパイプラインステートオブジェクトを取得します
-		ID3D12PipelineState* GetPipelineState(const ComputePSOHandle& handle) const;
+		ID3D12PipelineState* GetPipelineState(ComputePSOHandle handle) const;
 		/// @brief コンピュートパイプラインステートオブジェクトのルートパラメータタイプを取得します
-		std::vector<D3D12_ROOT_PARAMETER_TYPE> GetRootParameterTypes(const ComputePSOHandle& handle) const;
+		std::vector<D3D12_ROOT_PARAMETER_TYPE> GetRootParameterTypes(ComputePSOHandle handle) const;
 		/// @brief コンピュートパイプラインの各ルートパラメータが要求するビュータイプを取得します
-		std::vector<ViewTypeFlags> GetRootParameterViewTypes(const ComputePSOHandle& handle) const;
+		std::vector<ViewTypeFlags> GetRootParameterViewTypes(ComputePSOHandle handle) const;
 		/// @brief コンピュートパイプラインステートオブジェクトのスレッドグループサイズを取得します
-		bool GetThreadGroupSize(const ComputePSOHandle& handle, UINT& sizeX, UINT& sizeY, UINT& sizeZ) const;
+		bool GetThreadGroupSize(ComputePSOHandle handle, UINT& sizeX, UINT& sizeY, UINT& sizeZ) const;
 
 		/// @brief ビルトインのコンピュートパイプラインステートオブジェクトを生成します
 		void CreateBuiltInComputePSOs();

@@ -59,10 +59,12 @@ Quaternion Quaternion::Multiply(const Quaternion& lhs, const Quaternion& rhs) {
 
 	Vector3 lhsImaginary = lhs.ImaginaryPart();
 	Vector3 rhsImaginary = rhs.ImaginaryPart();
+	// 各成分で使う外積は一度だけ求める。
+	const Vector3 cross = Vector3::Cross(lhsImaginary, rhsImaginary);
 
-	result.q.x = Vector3::Cross(lhsImaginary, rhsImaginary).x + lhsImaginary.x * rhs.q.w + rhsImaginary.x * lhs.q.w;
-	result.q.y = Vector3::Cross(lhsImaginary, rhsImaginary).y + lhsImaginary.y * rhs.q.w + rhsImaginary.y * lhs.q.w;
-	result.q.z = Vector3::Cross(lhsImaginary, rhsImaginary).z + lhsImaginary.z * rhs.q.w + rhsImaginary.z * lhs.q.w;
+	result.q.x = cross.x + lhsImaginary.x * rhs.q.w + rhsImaginary.x * lhs.q.w;
+	result.q.y = cross.y + lhsImaginary.y * rhs.q.w + rhsImaginary.y * lhs.q.w;
+	result.q.z = cross.z + lhsImaginary.z * rhs.q.w + rhsImaginary.z * lhs.q.w;
 	result.q.w = lhs.q.w * rhs.q.w - Vector3::Dot(lhsImaginary, rhsImaginary);
 
 	return result;
@@ -75,30 +77,18 @@ Quaternion Quaternion::IdentityQuaternion() {
 }
 
 Quaternion Quaternion::ConjugationQuaternion(const Quaternion& quaternion) {
-	Quaternion result{};
-
-	result.q.x = -quaternion.q.x;
-	result.q.y = -quaternion.q.y;
-	result.q.z = -quaternion.q.z;
-	result.q.w = quaternion.q.w;
-
-	return result;
+	// 静的版とメンバ版で同じ計算を使う。
+	return quaternion.Conjugation();
 }
 
 float Quaternion::Norm(const Quaternion& quaternion) {
-	return std::sqrtf(std::powf(quaternion.q.w, 2.0f) + std::powf(quaternion.q.x, 2.0f) + std::powf(quaternion.q.y, 2.0f) + std::powf(quaternion.q.z, 2.0f));
+	// 静的版とメンバ版で同じ計算を使う。
+	return quaternion.Norm();
 }
 
 Quaternion Quaternion::Normalize(const Quaternion& quaternion) {
-	Quaternion result{};
-	float norm = quaternion.Norm();
-	if (norm != 0.0f) {
-		result.q.x = quaternion.q.x / norm;
-		result.q.y = quaternion.q.y / norm;
-		result.q.z = quaternion.q.z / norm;
-		result.q.w = quaternion.q.w / norm;
-	}
-	return result;
+	// 静的版とメンバ版で同じ計算を使う。
+	return quaternion.Normalize();
 }
 
 Quaternion Quaternion::Inverse(const Quaternion& quaternion) {
@@ -142,7 +132,7 @@ Vector3 Quaternion::RotateVector(const Vector3& vector, const Quaternion& quater
 
 	// q * p
 	Quaternion qp = Quaternion::Multiply(quaternion, p);
-	// (q * p) * q^-1
+	// (q * p) に q の共役を掛ける。
 	Quaternion qConj = quaternion.Conjugation();
 	Quaternion rotated = Quaternion::Multiply(qp, qConj);
 

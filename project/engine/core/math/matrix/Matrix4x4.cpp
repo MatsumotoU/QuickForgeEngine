@@ -7,6 +7,7 @@
 #include "math/vector/Vector3.h"
 #include "math/vector/Vector4.h"
 #include "math/transform/Transform.h"
+#include "math/quaternion/Quaternion.h"
 #include <assert.h>
 #include <numbers>
 
@@ -236,229 +237,32 @@ Matrix4x4 Matrix4x4::Transpose() const {
 }
 
 Matrix4x4 Matrix4x4::Inverse(const Matrix4x4& m) {
-	Matrix4x4 result = {};
-
-	float i =
-		+m.m[0][0] * m.m[1][1] * m.m[2][2] * m.m[3][3]
-		+ m.m[0][0] * m.m[1][2] * m.m[2][3] * m.m[3][1]
-		+ m.m[0][0] * m.m[1][3] * m.m[2][1] * m.m[3][2]
-
-		- m.m[0][0] * m.m[1][3] * m.m[2][2] * m.m[3][1]
-		- m.m[0][0] * m.m[1][2] * m.m[2][1] * m.m[3][3]
-		- m.m[0][0] * m.m[1][1] * m.m[2][3] * m.m[3][2]
-
-		- m.m[0][1] * m.m[1][0] * m.m[2][2] * m.m[3][3]
-		- m.m[0][2] * m.m[1][0] * m.m[2][3] * m.m[3][1]
-		- m.m[0][3] * m.m[1][0] * m.m[2][1] * m.m[3][2]
-
-		+ m.m[0][3] * m.m[1][0] * m.m[2][2] * m.m[3][1]
-		+ m.m[0][2] * m.m[1][0] * m.m[2][1] * m.m[3][3]
-		+ m.m[0][1] * m.m[1][0] * m.m[2][3] * m.m[3][2]
-
-		+ m.m[0][1] * m.m[1][2] * m.m[2][0] * m.m[3][3]
-		+ m.m[0][2] * m.m[1][3] * m.m[2][0] * m.m[3][1]
-		+ m.m[0][3] * m.m[1][1] * m.m[2][0] * m.m[3][2]
-
-		- m.m[0][3] * m.m[1][2] * m.m[2][0] * m.m[3][1]
-		- m.m[0][2] * m.m[1][1] * m.m[2][0] * m.m[3][3]
-		- m.m[0][1] * m.m[1][3] * m.m[2][0] * m.m[3][2]
-
-		- m.m[0][1] * m.m[1][2] * m.m[2][3] * m.m[3][0]
-		- m.m[0][2] * m.m[1][3] * m.m[2][1] * m.m[3][0]
-		- m.m[0][3] * m.m[1][1] * m.m[2][2] * m.m[3][0]
-
-		+ m.m[0][3] * m.m[1][2] * m.m[2][1] * m.m[3][0]
-		+ m.m[0][2] * m.m[1][1] * m.m[2][3] * m.m[3][0]
-		+ m.m[0][1] * m.m[1][3] * m.m[2][2] * m.m[3][0];
-
-	// 零除算回避用
-	if (i == 0.0f) {
-		return Matrix4x4::MakeIdentity4x4();
-	}
-
-	result.m[0][0] = (
-		+m.m[1][1] * m.m[2][2] * m.m[3][3]
-		+ m.m[1][2] * m.m[2][3] * m.m[3][1]
-		+ m.m[1][3] * m.m[2][1] * m.m[3][2]
-		- m.m[1][3] * m.m[2][2] * m.m[3][1]
-		- m.m[1][2] * m.m[2][1] * m.m[3][3]
-		- m.m[1][1] * m.m[2][3] * m.m[3][2]
-		) / i;
-	result.m[0][1] = (
-		-m.m[0][1] * m.m[2][2] * m.m[3][3]
-		- m.m[0][2] * m.m[2][3] * m.m[3][1]
-		- m.m[0][3] * m.m[2][1] * m.m[3][2]
-		+ m.m[0][3] * m.m[2][2] * m.m[3][1]
-		+ m.m[0][2] * m.m[2][1] * m.m[3][3]
-		+ m.m[0][1] * m.m[2][3] * m.m[3][2]
-		) / i;
-	result.m[0][2] = (
-		+m.m[0][1] * m.m[1][2] * m.m[3][3]
-		+ m.m[0][2] * m.m[1][3] * m.m[3][1]
-		+ m.m[0][3] * m.m[1][1] * m.m[3][2]
-		- m.m[0][3] * m.m[1][2] * m.m[3][1]
-		- m.m[0][2] * m.m[1][1] * m.m[3][3]
-		- m.m[0][1] * m.m[1][3] * m.m[3][2]
-		) / i;
-	result.m[0][3] = (
-		-m.m[0][1] * m.m[1][2] * m.m[2][3]
-		- m.m[0][2] * m.m[1][3] * m.m[2][1]
-		- m.m[0][3] * m.m[1][1] * m.m[2][2]
-		+ m.m[0][3] * m.m[1][2] * m.m[2][1]
-		+ m.m[0][2] * m.m[1][1] * m.m[2][3]
-		+ m.m[0][1] * m.m[1][3] * m.m[2][2]
-		) / i;
-
-	result.m[1][0] = (
-		-m.m[1][0] * m.m[2][2] * m.m[3][3]
-		- m.m[1][2] * m.m[2][3] * m.m[3][0]
-		- m.m[1][3] * m.m[2][0] * m.m[3][2]
-		+ m.m[1][3] * m.m[2][2] * m.m[3][0]
-		+ m.m[1][2] * m.m[2][0] * m.m[3][3]
-		+ m.m[1][0] * m.m[2][3] * m.m[3][2]
-		) / i;
-	result.m[1][1] = (
-		+m.m[0][0] * m.m[2][2] * m.m[3][3]
-		+ m.m[0][2] * m.m[2][3] * m.m[3][0]
-		+ m.m[0][3] * m.m[2][0] * m.m[3][2]
-		- m.m[0][3] * m.m[2][2] * m.m[3][0]
-		- m.m[0][2] * m.m[2][0] * m.m[3][3]
-		- m.m[0][0] * m.m[2][3] * m.m[3][2]
-		) / i;
-	result.m[1][2] = (
-		-m.m[0][0] * m.m[1][2] * m.m[3][3]
-		- m.m[0][2] * m.m[1][3] * m.m[3][0]
-		- m.m[0][3] * m.m[1][0] * m.m[3][2]
-		+ m.m[0][3] * m.m[1][2] * m.m[3][0]
-		+ m.m[0][2] * m.m[1][0] * m.m[3][3]
-		+ m.m[0][0] * m.m[1][3] * m.m[3][2]
-		) / i;
-	result.m[1][3] = (
-		+m.m[0][0] * m.m[1][2] * m.m[2][3]
-		+ m.m[0][2] * m.m[1][3] * m.m[2][0]
-		+ m.m[0][3] * m.m[1][0] * m.m[2][2]
-		- m.m[0][3] * m.m[1][2] * m.m[2][0]
-		- m.m[0][2] * m.m[1][0] * m.m[2][3]
-		- m.m[0][0] * m.m[1][3] * m.m[2][2]
-		) / i;
-
-	result.m[2][0] = (
-		+m.m[1][0] * m.m[2][1] * m.m[3][3]
-		+ m.m[1][1] * m.m[2][3] * m.m[3][0]
-		+ m.m[1][3] * m.m[2][0] * m.m[3][1]
-		- m.m[1][3] * m.m[2][1] * m.m[3][0]
-		- m.m[1][1] * m.m[2][0] * m.m[3][3]
-		- m.m[1][0] * m.m[2][3] * m.m[3][1]
-		) / i;
-	result.m[2][1] = (
-		-m.m[0][0] * m.m[2][1] * m.m[3][3]
-		- m.m[0][1] * m.m[2][3] * m.m[3][0]
-		- m.m[0][3] * m.m[2][0] * m.m[3][1]
-		+ m.m[0][3] * m.m[2][1] * m.m[3][0]
-		+ m.m[0][1] * m.m[2][0] * m.m[3][3]
-		+ m.m[0][0] * m.m[2][3] * m.m[3][1]
-		) / i;
-	result.m[2][2] = (
-		+m.m[0][0] * m.m[1][1] * m.m[3][3]
-		+ m.m[0][1] * m.m[1][3] * m.m[3][0]
-		+ m.m[0][3] * m.m[1][0] * m.m[3][1]
-		- m.m[0][3] * m.m[1][1] * m.m[3][0]
-		- m.m[0][1] * m.m[1][0] * m.m[3][3]
-		- m.m[0][0] * m.m[1][3] * m.m[3][1]
-		) / i;
-	result.m[2][3] = (
-		-m.m[0][0] * m.m[1][1] * m.m[2][3]
-		- m.m[0][1] * m.m[1][3] * m.m[2][0]
-		- m.m[0][3] * m.m[1][0] * m.m[2][1]
-		+ m.m[0][3] * m.m[1][1] * m.m[2][0]
-		+ m.m[0][1] * m.m[1][0] * m.m[2][3]
-		+ m.m[0][0] * m.m[1][3] * m.m[2][1]
-		) / i;
-
-	result.m[3][0] = (
-		-m.m[1][0] * m.m[2][1] * m.m[3][2]
-		- m.m[1][1] * m.m[2][2] * m.m[3][0]
-		- m.m[1][2] * m.m[2][0] * m.m[3][1]
-		+ m.m[1][2] * m.m[2][1] * m.m[3][0]
-		+ m.m[1][1] * m.m[2][0] * m.m[3][2]
-		+ m.m[1][0] * m.m[2][2] * m.m[3][1]
-		) / i;
-	result.m[3][1] = (
-		+m.m[0][0] * m.m[2][1] * m.m[3][2]
-		+ m.m[0][1] * m.m[2][2] * m.m[3][0]
-		+ m.m[0][2] * m.m[2][0] * m.m[3][1]
-		- m.m[0][2] * m.m[2][1] * m.m[3][0]
-		- m.m[0][1] * m.m[2][0] * m.m[3][2]
-		- m.m[0][0] * m.m[2][2] * m.m[3][1]
-		) / i;
-	result.m[3][2] = (
-		-m.m[0][0] * m.m[1][1] * m.m[3][2]
-		- m.m[0][1] * m.m[1][2] * m.m[3][0]
-		- m.m[0][2] * m.m[1][0] * m.m[3][1]
-		+ m.m[0][2] * m.m[1][1] * m.m[3][0]
-		+ m.m[0][1] * m.m[1][0] * m.m[3][2]
-		+ m.m[0][0] * m.m[1][2] * m.m[3][1]
-		) / i;
-	result.m[3][3] = (
-		+m.m[0][0] * m.m[1][1] * m.m[2][2]
-		+ m.m[0][1] * m.m[1][2] * m.m[2][0]
-		+ m.m[0][2] * m.m[1][0] * m.m[2][1]
-		- m.m[0][2] * m.m[1][1] * m.m[2][0]
-		- m.m[0][1] * m.m[1][0] * m.m[2][2]
-		- m.m[0][0] * m.m[1][2] * m.m[2][1]
-		) / i;
-
-	return result;
+	// 静的版とメンバ版で同じ計算を使う。
+	return m.Inverse();
 }
 
 Matrix4x4 Matrix4x4::Transpose(const Matrix4x4& m) {
-	Matrix4x4 result = {};
-	for (int y = 0; y < 4; y++) {
-		for (int x = 0; x < 4; x++) {
-
-			result.m[y][x] = m.m[x][y];
-		}
-	}
-	return result;
+	// 静的版とメンバ版で同じ計算を使う。
+	return m.Transpose();
 }
 
 Matrix4x4 Matrix4x4::Add(const Matrix4x4& m1, const Matrix4x4& m2) {
-	Matrix4x4 result = {};
-	for (int y = 0; y < 4; y++) {
-		for (int x = 0; x < 4; x++) {
-
-			result.m[y][x] = m1.m[y][x] + m2.m[y][x];
-		}
-	}
-	return result;
+	// 静的版も演算子と同じ計算を使う。
+	return m1 + m2;
 }
 
 Matrix4x4 Matrix4x4::Subtract(const Matrix4x4& m1, const Matrix4x4& m2) {
-	Matrix4x4 result = {};
-	for (int y = 0; y < 4; y++) {
-		for (int x = 0; x < 4; x++) {
-
-			result.m[y][x] = m1.m[y][x] - m2.m[y][x];
-		}
-	}
-	return result;
+	// 静的版も演算子と同じ計算を使う。
+	return m1 - m2;
 }
 
 /**
  * @brief 2つの行列の乗算
  * TODO: SIMD等を用いた高速化の検討が可能
  */
-Matrix4x4 Matrix4x4::Multiply(const Matrix4x4& m1, const Matrix4x4& m2)  {
-	Matrix4x4 result = {};
-
-	for (int i = 0; i < 4; i++) {
-		result.m[i][0] = m1.m[i][0] * m2.m[0][0] + m1.m[i][1] * m2.m[1][0] + m1.m[i][2] * m2.m[2][0] + m1.m[i][3] * m2.m[3][0];
-		result.m[i][1] = m1.m[i][0] * m2.m[0][1] + m1.m[i][1] * m2.m[1][1] + m1.m[i][2] * m2.m[2][1] + m1.m[i][3] * m2.m[3][1];
-		result.m[i][2] = m1.m[i][0] * m2.m[0][2] + m1.m[i][1] * m2.m[1][2] + m1.m[i][2] * m2.m[2][2] + m1.m[i][3] * m2.m[3][2];
-		result.m[i][3] = m1.m[i][0] * m2.m[0][3] + m1.m[i][1] * m2.m[1][3] + m1.m[i][2] * m2.m[2][3] + m1.m[i][3] * m2.m[3][3];
-	}
-
-	return result;
+Matrix4x4 Matrix4x4::Multiply(const Matrix4x4& m1, const Matrix4x4& m2) {
+	// 静的版も演算子と同じ計算を使う。
+	return m1 * m2;
 }
 
 Matrix4x4 Matrix4x4::MakeIdentity4x4() {
@@ -496,7 +300,7 @@ Matrix4x4 Matrix4x4::MakeTranslateMatrix(const Vector3& translate) {
 	return result;
 }
 
-Matrix4x4 Matrix4x4::MakeRotateXMatrix(const float& radian) {
+Matrix4x4 Matrix4x4::MakeRotateXMatrix(float radian) {
 	Matrix4x4 result = MakeIdentity4x4();
 
 	result.m[1][1] = std::cos(radian);
@@ -507,7 +311,7 @@ Matrix4x4 Matrix4x4::MakeRotateXMatrix(const float& radian) {
 	return result;
 }
 
-Matrix4x4 Matrix4x4::MakeRotateYMatrix(const float& radian) {
+Matrix4x4 Matrix4x4::MakeRotateYMatrix(float radian) {
 	Matrix4x4 result = MakeIdentity4x4();
 
 	result.m[0][0] = std::cos(radian);
@@ -518,7 +322,7 @@ Matrix4x4 Matrix4x4::MakeRotateYMatrix(const float& radian) {
 	return result;
 }
 
-Matrix4x4 Matrix4x4::MakeRotateZMatrix(const float& radian) {
+Matrix4x4 Matrix4x4::MakeRotateZMatrix(float radian) {
 	Matrix4x4 result = MakeIdentity4x4();
 
 	result.m[0][0] = std::cos(radian);
@@ -542,21 +346,10 @@ Matrix4x4 Matrix4x4::MakeAffineMatrix(const Vector3& scale, const Vector3& rotat
 }
 
 Matrix4x4 QFE::MATH::Matrix4x4::MakeAffineMatrix(const Vector3& translate, const Vector4& rotate, const Vector3& scale) {
-	Matrix4x4 rotateMatrix{};
-	float x = rotate.x;
-	float y = rotate.y;
-	float z = rotate.z;
-	float w = rotate.w;
-	rotateMatrix.m[0][0] = std::powf(w, 2.0f) + std::powf(x, 2.0f) - std::powf(y, 2.0f) - std::powf(z, 2.0f);
-	rotateMatrix.m[0][1] = 2.0f * (x * y + w * z);
-	rotateMatrix.m[0][2] = 2.0f * (z * x - w * y);
-	rotateMatrix.m[1][0] = 2.0f * (x * y - w * z);
-	rotateMatrix.m[1][1] = std::powf(w, 2.0f) - std::powf(x, 2.0f) + std::powf(y, 2.0f) - std::powf(z, 2.0f);
-	rotateMatrix.m[1][2] = 2.0f * (z * y + w * x);
-	rotateMatrix.m[2][0] = 2.0f * (x * z + w * y);
-	rotateMatrix.m[2][1] = 2.0f * (y * z - w * x);
-	rotateMatrix.m[2][2] = std::powf(w, 2.0f) - std::powf(x, 2.0f) - std::powf(y, 2.0f) + std::powf(z, 2.0f);
-	rotateMatrix.m[3][3] = 1.0f;
+	// クォータニオンから回転行列を作る式は Quaternion 側に集約する。
+	Quaternion quaternion;
+	quaternion.q = rotate;
+	const Matrix4x4 rotateMatrix = Quaternion::MakeRotateMatrix(quaternion);
 
 	Matrix4x4 scaleMatrix = MakeScaleMatrix(scale);
 	Matrix4x4 translateMatrix = MakeTranslateMatrix(translate);
@@ -629,7 +422,7 @@ Matrix4x4 Matrix4x4::DirectionToDirection(const Vector3& from, const Vector3& to
 	return result;
 }
 
-Matrix4x4 Matrix4x4::MakePerspectiveFovMatrix(const float& fovY, const float& aspectRatio, const float& nearClip, const float& farClip) {
+Matrix4x4 Matrix4x4::MakePerspectiveFovMatrix(float fovY, float aspectRatio, float nearClip, float farClip) {
 	if (aspectRatio == 0.0f || nearClip - farClip == 0.0f) {
 		//assert(false);
 	}
@@ -645,7 +438,7 @@ Matrix4x4 Matrix4x4::MakePerspectiveFovMatrix(const float& fovY, const float& as
 	return result;
 }
 
-Matrix4x4 Matrix4x4::MakeOrthographicMatrix(const float& left, const float& top, const float& right, const float& bottom, const float& nearClip, const float& farClip) {
+Matrix4x4 Matrix4x4::MakeOrthographicMatrix(float left, float top, float right, float bottom, float nearClip, float farClip) {
 	if (right - left == 0.0f || top - bottom == 0.0f ||
 		farClip - nearClip == 0.0f || left - right == 0.0f ||
 		bottom - top == 0.0f || nearClip - farClip == 0.0f) {
@@ -666,14 +459,14 @@ Matrix4x4 Matrix4x4::MakeOrthographicMatrix(const float& left, const float& top,
 	return result;
 }
 
-Matrix4x4 Matrix4x4::MakeViewportMatrix(const float& left, const float& top, const float& width, const float& heigh, const float& minDepth, const float& maxDepth) {
+Matrix4x4 Matrix4x4::MakeViewportMatrix(float left, float top, float width, float height, float minDepth, float maxDepth) {
 	Matrix4x4 result = {};
 
 	result.m[0][0] = width / 2.0f;
-	result.m[1][1] = -heigh / 2.0f;
+	result.m[1][1] = -height / 2.0f;
 	result.m[2][2] = maxDepth - minDepth;
 	result.m[3][0] = left + (width / 2.0f);
-	result.m[3][1] = top + (heigh / 2.0f);
+	result.m[3][1] = top + (height / 2.0f);
 	result.m[3][2] = minDepth;
 	result.m[3][3] = 1.0f;
 

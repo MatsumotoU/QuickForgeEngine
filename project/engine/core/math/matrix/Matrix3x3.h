@@ -97,7 +97,8 @@ namespace QFE::MATH {
 		/// </summary>
 		/// <param name="theta">ラジアン</param>
 		/// <returns>計算結果</returns>
-		[[nodiscard]] Matrix3x3 MakeRotateMatrix(const float& theta) const;
+		/// 角度のような単一の float は値で受け取る。
+		[[nodiscard]] Matrix3x3 MakeRotateMatrix(float theta) const;
 
 		/// <summary>
 		/// 数学演算を行う。
@@ -113,7 +114,7 @@ namespace QFE::MATH {
 		/// <param name="rotate">ラジアン</param>
 		/// <param name="translate">移動量の惁EE</param>
 		/// <returns>計算結果</returns>
-		[[nodiscard]] Matrix3x3 MakeAffineMatrix(const Vector2& scale, const float& rotate, const Vector2& translate) const;
+		[[nodiscard]] Matrix3x3 MakeAffineMatrix(const Vector2& scale, float rotate, const Vector2& translate) const;
 
 	public:
 		/// <summary>
@@ -124,7 +125,7 @@ namespace QFE::MATH {
 		/// <param name="right">画面の右端座樁E/param>
 		/// <param name="bottom">画面の下端座樁E/param>
 		/// <returns>計算結果</returns>
-		[[nodiscard]] Matrix3x3 MakeOrthographicMatrix(const float& left, const float& top, const float& right, const float& bottom) const;
+		[[nodiscard]] Matrix3x3 MakeOrthographicMatrix(float left, float top, float right, float bottom) const;
 
 		/// <summary>
 		/// 数学演算を行う。
@@ -134,7 +135,7 @@ namespace QFE::MATH {
 		/// <param name="width">画面の右端座樁E/param>
 		/// <param name="height">画面の下端座樁E/param>
 		/// <returns>計算結果</returns>
-		[[nodiscard]] Matrix3x3 MakeViewportMatrix(const float& left, const float& top, const float& width, const float& height) const;
+		[[nodiscard]] Matrix3x3 MakeViewportMatrix(float left, float top, float width, float height) const;
 
 		/// <summary>
 		/// 数学演算を行う。

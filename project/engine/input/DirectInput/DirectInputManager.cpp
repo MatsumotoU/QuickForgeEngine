@@ -3,7 +3,7 @@
 using namespace QFE;
 using namespace QFE::INPUT;
 
-void DirectInputManager::Initialize(const HWND& hwnd,const HINSTANCE& hInstance) {
+void DirectInputManager::Initialize(HWND hwnd, HINSTANCE hInstance) {
 	hInstance_ = hInstance;
 	// directInput縺ｮ逕滓・
 	directInput_ = nullptr;

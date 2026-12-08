@@ -3,7 +3,7 @@
 
 using namespace QFE::GRAPHIC;
 
-void DescriptorHeap::Create(ID3D12Device* device, DescriptorHeapInfo info) {
+void DescriptorHeap::Create(ID3D12Device* device, const DescriptorHeapInfo& info) {
 	// すでに生成されているかどうかの確認
 	if(isCreated_) {
 		QFE_REPORT_SYSTEM_ERROR("DescriptorHeap::Create failed: already created", SystemError::Abort);

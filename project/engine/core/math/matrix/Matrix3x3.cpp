@@ -6,41 +6,18 @@
 using namespace QFE::MATH;
 
 Matrix3x3 Matrix3x3::operator+(const Matrix3x3& other) {
-	Matrix3x3 returnMatrix;
-	for (int y = 0; y < 3; y++) {
-		for (int x = 0; x < 3; x++) {
-
-			returnMatrix.m[x][y] = m[x][y] + other.m[x][y];
-		}
-	}
-	return returnMatrix;
+	// 既存の静的関数に計算を集約し、演算子からも同じ結果を返す。
+	return Add(*this, other);
 }
 
 Matrix3x3 Matrix3x3::operator-(const Matrix3x3& other) {
-	Matrix3x3 returnMatrix;
-	for (int y = 0; y < 3; y++) {
-		for (int x = 0; x < 3; x++) {
-
-			returnMatrix.m[x][y] = m[x][y] - other.m[x][y];
-		}
-	}
-	return returnMatrix;
+	// 既存の静的関数に計算を集約し、演算子からも同じ結果を返す。
+	return Subtract(*this, other);
 }
 
 Matrix3x3 Matrix3x3::operator*(const Matrix3x3& other) {
-	Matrix3x3 result = { 0 };
-	result.m[0][0] = m[0][0] * other.m[0][0] + m[0][1] * other.m[1][0] + m[0][2] * other.m[2][0];
-	result.m[0][1] = m[0][0] * other.m[0][1] + m[0][1] * other.m[1][1] + m[0][2] * other.m[2][1];
-	result.m[0][2] = m[0][0] * other.m[0][2] + m[0][1] * other.m[1][2] + m[0][2] * other.m[2][2];
-
-	result.m[1][0] = m[1][0] * other.m[0][0] + m[1][1] * other.m[1][0] + m[1][2] * other.m[2][0];
-	result.m[1][1] = m[1][0] * other.m[0][1] + m[1][1] * other.m[1][1] + m[1][2] * other.m[2][1];
-	result.m[1][2] = m[1][0] * other.m[0][2] + m[1][1] * other.m[1][2] + m[1][2] * other.m[2][2];
-
-	result.m[2][0] = m[2][0] * other.m[0][0] + m[2][1] * other.m[1][0] + m[2][2] * other.m[2][0];
-	result.m[2][1] = m[2][0] * other.m[0][1] + m[2][1] * other.m[1][1] + m[2][2] * other.m[2][1];
-	result.m[2][2] = m[2][0] * other.m[0][2] + m[2][1] * other.m[1][2] + m[2][2] * other.m[2][2];
-	return result;
+	// 既存の静的関数に計算を集約し、演算子からも同じ結果を返す。
+	return Multiply(*this, other);
 }
 
 Matrix3x3 Matrix3x3::Inverse() const {
@@ -81,40 +58,13 @@ Matrix3x3 Matrix3x3::Transpose() const {
 }
 
 Matrix3x3 Matrix3x3::Inverse(const Matrix3x3& m) {
-	Matrix3x3 result = {};
-	float i = m.m[0][0] * m.m[1][1] * m.m[2][2] +
-		m.m[0][1] * m.m[1][2] * m.m[2][0] +
-		m.m[0][2] * m.m[1][0] * m.m[2][1] -
-		m.m[0][2] * m.m[1][1] * m.m[2][0] -
-		m.m[0][1] * m.m[1][0] * m.m[2][2] -
-		m.m[0][0] * m.m[1][2] * m.m[2][1];
-
-	if (i != 0.0f) {
-		result.m[0][0] = (m.m[1][1] * m.m[2][2] - m.m[1][2] * m.m[2][1]) / i;
-		result.m[0][1] = -(m.m[0][1] * m.m[2][2] - m.m[0][2] * m.m[2][1]) / i;
-		result.m[0][2] = (m.m[0][1] * m.m[1][2] - m.m[0][2] * m.m[1][1]) / i;
-		result.m[1][0] = -(m.m[1][0] * m.m[2][2] - m.m[1][2] * m.m[2][0]) / i;
-		result.m[1][1] = (m.m[0][0] * m.m[2][2] - m.m[0][2] * m.m[2][0]) / i;
-		result.m[1][2] = -(m.m[0][0] * m.m[1][2] - m.m[0][2] * m.m[1][0]) / i;
-		result.m[2][0] = (m.m[1][0] * m.m[2][1] - m.m[1][1] * m.m[2][0]) / i;
-		result.m[2][1] = -(m.m[0][0] * m.m[2][1] - m.m[0][1] * m.m[2][0]) / i;
-		result.m[2][2] = (m.m[0][0] * m.m[1][1] - m.m[0][1] * m.m[1][0]) / i;
-	} else {
-		assert(false);
-	}
-
-	return result;
+	// 静的版とメンバ版で同じ計算を使う。
+	return m.Inverse();
 }
 
 Matrix3x3 Matrix3x3::Transpose(const Matrix3x3& m) {
-	Matrix3x3 result = m;
-	result.m[0][1] = m.m[1][0];
-	result.m[1][0] = m.m[0][1];
-	result.m[0][2] = m.m[2][0];
-	result.m[2][0] = m.m[0][2];
-	result.m[1][2] = m.m[2][1];
-	result.m[2][1] = m.m[1][2];
-	return result;
+	// 静的版とメンバ版で同じ計算を使う。
+	return m.Transpose();
 }
 
 Matrix3x3 Matrix3x3::Add(const Matrix3x3& m1, const Matrix3x3& m2) {
@@ -178,7 +128,7 @@ Matrix3x3 Matrix3x3::MakeScaleMatrix(const Vector2& scale) const {
 	return result;
 }
 
-Matrix3x3 Matrix3x3::MakeRotateMatrix(const float& theta) const {
+Matrix3x3 Matrix3x3::MakeRotateMatrix(float theta) const {
 	Matrix3x3 result = { 0 };
 	result.m[0][0] = cos(theta);
 	result.m[0][1] = sin(theta);
@@ -199,7 +149,7 @@ Matrix3x3 Matrix3x3::MakeTranslateMatrix(const Vector2& translate) const {
 	return result;
 }
 
-Matrix3x3 Matrix3x3::MakeAffineMatrix(const Vector2& scale, const float& rotate, const Vector2& translate) const {
+Matrix3x3 Matrix3x3::MakeAffineMatrix(const Vector2& scale, float rotate, const Vector2& translate) const {
 	Matrix3x3 result = {};
 
 	result.m[0][0] = scale.x * cos(rotate);
@@ -217,7 +167,7 @@ Matrix3x3 Matrix3x3::MakeAffineMatrix(const Vector2& scale, const float& rotate,
 	return result;
 }
 
-Matrix3x3 Matrix3x3::MakeOrthographicMatrix(const float& left, const float& top, const float& right, const float& bottom) const {
+Matrix3x3 Matrix3x3::MakeOrthographicMatrix(float left, float top, float right, float bottom) const {
 	Matrix3x3 result = {};
 
 	if (left - right == 0.0f || top - bottom == 0.0f || right - left == 0.0f || bottom - top == 0.0f) {
@@ -234,7 +184,7 @@ Matrix3x3 Matrix3x3::MakeOrthographicMatrix(const float& left, const float& top,
 	return result;
 }
 
-Matrix3x3 Matrix3x3::MakeViewportMatrix(const float& left, const float& top, const float& width, const float& height) const {
+Matrix3x3 Matrix3x3::MakeViewportMatrix(float left, float top, float width, float height) const {
 	Matrix3x3 result = {};
 
 	result.m[0][0] = width / 2.0f;

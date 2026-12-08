@@ -20,8 +20,10 @@ namespace QFE::GRAPHIC {
 		void CreatePrimitivePresetInputLayout();
 
 		/// @brief 頂点シェーダーへ送る要素を追加
-		void CreateInputElementDesc(const std::string& semanticName, const UINT& semanticIndex, const DXGI_FORMAT& format, const UINT& alignedByteOffset);
+		/// 要素名は参照で受け取り、インデックスやフォーマットは値で受け取る。
+		void CreateInputElementDesc(const std::string& semanticName, UINT semanticIndex, DXGI_FORMAT format, UINT alignedByteOffset);
 		/// @brief 頂点シェーダーへ送る要素を追加
+		/// 要素名は参照で受け取り、インデックスやフォーマットは値で受け取る。
 		void CreateInputElementDesc(const InputElement& inputElement);
 
 	public:

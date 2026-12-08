@@ -1,5 +1,5 @@
 #pragma once
-#include "Vector/Vector3.h"
+#include "vector/Vector3.h"
 
 namespace QFE::MATH {
 

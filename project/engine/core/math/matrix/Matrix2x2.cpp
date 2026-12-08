@@ -9,11 +9,9 @@ Matrix2x2 Matrix2x2::Transpose() const {
 	return result;
 }
 
-Matrix2x2 Matrix2x2::Transpose(const Matrix2x2& m){
-	Matrix2x2 result = m;
-	result.m[0][1] = m.m[1][0];
-	result.m[1][0] = m.m[0][1];
-	return result;
+Matrix2x2 Matrix2x2::Transpose(const Matrix2x2& m) {
+	// 静的版とメンバ版で同じ計算を使う。
+	return m.Transpose();
 }
 
 Matrix2x2 Matrix2x2::Add(const Matrix2x2& m1, const Matrix2x2& m2){
