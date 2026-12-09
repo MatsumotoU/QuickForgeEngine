@@ -30,6 +30,19 @@ namespace QFE::WINDOW {
 		windows.clear();
 	}
 
+	bool GameWindowManager::PeekWindowMessage() {
+		// メッセージを処理
+		MSG msg{};
+		while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE)) {
+			if (msg.message == WM_QUIT) {
+				return false;
+			}
+			TranslateMessage(&msg);
+			DispatchMessage(&msg);
+		}
+		return true;
+	}
+
 	void GameWindowManager::AddWindow(uint32_t width, uint32_t height, const std::string& windowName) {
 		auto window = std::make_unique<GameWindow>();
 		window->Initialize(width, height, windowName);
@@ -76,11 +89,6 @@ namespace QFE::WINDOW {
 		}
 		const auto* gameWindow = dynamic_cast<const GameWindow*>(windows.front().get());
 		return gameWindow != nullptr ? gameWindow->GetHwnd() : nullptr;
-	}
-
-	QFE::INFO::SupportedOs GameWindowManager::GetSupportedOs() const
-	{
-		return QFE::INFO::SupportedOs::Windows;
 	}
 
 }

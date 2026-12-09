@@ -1,7 +1,9 @@
 #define NOMINMAX
 #include <Windows.h>
 
-/// /// @brief Windowsアプリケーションのテスト
-int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
-	return 0;
+#include "framework/application/windows/WindowsQuickForgeEngine.h"
+
+int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
+	
 }
+

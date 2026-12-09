@@ -39,7 +39,7 @@ namespace QFE::GRAPHIC {
 		/// @brief アップロードするのに使ったリソースを全て解放します。
 		void EndFrame();
 
-		/// @brief 定数バッファを作成し、コンテナに追加する
+		/// @brief 指定された記述子に従って GPU リソースを作成し、コンテナに追加する。
 		DirectXResourceHandle CreateResource(
 			ID3D12Device* device,
 			const D3D12_RESOURCE_DESC& resourceDesc,
@@ -47,8 +47,10 @@ namespace QFE::GRAPHIC {
 			D3D12_HEAP_TYPE heapType = D3D12_HEAP_TYPE_DEFAULT,
 			const D3D12_CLEAR_VALUE* clearValue = nullptr);
 
-		/// @brief 定数バッファを作成し、コンテナに追加する
+		/// @brief CPU から書き込めるアップロード用バッファを作成し、コンテナに追加する。
 		DirectXResourceHandle CreateBuffer(ID3D12Device* device, size_t bufferSize);
+		/// @brief 描画とシェーダーからの深度読み取りに使える深度テクスチャを確保する。
+		DirectXResourceHandle CreateDepthStencilBuffer(ID3D12Device* device, uint32_t width, uint32_t height);
 		/// @brief 外部のリソースをコンテナに追加する
 		DirectXResourceHandle RegisterExternalResource(
 			Microsoft::WRL::ComPtr<ID3D12Resource> resource, D3D12_RESOURCE_STATES initialState);

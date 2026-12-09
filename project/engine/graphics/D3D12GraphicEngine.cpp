@@ -33,32 +33,29 @@ namespace {
 
 QFE::GRAPHIC::D3D12GraphicEngine::D3D12GraphicEngine(
 	HWND hwnd0) :
-	hwnd_(hwnd0),
-	renderCommand_(std::make_unique<RenderCommandExecuter>())
-{
-}
+	hwnd_(hwnd0){}
 
 D3D12GraphicEngine::~D3D12GraphicEngine() {
 	Shutdown();
 }
 
-bool QFE::GRAPHIC::D3D12GraphicEngine::Initialize(uint32_t meshCapacity, bool enableSceneRendering) {
+void QFE::GRAPHIC::D3D12GraphicEngine::Initialize(const GraphicEngineConfig& config) {
 	if (hwnd_ == nullptr) {
 		QFE_LOG("D3D12GraphicEngine: A valid window is required to set up the core system.");
-		return false;
+		return;
 	}
 
 	// ウィンドウのクライアント領域のサイズを取得
 	RECT rect{};
 	if (GetClientRect(hwnd_, &rect) == FALSE) {
 		QFE_LOG("D3D12GraphicEngine: Failed to get the client area of the window.");
-		return false;
+		return;
 	}
 	uint32_t width = static_cast<uint32_t>(rect.right - rect.left);
 	uint32_t height = static_cast<uint32_t>(rect.bottom - rect.top);
 	if (width == 0 || height == 0) {
 		QFE_LOG("D3D12GraphicEngine: The window client area must not be empty.");
-		return false;
+		return;
 	}
 
 	// スワップチェーンやデバイスなど、用途を問わず使う描画基盤を先に作る。
@@ -79,7 +76,6 @@ bool QFE::GRAPHIC::D3D12GraphicEngine::Initialize(uint32_t meshCapacity, bool en
 	// シェーダーコンパイルに必要なDXCデバイスの初期化
 	shaderCompiler_->Initialize();
 	// DescriptorHeapManagerの初期化
-	meshCapacity = (std::min)(meshCapacity, MaxMeshCount);
 	descriptorHeapManager_->Initialize(directXDevice_->GetDevice());
 	// CommandManagerの初期化
 	commandManager_->Initialize(directXDevice_->GetDevice());
@@ -97,8 +93,6 @@ bool QFE::GRAPHIC::D3D12GraphicEngine::Initialize(uint32_t meshCapacity, bool en
 	resourceContainerInfo.assignTextureFunc = [&](ID3D12Resource* resource, const D3D12_SHADER_RESOURCE_VIEW_DESC* desc)
 		{return descriptorHeapManager_->AssignTexture(directXDevice_->GetDevice(), resource, *desc); };
 	resourceContainer_->Initialize(resourceContainerInfo);
-	meshRegister_ = std::make_unique<MeshRegister>();
-	meshRegister_->Initialize(*directXDevice_->GetDevice(), *resourceContainer_, meshCapacity);
 
 	// リソースアロケータの初期化
 	resourceAllocator_->Initialize(resourceContainer_.get(), directXDevice_->GetDevice());
@@ -170,13 +164,6 @@ bool QFE::GRAPHIC::D3D12GraphicEngine::Initialize(uint32_t meshCapacity, bool en
 	// Fenceの初期化
 	fence_->Initialize(directXDevice_->GetDevice());
 
-	// 毎フレーム使う深度バッファを確保し、初期化が完了した時点でハンドルを公開する。
-	const DirectXResourceHandle depthStencilBufferHandle = CreateDepthStencilBuffer(width, height);
-	if (depthStencilBufferHandle == DirectXResourceHandle::Invalid) {
-		Shutdown();
-		return false;
-	}
-
 	// グラフィックパイプラインマネージャの初期化
 	GraphicPipelineManagerInitializeInfo graphicPipelineManagerInfo{};
 	graphicPipelineManagerInfo.getInputLayoutFunc =
@@ -190,16 +177,10 @@ bool QFE::GRAPHIC::D3D12GraphicEngine::Initialize(uint32_t meshCapacity, bool en
 	graphicPipelineManagerInfo.device = directXDevice_->GetDevice();
 	graphicPipelineManager_->Initialize(graphicPipelineManagerInfo);
 
-	if (enableSceneRendering) {
-		// シーン用シェーダーとバッファは、描画基盤がそろってから従来の順序で準備する。
-		InitializeTextureLoader();
-		InitializeComputePipeline();
-		graphicPipelineManager_->CreateBuiltInPipelineStateObjects(directXDevice_->GetDevice());
-		InitializeLineRenderingPipeline();
-	}
-
-	depthStencilBufferHandle_ = depthStencilBufferHandle;
-	return true;
+	InitializeTextureLoader();
+	InitializeComputePipeline();
+	graphicPipelineManager_->CreateBuiltInPipelineStateObjects(directXDevice_->GetDevice());
+	return;
 }
 
 void QFE::GRAPHIC::D3D12GraphicEngine::InitializeTextureLoader() {
@@ -247,34 +228,7 @@ void QFE::GRAPHIC::D3D12GraphicEngine::InitializeComputePipeline() {
 	computePostProcess_ = std::move(computePostProcess);
 }
 
-void QFE::GRAPHIC::D3D12GraphicEngine::InitializeLineRenderingPipeline() {
-	// ワールド空間の線は、通常のラスタライズ描画用PSOで作成する。
-	ShaderPairElement lineShaderPairElement{};
-	lineShaderPairElement.vsDirName = "engine/resources/shaders/vs/";
-	lineShaderPairElement.psDirName = "engine/resources/shaders/ps/";
-	lineShaderPairElement.vsFileName = "Line.VS.hlsl";
-	lineShaderPairElement.psFileName = "Line.PS.hlsl";
-	const ShaderPairHandle lineShaderPairHandle = graphicPipelineManager_->GenerateShaderPair(lineShaderPairElement);
-	linePsoHdrHandle_ = graphicPipelineManager_->GeneratePipelineStateObject(
-		directXDevice_->GetDevice(), lineShaderPairHandle,
-		BlendMode::kBlendModeNormal, RasterizerType::Default,
-		DepthStencilDescType::Translucent, DXGI_FORMAT_R16G16B16A16_FLOAT,
-		D3D12_PRIMITIVE_TOPOLOGY_TYPE_LINE);
-	linePsoSrgbHandle_ = graphicPipelineManager_->GeneratePipelineStateObject(
-		directXDevice_->GetDevice(), lineShaderPairHandle,
-		BlendMode::kBlendModeNormal, RasterizerType::Default,
-		DepthStencilDescType::Translucent, DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
-		D3D12_PRIMITIVE_TOPOLOGY_TYPE_LINE);
-	linePsoUnormHandle_ = graphicPipelineManager_->GeneratePipelineStateObject(
-		directXDevice_->GetDevice(), lineShaderPairHandle,
-		BlendMode::kBlendModeNormal, RasterizerType::Default,
-		DepthStencilDescType::Translucent, DXGI_FORMAT_R8G8B8A8_UNORM,
-		D3D12_PRIMITIVE_TOPOLOGY_TYPE_LINE);
-
-	lineVertexBufferHandle_ = resourceContainer_->CreateBuffer(
-		directXDevice_->GetDevice(), kMaxLineCount_ * 2 * sizeof(LineVertex));
-	resourceContainer_->SetResourceStrideInBytes(lineVertexBufferHandle_, sizeof(LineVertex));
-	resourceContainer_->MapResource(lineVertexBufferHandle_);
+void QFE::GRAPHIC::D3D12GraphicEngine::Initialize(const GraphicEngineConfig& config) {
 }
 
 void D3D12GraphicEngine::PreDraw() {
@@ -284,9 +238,6 @@ void D3D12GraphicEngine::PreDraw() {
 
 	// スワップチェーンのリソース状態を描画可能に変更
 	renderPass_->PreDraw(commandManager_->GetCommandList(D3D12_COMMAND_LIST_TYPE_DIRECT));
-
-	// デプスステンシルのクリア
-	ClearDepthStencil(depthStencilBufferHandle_);
 }
 
 void D3D12GraphicEngine::PostDraw() {
@@ -315,102 +266,6 @@ void D3D12GraphicEngine::PostDraw() {
 	resourceAllocator_->ResetFrame();
 }
 
-RenderCommandExecuter& D3D12GraphicEngine::GetRenderCommand() noexcept {
-	return *renderCommand_;
-}
-
-void D3D12GraphicEngine::DrawLine(
-	const QFE::MATH::Vector3& start,
-	const QFE::MATH::Vector3& end,
-	const QFE::MATH::Vector4& color) {
-	if (lineVertices_.size() >= kMaxLineCount_ * 2) {
-		return;
-	}
-
-	LineVertex startVertex{};
-	startVertex.position = { start.x, start.y, start.z, 1.0f };
-	startVertex.color = color;
-	lineVertices_.push_back(startVertex);
-
-	LineVertex endVertex{};
-	endVertex.position = { end.x, end.y, end.z, 1.0f };
-	endVertex.color = color;
-	lineVertices_.push_back(endVertex);
-}
-
-void D3D12GraphicEngine::RenderLines(
-	const QFE::MATH::Matrix4x4& viewProjection,
-	ViewPortHandle viewportHandle,
-	ScissorRectHandle scissorRectHandle,
-	RenderTargetHandle renderTargetHandle) {
-	if (lineVertices_.empty()) {
-		return;
-	}
-
-	LineVertex* mappedVertices = resourceContainer_->GetMappedData<LineVertex>(lineVertexBufferHandle_);
-	if (mappedVertices == nullptr) {
-		lineVertices_.clear();
-		return;
-	}
-	std::copy(lineVertices_.begin(), lineVertices_.end(), mappedVertices);
-
-	const DirectXResourceHandle transformBufferHandle =
-		resourceAllocator_->AllocateConstantBuffer<ObjectTransformGpuData>("LineTransform");
-	ObjectTransformGpuData* transform = resourceContainer_->GetMappedData<ObjectTransformGpuData>(transformBufferHandle);
-	if (transform == nullptr) {
-		lineVertices_.clear();
-		return;
-	}
-	transform->World = QFE::MATH::Matrix4x4::MakeIdentity4x4();
-	transform->WVP = viewProjection;
-
-	ID3D12GraphicsCommandList* commandList =
-		commandManager_->GetCommandList(D3D12_COMMAND_LIST_TYPE_DIRECT);
-	renderPass_->SetRenderTarget(commandList, depthStencilBufferHandle_, renderTargetHandle);
-	commandList->RSSetViewports(1, viewports_.GetData(static_cast<uint32_t>(viewportHandle)));
-	commandList->RSSetScissorRects(1, scissorRects_.GetData(static_cast<uint32_t>(scissorRectHandle)));
-
-	DXGI_FORMAT renderTargetFormat = DXGI_FORMAT_UNKNOWN;
-	if (renderTargetHandle == RenderTargetHandle::SwapChain) {
-		// SwapChainのRTVはバックバッファ本体と異なりsRGB形式で作成されている。
-		renderTargetFormat = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
-	} else {
-		const DirectXResourceHandle renderTargetResourceHandle =
-			renderPass_->GetRenderTargetResourceHandle(renderTargetHandle);
-		ID3D12Resource* renderTargetResource = resourceContainer_->GetResource(renderTargetResourceHandle);
-		if (renderTargetResource == nullptr) {
-			lineVertices_.clear();
-			QFE_REPORT_SYSTEM_ERROR("Failed to get the line render target resource.", SystemError::Abort);
-			return;
-		}
-		renderTargetFormat = renderTargetResource->GetDesc().Format;
-	}
-
-	PSOHandle linePsoHandle = PSOHandle::Invalid;
-	if (renderTargetFormat == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB) {
-		linePsoHandle = linePsoSrgbHandle_;
-	} else if (renderTargetFormat == DXGI_FORMAT_R8G8B8A8_UNORM) {
-		linePsoHandle = linePsoUnormHandle_;
-	} else if (renderTargetFormat == DXGI_FORMAT_R16G16B16A16_FLOAT) {
-		linePsoHandle = linePsoHdrHandle_;
-	} else {
-		lineVertices_.clear();
-		QFE_REPORT_SYSTEM_ERROR("No line pipeline state object exists for the render target format.", SystemError::Abort);
-		return;
-	}
-	commandList->SetPipelineState(graphicPipelineManager_->GetPipelineState(linePsoHandle));
-	commandList->SetGraphicsRootSignature(graphicPipelineManager_->GetRootSignature(linePsoHandle));
-	commandList->SetGraphicsRootConstantBufferView(
-		0, resourceContainer_->GetGpuVirtualAddress(transformBufferHandle));
-	commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_LINELIST);
-	const D3D12_VERTEX_BUFFER_VIEW vertexBufferView =
-		resourceContainer_->GetVertexBufferView(lineVertexBufferHandle_);
-	commandList->IASetVertexBuffers(0, 1, &vertexBufferView);
-	commandList->DrawInstanced(static_cast<UINT>(lineVertices_.size()), 1, 0, 0);
-
-	lineVertices_.clear();
-}
-
 void D3D12GraphicEngine::Shutdown() {
 	if (textureLoader_ != nullptr) {
 		textureLoader_->Finalize();
@@ -427,15 +282,6 @@ void D3D12GraphicEngine::Shutdown() {
 	if (directXDevice_ != nullptr) {
 		directXDevice_->Shutdown();
 	}
-
-	// 描画データの破棄と同時に、利用判定に使うハンドルも無効化する。
-	renderCommand_->Clear();
-	lineVertices_.clear();
-	lineVertexBufferHandle_ = DirectXResourceHandle::Invalid;
-	linePsoHdrHandle_ = PSOHandle::Invalid;
-	linePsoSrgbHandle_ = PSOHandle::Invalid;
-	linePsoUnormHandle_ = PSOHandle::Invalid;
-	depthStencilBufferHandle_ = DirectXResourceHandle::Invalid;
 
 	computePostProcess_.reset();
 	computePipelineManager_.reset();
@@ -454,147 +300,14 @@ void D3D12GraphicEngine::Shutdown() {
 	debugCore_.reset();
 }
 
-bool QFE::GRAPHIC::D3D12GraphicEngine::IsCoreSystemAvailable() const noexcept {
-	// 深度バッファのハンドルは共通の描画基盤が揃ってから設定し、終了時に無効化する。
-	return depthStencilBufferHandle_ != DirectXResourceHandle::Invalid;
-}
+DepthStencilHandle D3D12GraphicEngine::CreateDepthStencilBuffer(uint32_t width, uint32_t height) {
+	if (resourceContainer_ == nullptr || directXDevice_ == nullptr) {
+		return DepthStencilHandle::Invalid;
+	}
 
-bool QFE::GRAPHIC::D3D12GraphicEngine::IsComputePipelineAvailable() const noexcept {
-	return computePipelineManager_ != nullptr;
-}
-
-
-DirectXDevice* QFE::GRAPHIC::D3D12GraphicEngine::GetDirectXDevice() const {
-	assert(directXDevice_ != nullptr);
-	return directXDevice_.get();
-}
-
-DirectXResourceContainer* QFE::GRAPHIC::D3D12GraphicEngine::GetDirectXResourceContainer() const {
-	assert(resourceContainer_ != nullptr);
-	return resourceContainer_.get();
-}
-
-DirectXResourceAllocator* QFE::GRAPHIC::D3D12GraphicEngine::GetDirectXResourceAllocator() const {
-	assert(resourceAllocator_ != nullptr);
-	return resourceAllocator_.get();
-}
-
-MeshRegister& D3D12GraphicEngine::GetMeshRegister() const {
-	return *meshRegister_;
-}
-
-DescriptorHeapManager* QFE::GRAPHIC::D3D12GraphicEngine::GetDescriptorHeapManager() const {
-	assert(descriptorHeapManager_ != nullptr);
-	return descriptorHeapManager_.get();
-}
-
-DirectXCommandManager* QFE::GRAPHIC::D3D12GraphicEngine::GetDirectXCommandManager() const {
-	assert(commandManager_ != nullptr);	
-	return commandManager_.get();
-}
-
-Fence* QFE::GRAPHIC::D3D12GraphicEngine::GetFence() const {
-	assert(fence_ != nullptr);
-	return fence_.get();
-}
-
-ShaderReflection* QFE::GRAPHIC::D3D12GraphicEngine::GetShaderReflection() const {
-	assert(shaderReflection_ != nullptr);
-	return shaderReflection_.get();
-}
-
-ShaderCompiler* QFE::GRAPHIC::D3D12GraphicEngine::GetShaderCompiler() const {
-	assert(shaderCompiler_ != nullptr);
-	return shaderCompiler_.get();
-}
-
-GraphicPipelineManager* QFE::GRAPHIC::D3D12GraphicEngine::GetGraphicPipelineManager() const {
-	assert(graphicPipelineManager_ != nullptr);
-	return graphicPipelineManager_.get();
-}
-
-ComputePipelineManager* QFE::GRAPHIC::D3D12GraphicEngine::GetComputePipelineManager() const {
-	assert(computePipelineManager_ != nullptr);
-	return computePipelineManager_.get();
-}
-
-ComputePostProcess* QFE::GRAPHIC::D3D12GraphicEngine::GetComputePostProcess() const noexcept {
-	return computePostProcess_.get();
-}
-
-TextureLoader* QFE::GRAPHIC::D3D12GraphicEngine::GetTextureLoader() const {
-	assert(textureLoader_ != nullptr);
-	return textureLoader_.get();
-}
-
-QFE::UniqueContainer<D3D12_VIEWPORT>& QFE::GRAPHIC::D3D12GraphicEngine::GetViewports() {
-	return viewports_;
-}
-
-QFE::UniqueContainer<D3D12_RECT>& QFE::GRAPHIC::D3D12GraphicEngine::GetScissorRects() {
-	return scissorRects_;
-}
-
-RenderPass* QFE::GRAPHIC::D3D12GraphicEngine::GetRenderPass() const {
-	assert(renderPass_ != nullptr);
-	return renderPass_.get();
-}
-
-DirectXResourceHandle QFE::GRAPHIC::D3D12GraphicEngine::GetDepthStencilBufferHandle() const {
-	assert(depthStencilBufferHandle_ != DirectXResourceHandle::Invalid);
-	return depthStencilBufferHandle_;
-}
-
-DirectXResourceHandle QFE::GRAPHIC::D3D12GraphicEngine::CreateDepthStencilBuffer(uint32_t width, uint32_t height) {
-	// depthStencilBufferの生成
-	D3D12_RESOURCE_DESC depthResourceDesc{};
-	depthResourceDesc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
-	depthResourceDesc.Alignment = 0;
-	depthResourceDesc.Width = width;
-	depthResourceDesc.Height = height;
-	depthResourceDesc.DepthOrArraySize = 1;
-	depthResourceDesc.MipLevels = 1;
-	// ★テクスチャとしても扱えるよう、型無し(TYPELESS)フォーマットにする
-	depthResourceDesc.Format = DXGI_FORMAT_R24G8_TYPELESS;
-	depthResourceDesc.SampleDesc.Count = 1;
-	depthResourceDesc.Flags = D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL;
-
-	D3D12_CLEAR_VALUE depthClearValue{};
-	// ★DSV用の明確なフォーマットを指定する
-	depthClearValue.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
-	depthClearValue.DepthStencil.Depth = 1.0f;
-	depthClearValue.DepthStencil.Stencil = 0;
-
-	DirectXResourceHandle handle = resourceContainer_->CreateResource(
-		directXDevice_->GetDevice(),
-		depthResourceDesc,
-		D3D12_RESOURCE_STATE_DEPTH_WRITE,
-		D3D12_HEAP_TYPE_DEFAULT,
-		&depthClearValue);
-
-	// DSVの生成
-	D3D12_DEPTH_STENCIL_VIEW_DESC dsvDesc{};
-	dsvDesc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT; // 完全なデプス用フォーマット
-	dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2D;
-	dsvDesc.Flags = D3D12_DSV_FLAG_NONE;
-
-	// ★追加: SRV（テクスチャ読み込み用）の記述子設定
-	D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
-	// 24bitのデプス値を赤(R)成分として読み込む
-	srvDesc.Format = DXGI_FORMAT_R24_UNORM_X8_TYPELESS;
-	srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
-	srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-	srvDesc.Texture2D.MipLevels = 1;
-
-	// ビューの生成情報を設定
-	CreateViewInfo createViewInfo{};
-	// ★DSVとSRVの両方のフラグを立てる
-	createViewInfo.viewType = ViewTypeFlags::DepthStencilView | ViewTypeFlags::ShaderResourceView;
-	createViewInfo.dsvDesc = dsvDesc;
-	createViewInfo.srvDesc = srvDesc; // ★セット
-	resourceContainer_->CreateResourceView(handle, createViewInfo);
-
-	return handle;
+	// コンテナのリソース番号を、共通インターフェースの深度専用ハンドルとして返す。
+	const auto handle = resourceContainer_->CreateDepthStencilBuffer(directXDevice_->GetDevice(), width, height);
+	return static_cast<DepthStencilHandle>(handle);
 }
 
 void D3D12GraphicEngine::ClearDepthStencil(DirectXResourceHandle depthStencilHandle) {

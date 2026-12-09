@@ -31,6 +31,10 @@ namespace QFE::WINDOW {
 		/** @brief マネージャの終了処理 */
 		void Shutdown() override;
 
+		/// @brief ウィンドウメッセージを確認します。
+		/// @return ウィンドウメッセージで終了通知が来るまでTrueを返します
+		bool PeekWindowMessage() override;
+
 		/**
 		 * @brief 新しいウィンドウを追加
 		 * @param width 横幅
@@ -53,9 +57,6 @@ namespace QFE::WINDOW {
 
 		/** @brief 最初に追加されたメインウィンドウのハンドルを取得 */
 		HWND GetMainWindow() const;
-
-		/// @brief ゲームウィンドウマネージャのサポートOSを取得します.
-		QFE::INFO::SupportedOs GetSupportedOs() const override;
 
 	private:
 		// 個々のウィンドウの所有は実装側で管理する。

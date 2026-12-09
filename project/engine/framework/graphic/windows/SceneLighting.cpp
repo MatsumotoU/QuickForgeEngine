@@ -94,8 +94,8 @@ bool SceneLighting::Initialize(IGraphicEngine& engine, const std::string& vertex
 	auto* graphics = dynamic_cast<D3D12GraphicEngine*>(&engine);
 	if (graphics == nullptr) return false;
 
-	// 通常描画と同じ頂点形式と深度形式で、ライト用の描画先だけを別に確保する。
-	shadowMap_ = graphics->CreateDepthStencilBuffer(kShadowMapSize, kShadowMapSize);
+	// 影用に別の深度テクスチャを確保し、既存の DirectX 描画・読み取り処理にはリソース番号を渡す。
+	shadowMap_ = static_cast<DirectXResourceHandle>(graphics->CreateDepthStencilBuffer(kShadowMapSize, kShadowMapSize));
 	ShaderPairHandle shadowShaders = ShaderPairHandle::Invalid;
 	if (shadowMap_ == DirectXResourceHandle::Invalid ||
 		!CreateViewport(graphics, shadowViewport_, kShadowMapSize, kShadowMapSize) ||

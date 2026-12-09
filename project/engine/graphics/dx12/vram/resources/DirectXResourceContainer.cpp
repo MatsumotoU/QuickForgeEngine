@@ -62,6 +62,46 @@ DirectXResourceHandle QFE::GRAPHIC::DirectXResourceContainer::CreateBuffer(ID3D1
 	return CreateResource(device, bufferDesc, D3D12_RESOURCE_STATE_GENERIC_READ, D3D12_HEAP_TYPE_UPLOAD);
 }
 
+DirectXResourceHandle DirectXResourceContainer::CreateDepthStencilBuffer(
+	ID3D12Device* device, uint32_t width, uint32_t height) {
+	if (device == nullptr || width == 0 || height == 0) {
+		return DirectXResourceHandle::Invalid;
+	}
+
+	// 同じテクスチャを DSV と SRV から使うため、本体は両ビューと互換のある型なし形式にする。
+	D3D12_RESOURCE_DESC resourceDesc{};
+	resourceDesc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+	resourceDesc.Width = width;
+	resourceDesc.Height = height;
+	resourceDesc.DepthOrArraySize = 1;
+	resourceDesc.MipLevels = 1;
+	resourceDesc.Format = DXGI_FORMAT_R24G8_TYPELESS;
+	resourceDesc.SampleDesc.Count = 1;
+	resourceDesc.Flags = D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL;
+
+	D3D12_CLEAR_VALUE clearValue{};
+	clearValue.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
+	clearValue.DepthStencil.Depth = 1.0f;
+
+	const auto handle = CreateResource(device, resourceDesc, D3D12_RESOURCE_STATE_DEPTH_WRITE,
+		D3D12_HEAP_TYPE_DEFAULT, &clearValue);
+	if (handle == DirectXResourceHandle::Invalid) {
+		return handle;
+	}
+
+	CreateViewInfo views{};
+	views.viewType = ViewTypeFlags::DepthStencilView | ViewTypeFlags::ShaderResourceView;
+	views.dsvDesc.Format = clearValue.Format;
+	views.dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2D;
+	// SRV ではステンシルを除いた 24 ビットの深度を読み取る。
+	views.srvDesc.Format = DXGI_FORMAT_R24_UNORM_X8_TYPELESS;
+	views.srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+	views.srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+	views.srvDesc.Texture2D.MipLevels = 1;
+	CreateResourceView(handle, views);
+	return handle;
+}
+
 DirectXResourceHandle QFE::GRAPHIC::DirectXResourceContainer::RegisterExternalResource(Microsoft::WRL::ComPtr<ID3D12Resource> resource, D3D12_RESOURCE_STATES initialState) {
 	DirectXResource tempResource;
 	if(tempResource.SetExternalResource(resource, initialState)) {

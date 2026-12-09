@@ -1,0 +1,52 @@
+#pragma once
+#include <filesystem>
+
+#include "resources/shaders/shaderStructs/hlslTypeToCpp.h"
+#include "core/math/transform/Transform.h"
+
+#include "GraphicEngineConfig.h"
+#include "GraphicEngineHandlers.h"
+
+/// @namespace QFE::GRAPHIC
+/// @brief 描画に使用する関数が定義されている名前空間
+namespace QFE::GRAPHIC {
+	/// @brief Frameworks が描画 API に依存せず利用するグラフィックモジュールの契約。
+	class IGraphicEngine {
+	public:
+		virtual ~IGraphicEngine() = default;
+
+		// * 呼び出し順と呼び出し回数が決まっている関数たち * //
+		/// @brief グラフィックエンジンを初期化します。
+		virtual void Initialize(const GraphicEngineConfig& config) = 0;
+		/// @brief 描画前処理
+		virtual void PreDraw() = 0;
+		/// @brief 描画後処理
+		virtual void PostDraw() = 0;
+		/// @brief 終了処理
+		virtual void Shutdown() = 0;
+
+		// * 生成系関数 * //
+		/// @brief 描画先を生成します
+		virtual RenderTargetHandle CreateOffscreen(uint32_t width, uint32_t height) = 0;
+		/// @brief 深度値用バッファを生成します
+		virtual DepthStencilHandle CreateDepthStencilBuffer(uint32_t width, uint32_t height) = 0;
+
+		// * ロード関数たち * //
+		/// @brief テクスチャをファイルからGPUへアップロードする関数
+		virtual TextureHandle LoadTextureFromFile(const std::filesystem::path& texturePath) = 0;
+		/// @brief メッシュの情報をGPUへアップロードします
+		virtual MeshHandle RegisterMeshToGpu(
+			const std::vector<MeshVertexData>& vertex, const std::vector<uint32_t>& index) = 0;
+
+		//* 描画用関数 *//
+		/// @brief これから先の描画指令がどこに対して行うかを決める関数,再度変更があるまで変更を保持します.設定されていない場合Swapchainに書きこまれます
+		virtual void SetRenderTarget(RenderTargetHandle target, DepthStencilHandle depth) = 0;
+		/// @brief これから先の描画指令がどのカメラから見ての事なのかを設定します.再度変更があるまで変更を保持します.設定されていない場合単位行列として書きこまれます
+		virtual void SetCamera(const QFE::MATH::EulerTransform& transform, float width, float height, float fov, bool isPerspective) = 0;
+
+		/// @brief BuiltInシェーダで3Dメッシュを描画します,事前にカメラや照明、描画先の設定をしてください
+		virtual void DrawMesh3D(
+			MeshHandle mesh, const QFE::MATH::EulerTransform& transform, 
+			const QFE::MATH::Vector4& color, TextureHandle texture) = 0;
+	};
+}

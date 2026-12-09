@@ -14,7 +14,7 @@ void QFE::GRAPHIC::DirectXResourceAllocator::Initialize(DirectXResourceContainer
 	isInitialized_ = true;
 }
 
-QFE::GRAPHIC::DirectXResourceHandle QFE::GRAPHIC::DirectXResourceAllocator::AllocateRawConstantBuffer(size_t byteSize, const std::string& name) {
+QFE::GRAPHIC::DirectXResourceHandle QFE::GRAPHIC::DirectXResourceAllocator::AllocateConstantBuffer(size_t byteSize, const std::string& name) {
 	DirectXResourceHandle handle = DirectXResourceHandle::Invalid;
 	// CBVは256Bアライメントが必要
 	size_t alignedSize = (byteSize + 255) & ~255; // 256Bアライメント
@@ -29,17 +29,17 @@ QFE::GRAPHIC::DirectXResourceHandle QFE::GRAPHIC::DirectXResourceAllocator::Allo
 	return handle;
 }
 
-QFE::GRAPHIC::DirectXResourceHandle QFE::GRAPHIC::DirectXResourceAllocator::AllocateRawStructuredBuffer(
-    size_t byteSize, size_t stride, const std::string& name) {
+QFE::GRAPHIC::DirectXResourceHandle QFE::GRAPHIC::DirectXResourceAllocator::AllocateStructuredBuffer(
+    size_t totalSize, size_t stride, const std::string& name) {
 	
     DirectXResourceHandle handle = DirectXResourceHandle::Invalid;
-	// SRVは「型情報」と「要素数」のペアで管理するため、要素数を計算
-    size_t elementCount = byteSize / stride;
-    auto key = std::make_pair(std::type_index(typeid(void)), elementCount);
+    size_t elementCount = totalSize / stride;
+	// SRVはバッファの大きさとストライドの大きさで管理する
+    auto key = std::make_pair(totalSize, stride);
     auto& bucket = srvPools_[key];
     // バケットが空の場合、または現在のオフセットがリソース数を超えた場合にGrowを呼び出す
     if (bucket.currentOffset >= bucket.resources.size()) {
-        Grow(bucket, byteSize, stride, true, elementCount, name);
+        Grow(bucket, totalSize, stride, true, elementCount, name);
     }
     // 現在のオフセットのリソースを返し、オフセットをインクリメント
     handle = bucket.resources[bucket.currentOffset++];
