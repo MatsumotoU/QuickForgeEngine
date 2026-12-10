@@ -157,6 +157,10 @@ void QFE::GRAPHIC::D3D12GraphicEngine::Initialize(const GraphicEngineConfig& con
 		resourceContainer_->CreateResourceView(handle, viewInfo);
 		return handle;
 		};
+	// 深度値バッファを作成する関数登録
+	renderPassInfo.createDepthStencilBuffer_ = [&](uint32_t width, uint32_t height) {
+		return resourceContainer_->CreateDepthStencilBuffer(directXDevice_->GetDevice(), width, height);
+		};
 
 	// RenderPassの初期化
 	renderPass_->Initialize(renderPassInfo);

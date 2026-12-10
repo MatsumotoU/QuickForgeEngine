@@ -65,23 +65,14 @@ void RenderPass::PreDraw(ID3D12GraphicsCommandList* commandList) {
 	
 	// バックバッファをクリア
 	commandList->ClearRenderTargetView(swapChain_->GetCurrentBackBufferView(), kClearColor, 0, nullptr);
-
-	if (!ClearOffscreenTargets(commandList, offscreenRenderTargetsHandle_)) {
-		QFE_REPORT_SYSTEM_ERROR("Failed to transition offscreen render target to render target state", SystemError::Abort);
+	// オフスクリーンをクリア
+	if (ClearOffScreen(commandList)) {
+		throw std::runtime_error("Faild Clear OffScreen");
 	}
-}
-
-bool RenderPass::ClearOffscreenTargets(
-	ID3D12GraphicsCommandList* commandList, std::span<const DirectXResourceHandle> targets) {
-	// カメラ切り替え時は G-buffer だけをクリアし、合成済みの描画先は保持する。
-	for (const auto target : targets) {
-		if (target == DirectXResourceHandle::Invalid ||
-			!initializeInfo_.transitionFunc(target, D3D12_RESOURCE_STATE_RENDER_TARGET)) return false;
-		const auto* rtv = initializeInfo_.getResourceRtvFunc(target);
-		if (!rtv) return false;
-		commandList->ClearRenderTargetView(*rtv, kOffscreenClearColor, 0, nullptr);
+	// 深度値バッファをクリア
+	if (ClearDepthStencilBuffer(commandList)) {
+		throw std::runtime_error("Faild Clear DepthStencilBuffer");
 	}
-	return true;
 }
 
 void RenderPass::PostDraw(ID3D12GraphicsCommandList* commandList) {
@@ -224,4 +215,41 @@ DirectXResourceHandle QFE::GRAPHIC::RenderPass::GetOffscreenBarrierShaderResourc
 	// オフスクリーンのバリアを読み込み用に変更するバリアを発行
 	initializeInfo_.transitionFunc(resourceHandle, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 	return resourceHandle;
+}
+
+bool QFE::GRAPHIC::RenderPass::ClearOffScreen(ID3D12GraphicsCommandList* commandList) {
+	for (const auto target : offscreenRenderTargetsHandle_) {
+		// レンダーターゲットをすべて描画待機状態にする
+		if (target == DirectXResourceHandle::Invalid ||
+			!initializeInfo_.transitionFunc(target, D3D12_RESOURCE_STATE_RENDER_TARGET)) {
+			return false;
+		}
+
+		// 初期化
+		const auto* rtv = initializeInfo_.getResourceRtvFunc(target);
+		if (!rtv) { 
+			return false;
+		}
+		commandList->ClearRenderTargetView(*rtv, kOffscreenClearColor, 0, nullptr);
+	}
+	return true;
+}
+
+bool QFE::GRAPHIC::RenderPass::ClearDepthStencilBuffer(ID3D12GraphicsCommandList* commandList) {
+	for (DirectXResourceHandle bufferHandle : depthStencilBuffers_) {
+		// 書きこみ用意
+		if (bufferHandle == DirectXResourceHandle::Invalid ||
+			!initializeInfo_.transitionFunc(bufferHandle, D3D12_RESOURCE_STATE_DEPTH_WRITE)) {
+			return false;
+		}
+
+		// DSVの取得
+		const D3D12_CPU_DESCRIPTOR_HANDLE* depthCpuHandle = initializeInfo_.getResourceDsvFunc(bufferHandle);
+		if (!depthCpuHandle) {
+			return false;
+		}
+		// 初期化
+		commandList->ClearDepthStencilView(
+			*depthCpuHandle, D3D12_CLEAR_FLAG_DEPTH, 1.0f, 0, 0, nullptr);
+	}
 }
