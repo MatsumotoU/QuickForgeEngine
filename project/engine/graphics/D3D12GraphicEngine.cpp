@@ -182,7 +182,7 @@ void QFE::GRAPHIC::D3D12GraphicEngine::Initialize(const GraphicEngineConfig& con
 	InitializeTextureLoader();
 	InitializeComputePipeline();
 	graphicPipelineManager_->CreateBuiltInPipelineStateObjects(directXDevice_->GetDevice());
-	return;
+	return; 
 }
 
 void QFE::GRAPHIC::D3D12GraphicEngine::InitializeTextureLoader() {
@@ -278,7 +278,6 @@ void D3D12GraphicEngine::Shutdown() {
 		directXDevice_->Shutdown();
 	}
 
-	computePostProcess_.reset();
 	computePipelineManager_.reset();
 	textureLoader_.reset();
 	graphicPipelineManager_.reset();
@@ -319,4 +318,11 @@ void QFE::GRAPHIC::D3D12GraphicEngine::SetRenderTarget(RenderTargetHandle target
 void QFE::GRAPHIC::D3D12GraphicEngine::SetCamera(
 	const QFE::MATH::EulerTransform& transform,
 	float width, float height, float fov, bool isPerspective) {
+}
+
+void QFE::GRAPHIC::D3D12GraphicEngine::DrawMesh3D(
+	MeshHandle mesh, const QFE::MATH::EulerTransform& transform,
+	const QFE::MATH::Vector4& color, TextureHandle texture) {
+
+
 }

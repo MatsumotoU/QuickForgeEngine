@@ -115,8 +115,5 @@ namespace QFE::GRAPHIC {
 		std::unique_ptr<ComputePipelineManager> computePipelineManager_;// コンピュートパイプライン管理クラス
 
 		std::unique_ptr<TextureLoader> textureLoader_;// テクスチャ管理クラス
-
-		QFE::UniqueContainer<D3D12_VIEWPORT> viewports_;// ビューポートのコンテナ
-		QFE::UniqueContainer<D3D12_RECT> scissorRects_;// シザリング矩形のコンテナ
 	};
 }
