@@ -35,7 +35,7 @@ namespace QFE::GRAPHIC {
 		/// @brief テクスチャをファイルからGPUへアップロードする関数
 		virtual TextureHandle LoadTextureFromFile(const std::filesystem::path& texturePath) = 0;
 		/// @brief メッシュの情報をGPUへアップロードします
-		virtual MeshHandle RegisterMeshToGpu(
+		virtual MeshHandle RegisterMeshToGpu(const std::string& meshName,
 			const std::vector<MeshVertexData>& vertex, const std::vector<uint32_t>& index) = 0;
 
 		//* 描画用関数 *//

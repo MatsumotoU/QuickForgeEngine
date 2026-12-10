@@ -16,6 +16,7 @@ namespace QFE::WINDOW {
 		virtual void Update() = 0;
 		virtual void Draw() = 0;
 		virtual void Shutdown() = 0;
+
 		/// @brief ウィンドウのメッセージを処理します
 		virtual bool PeekWindowMessage() = 0;
 

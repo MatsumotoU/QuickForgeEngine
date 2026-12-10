@@ -37,7 +37,6 @@ namespace QFE::GRAPHIC {
 	class ShaderCompiler;
 	class GraphicPipelineManager;
 	class ComputePipelineManager;
-	class ComputePostProcess;
 	class TextureLoader;
 	class RenderPass;
 	class MeshRegister;
@@ -59,6 +58,7 @@ namespace QFE::GRAPHIC {
 		D3D12GraphicEngine(D3D12GraphicEngine&&) = delete;
 		D3D12GraphicEngine& operator=(D3D12GraphicEngine&&) = delete;
 
+		// * 呼び出し順と呼び出し回数が決まっている関数たち * //
 		/// @brief 共通の描画基盤を作り、シーン描画を使う場合は必要なリソースも初期化する。
 		void Initialize(const GraphicEngineConfig& config) override;
 		/// @brief 描画の前処理を行います.描画の前に呼び出してください.
@@ -68,11 +68,29 @@ namespace QFE::GRAPHIC {
 		/// @brief 終了処理を行います.グラフィックエンジンの終了時に呼び出してください.
 		void Shutdown();
 
+		// * 生成系関数 * //
+		/// @brief 描画先を設定します
+		RenderTargetHandle CreateOffscreen(uint32_t width, uint32_t height) override;
 		/// @brief 描画パスから指定されたサイズで深度テクスチャを確保する。
 		DepthStencilHandle CreateDepthStencilBuffer(uint32_t width, uint32_t height) override;
 
-		/// @brief 書き込み状態の深度テクスチャをクリアする。
-		void ClearDepthStencil(DirectXResourceHandle depthStencilHandle);
+		// * ロード関数たち * //
+		/// @brief テクスチャをファイルからGPUへアップロードする関数
+		TextureHandle LoadTextureFromFile(const std::filesystem::path& texturePath) override;
+		/// @brief メッシュの情報をGPUへアップロードします
+		MeshHandle RegisterMeshToGpu(const std::string& meshName,
+			const std::vector<MeshVertexData>& vertex, const std::vector<uint32_t>& index) override;
+
+		//* 描画用関数 *//
+		/// @brief これから先の描画指令がどこに対して行うかを決める関数,再度変更があるまで変更を保持します.設定されていない場合Swapchainに書きこまれます
+		void SetRenderTarget(RenderTargetHandle target, DepthStencilHandle depth) override;
+		/// @brief これから先の描画指令がどのカメラから見ての事なのかを設定します.再度変更があるまで変更を保持します.設定されていない場合単位行列として書きこまれます
+		void SetCamera(const QFE::MATH::EulerTransform& transform, float width, float height, float fov, bool isPerspective) override;
+
+		/// @brief BuiltInシェーダで3Dメッシュを描画します,事前にカメラや照明、描画先の設定をしてください
+		void DrawMesh3D(
+			MeshHandle mesh, const QFE::MATH::EulerTransform& transform,
+			const QFE::MATH::Vector4& color, TextureHandle texture) override;
 
 	private:
 		// シーン描画で使うリソースの構築は、共通の描画基盤を用意した後に行う。
@@ -95,7 +113,6 @@ namespace QFE::GRAPHIC {
 		std::unique_ptr<ShaderCompiler> shaderCompiler_;// シェーダーコンパイルクラス
 		std::unique_ptr<GraphicPipelineManager> graphicPipelineManager_;// グラフィックパイプライン管理クラス
 		std::unique_ptr<ComputePipelineManager> computePipelineManager_;// コンピュートパイプライン管理クラス
-		std::unique_ptr<ComputePostProcess> computePostProcess_; // コンピュート機能と同時に生成するポストプロセス
 
 		std::unique_ptr<TextureLoader> textureLoader_;// テクスチャ管理クラス
 

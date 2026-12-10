@@ -55,22 +55,13 @@ namespace QFE::GRAPHIC {
 
 		/// @brief オフスクリーンのレンダーターゲットを生成します。戻り値はRenderTargetHandleです。
 		RenderTargetHandle CreateOffscreenRenderTarget(uint32_t width, uint32_t height, DXGI_FORMAT format);
-
 		/// @brief 深度バッファを生成します
 		DepthStencilHandle CreateDepthStencilBuffer(uint32_t width, uint32_t height);
 
-		/// @brief 描画先を決定します。0はスワップチェーンのバックバッファ、1以上はオフスクリーンバッファを指します。
+		/// @brief 描画先を決定します. デプス不使用ならInvaild.描画先が未指定ならスワップチェインになる
 		void SetRenderTarget(
-			ID3D12GraphicsCommandList* commandList, DirectXResourceHandle depthStencilHandle,
+			ID3D12GraphicsCommandList* commandList, DepthStencilHandle depthStencilHandle,
 			RenderTargetHandle renderTargetHandle = RenderTargetHandle::SwapChain);
-		/// @brief 描画先を決定します。0はスワップチェーンのバックバッファ、1以上はオフスクリーンバッファを指します。
-		void SetRenderTarget(
-			ID3D12GraphicsCommandList* commandList, DirectXResourceHandle depthStencilHandle,
-			const std::vector<RenderTargetHandle>& renderTargetHandles);
-		/// @brief 深度ステンシルを使用せずに描画先を決定します。
-		void SetRenderTarget(
-			ID3D12GraphicsCommandList* commandList,
-			const std::vector<RenderTargetHandle>& renderTargetHandles);
 
 		/// @brief スワップチェーンのバックバッファの数を取得します。
 		UINT GetSwapChainBufferCount() const;

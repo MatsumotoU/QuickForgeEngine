@@ -14,8 +14,6 @@
 
 #include "dx12/pipeline/GraphicPipelineManager.h"
 #include "dx12/pipeline/ComputePipelineManager.h"
-#include "dx12/postprocess/ComputePostProcess.h"
-#include "dx12/render/RenderCommandExecuter.h"
 
 #include "dx12/TextureLoader.h"
 
@@ -226,13 +224,6 @@ void QFE::GRAPHIC::D3D12GraphicEngine::InitializeComputePipeline() {
 
 	// ビルトインの Compute PSO まで準備してから、管理クラスを利用可能にする。
 	computePipelineManager->CreateBuiltInComputePSOs();
-	// ポストプロセスは同じコンピュート機能を使うため、ここで一緒に用意する。
-	auto computePostProcess = std::make_unique<ComputePostProcess>();
-	computePipelineManager_ = std::move(computePipelineManager);
-	computePostProcess_ = std::move(computePostProcess);
-}
-
-void QFE::GRAPHIC::D3D12GraphicEngine::Initialize(const GraphicEngineConfig& config) {
 }
 
 void D3D12GraphicEngine::PreDraw() {
@@ -304,18 +295,28 @@ void D3D12GraphicEngine::Shutdown() {
 	debugCore_.reset();
 }
 
-DepthStencilHandle D3D12GraphicEngine::CreateDepthStencilBuffer(uint32_t width, uint32_t height) {
-	if (resourceContainer_ == nullptr || directXDevice_ == nullptr) {
-		return DepthStencilHandle::Invalid;
-	}
-
-	// コンテナのリソース番号を、共通インターフェースの深度専用ハンドルとして返す。
-	const auto handle = resourceContainer_->CreateDepthStencilBuffer(directXDevice_->GetDevice(), width, height);
-	return static_cast<DepthStencilHandle>(handle);
+RenderTargetHandle QFE::GRAPHIC::D3D12GraphicEngine::CreateOffscreen(uint32_t width, uint32_t height) {
+	return renderPass_->CreateOffscreenRenderTarget(width, height, DXGI_FORMAT_R8G8B8A8_UNORM);
 }
 
-void D3D12GraphicEngine::ClearDepthStencil(DirectXResourceHandle depthStencilHandle) {
-	D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle = resourceContainer_->GetDescriptorHandleCPU(depthStencilHandle, ViewTypeFlags::DepthStencilView);
-	commandManager_->GetCommandList(D3D12_COMMAND_LIST_TYPE_DIRECT)->ClearDepthStencilView(
-		dsvHandle, D3D12_CLEAR_FLAG_DEPTH, 1.0f, 0, 0, nullptr);
+DepthStencilHandle QFE::GRAPHIC::D3D12GraphicEngine::CreateDepthStencilBuffer(uint32_t width, uint32_t height) {
+	return renderPass_->CreateDepthStencilBuffer(width, height);
+}
+
+TextureHandle QFE::GRAPHIC::D3D12GraphicEngine::LoadTextureFromFile(const std::filesystem::path& texturePath) {
+	return static_cast<TextureHandle>(textureLoader_->LoadTexture(texturePath.string()));
+}
+
+MeshHandle QFE::GRAPHIC::D3D12GraphicEngine::RegisterMeshToGpu(const std::string& meshName, 
+	const std::vector<MeshVertexData>& vertex, const std::vector<uint32_t>& index) {
+	return meshRegister_->Register(meshName, vertex, index);
+}
+
+void QFE::GRAPHIC::D3D12GraphicEngine::SetRenderTarget(RenderTargetHandle target, DepthStencilHandle depth) {
+	renderPass_->SetRenderTarget(commandManager_->GetCommandList(D3D12_COMMAND_LIST_TYPE_DIRECT), depth, target);
+}
+
+void QFE::GRAPHIC::D3D12GraphicEngine::SetCamera(
+	const QFE::MATH::EulerTransform& transform,
+	float width, float height, float fov, bool isPerspective) {
 }

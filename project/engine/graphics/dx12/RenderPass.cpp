@@ -104,11 +104,23 @@ RenderTargetHandle RenderPass::CreateOffscreenRenderTarget(uint32_t width, uint3
 	return static_cast<RenderTargetHandle>(offscreenRenderTargetsHandle_.size());
 }
 
-void RenderPass::SetRenderTarget(
-	ID3D12GraphicsCommandList* commandList, DirectXResourceHandle depthStencilHandle, RenderTargetHandle renderTargetHandle) {
+DepthStencilHandle RenderPass::CreateDepthStencilBuffer(uint32_t width, uint32_t height) {
+	depthStencilBuffers_.push_back(initializeInfo_.createDepthStencilBuffer_(width, height));
+	return static_cast<DepthStencilHandle>(depthStencilBuffers_.size());
+}
 
+void QFE::GRAPHIC::RenderPass::SetRenderTarget(
+	ID3D12GraphicsCommandList* commandList, DepthStencilHandle depthStencilHandle, RenderTargetHandle renderTargetHandle) {
+
+	// 深度値バッファを取得
+	const D3D12_CPU_DESCRIPTOR_HANDLE* depthHandle = nullptr;
+	if (depthStencilHandle != DepthStencilHandle::Invalid) {
+		depthHandle = initializeInfo_.getResourceDsvFunc(depthStencilBuffers_.at(static_cast<size_t>(depthStencilHandle)));
+	}
+
+	// 描画先によって変える
 	if (renderTargetHandle == RenderTargetHandle::SwapChain) {
-		commandList->OMSetRenderTargets(1, swapChain_->GetCurrentBackBufferViewPtr(), FALSE, initializeInfo_.getResourceDsvFunc(depthStencilHandle));
+		commandList->OMSetRenderTargets(1, swapChain_->GetCurrentBackBufferViewPtr(), FALSE, depthHandle);
 	} else {
 		// オフスクリーンのバリアをレンダーターゲット用に変更するバリアを発行
 		if (!initializeInfo_.transitionFunc(GetRenderTargetResourceHandle(renderTargetHandle), D3D12_RESOURCE_STATE_RENDER_TARGET)) {
@@ -117,22 +129,8 @@ void RenderPass::SetRenderTarget(
 		}
 		// オフスクリーンのレンダーターゲットを設定
 		const D3D12_CPU_DESCRIPTOR_HANDLE* rtvHandle = initializeInfo_.getResourceRtvFunc(GetRenderTargetResourceHandle(renderTargetHandle));
-		commandList->OMSetRenderTargets(1, rtvHandle, FALSE, initializeInfo_.getResourceDsvFunc(depthStencilHandle));
+		commandList->OMSetRenderTargets(1, rtvHandle, FALSE, depthHandle);
 	}
-}
-
-void RenderPass::SetRenderTarget(
-	ID3D12GraphicsCommandList* commandList, DirectXResourceHandle depthStencilHandle,
-	const std::vector<RenderTargetHandle>& renderTargetHandles) {
-	SetRenderTargets(
-		commandList, renderTargetHandles,
-		initializeInfo_.getResourceDsvFunc(depthStencilHandle));
-}
-
-void RenderPass::SetRenderTarget(
-	ID3D12GraphicsCommandList* commandList,
-	const std::vector<RenderTargetHandle>& renderTargetHandles) {
-	SetRenderTargets(commandList, renderTargetHandles, nullptr);
 }
 
 void RenderPass::SetRenderTargets(
