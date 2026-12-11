@@ -66,11 +66,11 @@ void RenderPass::PreDraw(ID3D12GraphicsCommandList* commandList) {
 	// バックバッファをクリア
 	commandList->ClearRenderTargetView(swapChain_->GetCurrentBackBufferView(), kClearColor, 0, nullptr);
 	// オフスクリーンをクリア
-	if (ClearOffScreen(commandList)) {
+	if (!ClearOffScreen(commandList)) {
 		throw std::runtime_error("Faild Clear OffScreen");
 	}
 	// 深度値バッファをクリア
-	if (ClearDepthStencilBuffer(commandList)) {
+	if (!ClearDepthStencilBuffer(commandList)) {
 		throw std::runtime_error("Faild Clear DepthStencilBuffer");
 	}
 }
@@ -106,7 +106,7 @@ RenderTargetHandle RenderPass::CreateOffscreenRenderTarget(uint32_t width, uint3
 
 DepthStencilHandle RenderPass::CreateDepthStencilBuffer(uint32_t width, uint32_t height) {
 	depthStencilBuffers_.push_back(initializeInfo_.createDepthStencilBuffer_(width, height));
-	return static_cast<DepthStencilHandle>(depthStencilBuffers_.size());
+	return static_cast<DepthStencilHandle>(depthStencilBuffers_.size() - 1);
 }
 
 void QFE::GRAPHIC::RenderPass::SetRenderTarget(
@@ -250,4 +250,5 @@ bool QFE::GRAPHIC::RenderPass::ClearDepthStencilBuffer(ID3D12GraphicsCommandList
 		commandList->ClearDepthStencilView(
 			*depthCpuHandle, D3D12_CLEAR_FLAG_DEPTH, 1.0f, 0, 0, nullptr);
 	}
+	return true;
 }

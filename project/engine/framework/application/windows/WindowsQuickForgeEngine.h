@@ -25,6 +25,9 @@ namespace QFE::FRAMEWORK{
 		/// @brief フレームの終わりをエンジンに通知
 		void EndFrame();
 
+		// * 削除予定の引き出し関数 * //
+		QFE::GRAPHIC::IGraphicEngine* GetGraphicInterface();
+
 	private:
 		bool isActive_;// エンジンが動ける状態かどうか
 

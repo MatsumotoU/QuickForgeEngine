@@ -2,22 +2,18 @@
 #include "EngineDefines.h"
 
 #include "dx12/checker/DirectX12DebugCore.h"
-
 #include "dx12/vram/descriptors/DescriptorHeapManager.h"
 #include "dx12/MeshRegister.h"
 #include "dx12/command/DirectXCommandManager.h"
 #include "dx12/RenderPass.h"
 #include "dx12/Fence.h"
-
 #include "dx12/pipeline/pso/ShaderCompiler.h"
 #include "dx12/pipeline/pso/ShaderReflection.h"
-
 #include "dx12/pipeline/GraphicPipelineManager.h"
 #include "dx12/pipeline/ComputePipelineManager.h"
-
 #include "dx12/TextureLoader.h"
-
 #include "dx12/vram/descriptors/DescriptorHandles.h"
+#include "dx12/rendering/RenderCommandExecuter.h"
 
 #include "string/MyString.h"
 
@@ -38,6 +34,8 @@ D3D12GraphicEngine::~D3D12GraphicEngine() {
 }
 
 void QFE::GRAPHIC::D3D12GraphicEngine::Initialize(const GraphicEngineConfig& config) {
+	config;
+
 	if (hwnd_ == nullptr) {
 		QFE_LOG("D3D12GraphicEngine: A valid window is required to set up the core system.");
 		return;
@@ -182,6 +180,21 @@ void QFE::GRAPHIC::D3D12GraphicEngine::Initialize(const GraphicEngineConfig& con
 	InitializeTextureLoader();
 	InitializeComputePipeline();
 	graphicPipelineManager_->CreateBuiltInPipelineStateObjects(directXDevice_->GetDevice());
+
+	// メッシュレジスタを初期化
+	meshRegister_ = std::make_unique<MeshRegister>();
+	meshRegister_->Initialize(*directXDevice_->GetDevice(), *resourceContainer_.get(), 100);
+
+	// レンダリング管理クラスの初期化
+	renderCommandExecuter_ = std::make_unique<RenderCommandExecuter>();
+	renderCommandExecuter_->Initialize(
+		commandManager_.get(),
+		renderPass_.get(),
+		resourceContainer_.get(),
+		graphicPipelineManager_.get(),
+		resourceAllocator_.get(),
+		textureLoader_.get(),
+		meshRegister_.get());
 	return; 
 }
 
@@ -262,6 +275,9 @@ void D3D12GraphicEngine::PostDraw() {
 }
 
 void D3D12GraphicEngine::Shutdown() {
+	if (renderCommandExecuter_ != nullptr) {
+		renderCommandExecuter_->Finalize();
+	}
 	if (textureLoader_ != nullptr) {
 		textureLoader_->Finalize();
 	}
@@ -316,13 +332,15 @@ void QFE::GRAPHIC::D3D12GraphicEngine::SetRenderTarget(RenderTargetHandle target
 }
 
 void QFE::GRAPHIC::D3D12GraphicEngine::SetCamera(
-	const QFE::MATH::EulerTransform& transform,
-	float width, float height, float fov, bool isPerspective) {
+	const QFE::MATH::EulerTransform& transform, float width, float height,
+	float fov, float nearClip, float farClip, bool isPerspective) {
+
+	renderCommandExecuter_->SetCurrentCamera(transform, fov, width, height, nearClip, farClip, isPerspective);
 }
 
 void QFE::GRAPHIC::D3D12GraphicEngine::DrawMesh3D(
 	MeshHandle mesh, const QFE::MATH::EulerTransform& transform,
 	const QFE::MATH::Vector4& color, TextureHandle texture) {
 
-
+	renderCommandExecuter_->DrawMesh3D(mesh, transform, color, texture);
 }

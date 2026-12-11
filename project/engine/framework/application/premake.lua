@@ -7,6 +7,7 @@ project "ApplicationFramework"
     language "C++"
     objdir (path.join(QFE_PROJECT_ROOT, "../generated/obj/%{prj.name}/%{cfg.buildcfg}/%{cfg.platform}"))
     targetdir (path.join(QFE_PROJECT_ROOT, "../generated/outputs/%{cfg.buildcfg}/%{cfg.platform}"))
+    -- ApplicationFramework のソースは、このディレクトリ配下だけを登録する。
     files {
         path.join(_sourceDirectory, "**.h"),
         path.join(_sourceDirectory, "**.hpp"),
@@ -15,11 +16,10 @@ project "ApplicationFramework"
         path.join(_sourceDirectory, "**.cpp"),
         path.join(_sourceDirectory, "**.cxx"),
     }
-    -- Exclude Windows framework sources from other operating systems.
+    -- Windows 専用の実装は、別の OS を対象にしたビルドから外す。
     filter "system:not windows"
         removefiles {
-            path.join(_sourceDirectory, "windows/WindowsEngineFramework.cpp"),
-            path.join(_sourceDirectory, "windows/WindowsQuickForgeEngineSystems.cpp"),
+            path.join(_sourceDirectory, "windows/**"),
         }
     filter {}
     architecture ("x64")
@@ -112,28 +112,17 @@ project "ApplicationFramework"
         "/bigobj",
     }
     links {
-        "GraphicFramework",
         "GraphicEngine",
         "EngineCore",
         "DirectXTex",
-        "GuiFramework",
         "GUIEngine",
         "ImGui",
-        "InputFramework",
         "Input",
-        "SceneFramework",
         "Scene",
-        "WindowFramework",
         "WindowingSystem",
-        "PhysicsFramework",
         "PhysicsEngine",
-        "AudioFramework",
         "Audio",
         "Network",
-        "AnimationFramework",
         "Animation",
-    }
-    dependson {
-        "NetworkFramework",
     }
 

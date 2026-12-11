@@ -180,26 +180,6 @@ group ""
 group "02_Frameworks"
 dofile(path.join(_root, "engine/framework/application/premake.lua"))
 qfeAddStandardLibraryPch()
-dofile(path.join(_root, "engine/framework/graphic/premake.lua"))
-qfeAddStandardLibraryPch()
-dofile(path.join(_root, "engine/framework/window/premake.lua"))
-qfeAddStandardLibraryPch()
-dofile(path.join(_root, "engine/framework/gui/premake.lua"))
-qfeAddStandardLibraryPch()
-dofile(path.join(_root, "engine/framework/input/premake.lua"))
-qfeAddStandardLibraryPch()
-dofile(path.join(_root, "engine/framework/physics/premake.lua"))
-qfeAddStandardLibraryPch()
-dofile(path.join(_root, "engine/framework/scene/premake.lua"))
-qfeAddStandardLibraryPch()
-dofile(path.join(_root, "engine/framework/assets/premake.lua"))
-qfeAddStandardLibraryPch()
-dofile(path.join(_root, "engine/framework/audio/premake.lua"))
-qfeAddStandardLibraryPch()
-dofile(path.join(_root, "engine/framework/network/premake.lua"))
-qfeAddStandardLibraryPch()
-dofile(path.join(_root, "engine/framework/animation/premake.lua"))
-qfeAddStandardLibraryPch()
 group ""
 
 group "03_Game"

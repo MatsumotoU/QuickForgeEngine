@@ -40,6 +40,7 @@ namespace QFE::GRAPHIC {
 	class TextureLoader;
 	class RenderPass;
 	class MeshRegister;
+	class RenderCommandExecuter;
 
 	/// @brief ビルトインテクスチャの種類を表す列挙型
 	enum class BuiltInTextureType {
@@ -85,7 +86,9 @@ namespace QFE::GRAPHIC {
 		/// @brief これから先の描画指令がどこに対して行うかを決める関数,再度変更があるまで変更を保持します.設定されていない場合Swapchainに書きこまれます
 		void SetRenderTarget(RenderTargetHandle target, DepthStencilHandle depth) override;
 		/// @brief これから先の描画指令がどのカメラから見ての事なのかを設定します.再度変更があるまで変更を保持します.設定されていない場合単位行列として書きこまれます
-		void SetCamera(const QFE::MATH::EulerTransform& transform, float width, float height, float fov, bool isPerspective) override;
+		void SetCamera(
+			const QFE::MATH::EulerTransform& transform, float width, float height,
+			float fov, float nearClip, float farClip, bool isPerspective) override;
 
 		/// @brief BuiltInシェーダで3Dメッシュを描画します,事前にカメラや照明、描画先の設定をしてください
 		void DrawMesh3D(
@@ -115,5 +118,6 @@ namespace QFE::GRAPHIC {
 		std::unique_ptr<ComputePipelineManager> computePipelineManager_;// コンピュートパイプライン管理クラス
 
 		std::unique_ptr<TextureLoader> textureLoader_;// テクスチャ管理クラス
+		std::unique_ptr<RenderCommandExecuter> renderCommandExecuter_;// 描画のコマンドを積むクラス
 	};
 }

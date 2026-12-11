@@ -9,7 +9,6 @@
 #include "graphics/dx12/pipeline/GraphicPipelineManager.h"
 #include "graphics/dx12/TextureLoader.h"
 #include "resources/shaders/shaderStructs/hlslTypeToCpp.h"
-#include <cstring>
 
 void QFE::GRAPHIC::RenderCommandExecuter::Initialize(
 	DirectXCommandManager* commandManager,
@@ -41,6 +40,9 @@ void QFE::GRAPHIC::RenderCommandExecuter::Initialize(
 	scissorRect_.top = 0;
 	scissorRect_.right = static_cast<LONG>(1280);
 	scissorRect_.bottom = static_cast<LONG>(720);
+
+	// ライトを下向きに
+	currentDirectionalLightDir_ = { 0.0f,-1.0f,0.0f };
 }
 
 void QFE::GRAPHIC::RenderCommandExecuter::Finalize() {
@@ -75,6 +77,10 @@ void QFE::GRAPHIC::RenderCommandExecuter::SetCurrentCamera(
 	currentCameraPosition_ = transform.translate;
 }
 
+void QFE::GRAPHIC::RenderCommandExecuter::SetCurrentDirectionalLight(const QFE::MATH::Vector3& dir) {
+	currentDirectionalLightDir_ = QFE::MATH::Vector3::Normalize(dir);
+}
+
 void QFE::GRAPHIC::RenderCommandExecuter::SetRenderTarget(RenderTargetHandle renderTarget, DepthStencilHandle depthStencile) {
 	renderPass_->SetRenderTarget(
 		commandManager_->GetCommandList(D3D12_COMMAND_LIST_TYPE_DIRECT), 
@@ -85,13 +91,15 @@ void QFE::GRAPHIC::RenderCommandExecuter::SetRenderTarget(RenderTargetHandle ren
 void QFE::GRAPHIC::RenderCommandExecuter::DrawMesh3D(
 	MeshHandle mesh, const QFE::MATH::EulerTransform& transform,
 	const QFE::MATH::Vector4& color, TextureHandle texture) {
-	const auto* buffers = meshRegister_ ? meshRegister_->Get(mesh) : nullptr;
+
+	// メッシュのバッファが取れなかったら終了
+	const MeshGpuBuffers* buffers = meshRegister_ ? meshRegister_->Get(mesh) : nullptr;
 	if (buffers == nullptr || buffers->indexCount == 0) {
 		return;
 	}
 
 	// SV_TARGET0 のみを出力する Object3D を使い、バインド先はシェーダーの変数名で取得する。
-	const auto pso = graphicPipelineManager_->GetBuiltInPSOHandle(
+	const PSOHandle pso = graphicPipelineManager_->GetBuiltInPSOHandle(
 		BuiltInShaderPair::Object3D, BlendMode::kBlendModeNormal,
 		RasterizerType::Default, DepthStencilDescType::Default);
 	const UINT transformSlot = graphicPipelineManager_->GetRootParameterIndex(pso, "gTransformationMatrix");
@@ -105,50 +113,67 @@ void QFE::GRAPHIC::RenderCommandExecuter::DrawMesh3D(
 		return;
 	}
 
+	// 場所
 	ObjectTransformGpuData transformData{};
 	transformData.World = QFE::MATH::Matrix4x4::MakeAffineMatrix(transform);
 	transformData.WVP = QFE::MATH::Matrix4x4::Multiply(transformData.World, currentViewProjection_);
+	// マテリアル指定
 	MaterialGpuData materialData{};
 	materialData.color = color;
-	// ライト指定が加わるまでは共有の GPU データ型の既定値を使う。
-	const DirectionalLight lightData{};
+	materialData.metallic = 0.0f;
+	materialData.smoothness = 0.0f;
+	materialData.uvTransform = QFE::MATH::Matrix4x4::MakeIdentity4x4();
+	// ライト指定
+	DirectionalLight lightData{};
+	lightData.color = { 1.0f,1.0f,1.0f,1.0f };
+	lightData.direction = currentDirectionalLightDir_;
+	lightData.intensity = 1.0f;
+	// カメラ指定
 	CameraForGPU cameraData{};
 	cameraData.cameraPosition = currentCameraPosition_;
+	cameraData.inverseViewProjection = currentViewProjection_;
 
-	// 同一フレーム内の描画で上書きしないよう、呼び出しごとにバッファを確保する。
-	const auto uploadConstant = [this](const auto& data, const char* name) {
-		const auto handle = resourceAllocator_->AllocateConstantBuffer(sizeof(data), name);
-		std::memcpy(resourceContainer_->GetMappedData<void>(handle), &data, sizeof(data));
-		return resourceContainer_->GetGpuVirtualAddress(handle);
-	};
-	const auto transformAddress = uploadConstant(transformData, "Object3DTransform");
-	const auto materialAddress = uploadConstant(materialData, "Object3DMaterial");
-	const auto lightAddress = uploadConstant(lightData, "Object3DDirectionalLight");
-	const auto cameraAddress = uploadConstant(cameraData, "Object3DCamera");
+	// 場所、マテリアル、ライト、カメラすべてインスタンスごとに割り当てる.カメラとライトは使いまわして他のシーン描画などで干渉させないためにこうしてる
+	const DirectXResourceHandle transformBuffer = resourceAllocator_->AllocateConstantBuffer(sizeof(transformData), "Object3DTransform");
+	*resourceContainer_->GetMappedData<ObjectTransformGpuData>(transformBuffer) = transformData;
+	const DirectXResourceHandle materialBuffer = resourceAllocator_->AllocateConstantBuffer(sizeof(materialData), "Object3DMaterial");
+	*resourceContainer_->GetMappedData<MaterialGpuData>(materialBuffer) = materialData;
+	const DirectXResourceHandle lightBuffer = resourceAllocator_->AllocateConstantBuffer(sizeof(lightData), "Object3DDirectionalLight");
+	*resourceContainer_->GetMappedData<DirectionalLight>(lightBuffer) = lightData;
+	const DirectXResourceHandle cameraBuffer = resourceAllocator_->AllocateConstantBuffer(sizeof(cameraData), "Object3DCamera");
+	*resourceContainer_->GetMappedData<CameraForGPU>(cameraBuffer) = cameraData;
 
-	// 省略時もシェーダーがサンプルできるよう、白の2Dテクスチャと黒のキューブマップで補う。
-	const auto textureResource = texture == TextureHandle::Invalid
-		? textureLoader_->GetDummyWhite1x1TextureHandle() : static_cast<DirectXResourceHandle>(texture);
-	const auto cubeResource = currentCubeTexture_ == TextureHandle::Invalid
-		? textureLoader_->GetDummyBlackCubeMapHandle() : static_cast<DirectXResourceHandle>(currentCubeTexture_);
-	const auto textureSrv = resourceContainer_->GetDescriptorHandleGPU(textureResource, ViewTypeFlags::ShaderResourceView);
-	const auto cubeSrv = resourceContainer_->GetDescriptorHandleGPU(cubeResource, ViewTypeFlags::ShaderResourceView);
+	// テクスチャを入れる
+	DirectXResourceHandle textureResource = textureLoader_->GetDummyWhite1x1TextureHandle();
+	if (texture != TextureHandle::Invalid) {
+		textureResource = static_cast<DirectXResourceHandle>(texture);
+	}
+	// 環境マップを入れる
+	DirectXResourceHandle cubeResource = textureLoader_->GetDummyBlackCubeMapHandle();
+	if (texture != TextureHandle::Invalid) {
+		cubeResource = static_cast<DirectXResourceHandle>(currentCubeTexture_);
+	}
+
+	// コンテナからテクスチャのViewをもらう
+	const D3D12_GPU_DESCRIPTOR_HANDLE textureSrv = resourceContainer_->GetDescriptorHandleGPU(textureResource, ViewTypeFlags::ShaderResourceView);
+	const D3D12_GPU_DESCRIPTOR_HANDLE cubeSrv = resourceContainer_->GetDescriptorHandleGPU(cubeResource, ViewTypeFlags::ShaderResourceView);
+	// メッシュのViewも貰う
+	const D3D12_VERTEX_BUFFER_VIEW vertexView = resourceContainer_->GetVertexBufferView(buffers->vertices);
+	const D3D12_INDEX_BUFFER_VIEW indexView = resourceContainer_->GetIndexBufferView(buffers->indices);
 
 	// 描画先は SetRenderTarget で設定済みなので、モデルに必要な描画状態を積む。
-	auto* commandList = commandManager_->GetCommandList(D3D12_COMMAND_LIST_TYPE_DIRECT);
+	ID3D12GraphicsCommandList* commandList = commandManager_->GetCommandList(D3D12_COMMAND_LIST_TYPE_DIRECT);
 	commandList->RSSetViewports(1, &viewport_);
 	commandList->RSSetScissorRects(1, &scissorRect_);
 	commandList->SetPipelineState(graphicPipelineManager_->GetPipelineState(pso));
 	commandList->SetGraphicsRootSignature(graphicPipelineManager_->GetRootSignature(pso));
 	commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-	const auto vertexView = resourceContainer_->GetVertexBufferView(buffers->vertices);
-	const auto indexView = resourceContainer_->GetIndexBufferView(buffers->indices);
 	commandList->IASetVertexBuffers(0, 1, &vertexView);
 	commandList->IASetIndexBuffer(&indexView);
-	commandList->SetGraphicsRootConstantBufferView(transformSlot, transformAddress);
-	commandList->SetGraphicsRootConstantBufferView(materialSlot, materialAddress);
-	commandList->SetGraphicsRootConstantBufferView(lightSlot, lightAddress);
-	commandList->SetGraphicsRootConstantBufferView(cameraSlot, cameraAddress);
+	commandList->SetGraphicsRootConstantBufferView(transformSlot, resourceContainer_->GetGpuVirtualAddress(transformBuffer));
+	commandList->SetGraphicsRootConstantBufferView(materialSlot, resourceContainer_->GetGpuVirtualAddress(materialBuffer));
+	commandList->SetGraphicsRootConstantBufferView(lightSlot, resourceContainer_->GetGpuVirtualAddress(lightBuffer));
+	commandList->SetGraphicsRootConstantBufferView(cameraSlot, resourceContainer_->GetGpuVirtualAddress(cameraBuffer));
 	commandList->SetGraphicsRootDescriptorTable(textureSlot, textureSrv);
 	commandList->SetGraphicsRootDescriptorTable(cubeSlot, cubeSrv);
 	commandList->DrawIndexedInstanced(buffers->indexCount, 1, 0, 0, 0);

@@ -96,28 +96,19 @@ project "ShootingGame"
     }
     kind "StaticLib"
     links {
-        "AssetsFramework",
         "EngineAssetsFactory",
         "EngineCore",
         "Assimp",
         "ApplicationFramework",
-        "GraphicFramework",
         "GraphicEngine",
         "DirectXTex",
-        "GuiFramework",
         "GUIEngine",
         "ImGui",
-        "InputFramework",
         "Input",
-        "SceneFramework",
         "Scene",
-        "WindowFramework",
         "WindowingSystem",
-        "PhysicsFramework",
         "PhysicsEngine",
-        "AudioFramework",
         "Audio",
         "Network",
-        "AnimationFramework",
         "Animation",
     }

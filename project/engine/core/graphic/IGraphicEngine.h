@@ -42,7 +42,9 @@ namespace QFE::GRAPHIC {
 		/// @brief これから先の描画指令がどこに対して行うかを決める関数,再度変更があるまで変更を保持します.設定されていない場合Swapchainに書きこまれます
 		virtual void SetRenderTarget(RenderTargetHandle target, DepthStencilHandle depth) = 0;
 		/// @brief これから先の描画指令がどのカメラから見ての事なのかを設定します.再度変更があるまで変更を保持します.設定されていない場合単位行列として書きこまれます
-		virtual void SetCamera(const QFE::MATH::EulerTransform& transform, float width, float height, float fov, bool isPerspective) = 0;
+		virtual void SetCamera(
+			const QFE::MATH::EulerTransform& transform, float width, float height,
+			float fov, float nearClip, float farClip, bool isPerspective) = 0;
 
 		/// @brief BuiltInシェーダで3Dメッシュを描画します,事前にカメラや照明、描画先の設定をしてください
 		virtual void DrawMesh3D(

@@ -111,14 +111,12 @@ project "ProjectGenerator"
         path.join(QFE_PROJECT_ROOT, "externals/imgui/imgui-node-editor-0.9.3"),
     }
     links {
-        "GraphicFramework",
+        "ApplicationFramework",
         "GraphicEngine",
         "EngineCore",
         "DirectXTex",
-        "WindowFramework",
         "WindowingSystem",
         "ImGui",
-        "GuiFramework",
         "GUIEngine",
     }
     qfeAddDxcRuntime()

@@ -34,9 +34,11 @@ namespace QFE::GRAPHIC {
 		void SetCurrentCamera(
 			const QFE::MATH::EulerTransform& transform,
 			float fov, float width, float height, float nearClip, float farClip, bool isPerspective);
+		/// @brief ライトの方向を設定します
+		void SetCurrentDirectionalLight(const QFE::MATH::Vector3& dir);
+
 		/// @brief 後にやる描画先を設定 
 		void SetRenderTarget(RenderTargetHandle renderTarget,DepthStencilHandle depthStencile);
-
 
 		/// @brief 基本的な3D描画をします
 		void DrawMesh3D(MeshHandle mesh, const QFE::MATH::EulerTransform& transform,
@@ -55,11 +57,13 @@ namespace QFE::GRAPHIC {
 		D3D12_VIEWPORT viewport_;// ビューポートのコンテナ
 		D3D12_RECT scissorRect_;// シザリング矩形のコンテナ
 
+		// かめら
 		QFE::MATH::Matrix4x4 currentViewProjection_ = QFE::MATH::Matrix4x4::MakeIdentity4x4();
-		// Object3D のピクセルシェーダーで視線方向を計算するために保持する。
 		QFE::MATH::Vector3 currentCameraPosition_{};
+		// ライト
+		QFE::MATH::Vector3 currentDirectionalLightDir_;
 
-		// ライト、キューブが残ってる
+		// キューブが残ってる
 		TextureHandle currentCubeTexture_ = TextureHandle::Invalid;
 
 	};
