@@ -1,10 +1,11 @@
 #include "MeshRegister.h"
 
 #include "vram/resources/DirectXResourceContainer.h"
-#include "resources/shaders/shaderStructs/hlslTypeToCpp.h"
+#include "core/graphic/data/IndexedMeshData.h"
 #include "string/MyString.h"
 #include <algorithm>
 #include <cstring>
+#include <span>
 
 using namespace QFE::GRAPHIC;
 
@@ -15,7 +16,10 @@ void MeshRegister::Initialize(ID3D12Device& device, DirectXResourceContainer& re
 	capacity_ = capacity;
 }
 
-MeshHandle MeshRegister::Register(const std::string& name, std::span<const MeshVertexData> vertices, std::span<const uint32_t> indices) {
+MeshHandle MeshRegister::RegisterIndexedMesh(const std::string& name, const QFE::MATH::IndexedMeshData& meshData) {
+	// Core の配列をコピーせずに参照し、GPU に送るバイト数を取得する。
+	const std::span<const MeshVertexData> vertices = meshData.vertex;
+	const std::span<const uint32_t> indices = meshData.index;
 	if (!resources_ || name.empty() || vertices.empty() || indices.empty() ||
 		vertices.size_bytes() > UINT32_MAX || indices.size_bytes() > UINT32_MAX ||
 		std::ranges::any_of(indices, [&](uint32_t index) { return index >= vertices.size(); })) return MeshHandle::Invalid;

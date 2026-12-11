@@ -67,12 +67,12 @@ namespace QFE::GRAPHIC {
 			ShaderPairHandle shaderHandle, ID3D12Device* device,
 			D3D12_PRIMITIVE_TOPOLOGY_TYPE topologyType, const D3D12_RASTERIZER_DESC& rasterizerDesc,
 			const D3D12_BLEND_DESC& blendDesc, const D3D12_DEPTH_STENCIL_DESC& depthStencilDesc,
-			DXGI_FORMAT renderTargetFormat = DXGI_FORMAT_R16G16B16A16_FLOAT);
+			DXGI_FORMAT renderTargetFormat = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB);
 		/// @brief シェーダーペアと各種情報からパイプラインステートオブジェクトを生成します
 		PSOHandle GeneratePipelineStateObject(
 			ID3D12Device* device, ShaderPairHandle shaderHandle, BlendMode blendMode,
 			RasterizerType rasterizerType, DepthStencilDescType depthStencilDescType,
-			DXGI_FORMAT renderTargetFormat = DXGI_FORMAT_R16G16B16A16_FLOAT,
+			DXGI_FORMAT renderTargetFormat = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
 			D3D12_PRIMITIVE_TOPOLOGY_TYPE topologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE);
 
 		/// @brief PSOハンドルからパイプラインステートオブジェクトを取得します

@@ -120,19 +120,15 @@ bool QFE::FRAMEWORK::ShutdownGraphicEngine(QFE::GRAPHIC::IGraphicEngine* graphic
 	return true;
 }
 
-QFE::FRAMEWORK::MeshHandle QFE::FRAMEWORK::RegisterModel(
+QFE::FRAMEWORK::MeshHandle QFE::FRAMEWORK::RegisterIndexedMesh(
 	QFE::GRAPHIC::IGraphicEngine* graphicEngine, const std::string& name,
-	std::span<const MeshVertexData> vertices, std::span<const uint32_t> indices) {
-	// エンジン変換
-	auto* graphics = dynamic_cast<QFE::GRAPHIC::D3D12GraphicEngine*>(graphicEngine);
-	if (graphics == nullptr || !graphics->IsCoreSystemAvailable() ||
-		!graphics->IsComputePipelineAvailable() || name.empty()) {
+	const QFE::MATH::IndexedMeshData& meshData) {
+	if (graphicEngine == nullptr) {
 		return MeshHandle::Invalid;
 	}
 
-	// 登録する
-	const auto handle = graphics->GetMeshRegister().Register(name, vertices, indices);
-	return static_cast<MeshHandle>(handle);
+	// GPU への登録は描画インターフェースに任せ、フレームワーク側のハンドルに変換する。
+	return static_cast<MeshHandle>(graphicEngine->RegisterIndexedMesh(name, meshData));
 }
 
 bool QFE::FRAMEWORK::TargetCamera(

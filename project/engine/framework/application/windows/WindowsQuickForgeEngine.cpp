@@ -37,6 +37,8 @@ void QFE::FRAMEWORK::WindowsQuickForgeEngine::SetUp(const QuickForgeEngineConfig
 	// メインのウィンドウに対して描画するように描画エンジンを立ち上げ
 	graphicEngine_ = std::make_unique<QFE::GRAPHIC::D3D12GraphicEngine>(mainWindow);
 	graphicEngine_->Initialize(config.graphicConfig_);
+
+	isActive_ = true;
 }
 
 void QFE::FRAMEWORK::WindowsQuickForgeEngine::Finalize() {

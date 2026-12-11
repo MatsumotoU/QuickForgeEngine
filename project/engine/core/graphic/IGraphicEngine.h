@@ -1,7 +1,8 @@
 #pragma once
 #include <filesystem>
+#include <string>
 
-#include "resources/shaders/shaderStructs/hlslTypeToCpp.h"
+#include "data/IndexedMeshData.h"
 #include "core/math/transform/Transform.h"
 
 #include "GraphicEngineConfig.h"
@@ -34,9 +35,10 @@ namespace QFE::GRAPHIC {
 		// * ロード関数たち * //
 		/// @brief テクスチャをファイルからGPUへアップロードする関数
 		virtual TextureHandle LoadTextureFromFile(const std::filesystem::path& texturePath) = 0;
-		/// @brief メッシュの情報をGPUへアップロードします
-		virtual MeshHandle RegisterMeshToGpu(const std::string& meshName,
-			const std::vector<MeshVertexData>& vertex, const std::vector<uint32_t>& index) = 0;
+		/// @brief 頂点とインデックスを組にしたメッシュを GPU へ登録します。
+		/// @return 登録できない場合は MeshHandle::Invalid。
+		virtual MeshHandle RegisterIndexedMesh(const std::string& meshName,
+			const QFE::MATH::IndexedMeshData& meshData) = 0;
 
 		//* 描画用関数 *//
 		/// @brief これから先の描画指令がどこに対して行うかを決める関数,再度変更があるまで変更を保持します.設定されていない場合Swapchainに書きこまれます
@@ -45,6 +47,8 @@ namespace QFE::GRAPHIC {
 		virtual void SetCamera(
 			const QFE::MATH::EulerTransform& transform, float width, float height,
 			float fov, float nearClip, float farClip, bool isPerspective) = 0;
+		/// @brief これから先の描画指令が受けるライトの方向を設定します.ないなら真上当てられる.
+		virtual void SetDirectionalLight(const QFE::MATH::Vector3& dir) = 0;
 
 		/// @brief BuiltInシェーダで3Dメッシュを描画します,事前にカメラや照明、描画先の設定をしてください
 		virtual void DrawMesh3D(

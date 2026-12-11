@@ -195,6 +195,7 @@ void QFE::GRAPHIC::D3D12GraphicEngine::Initialize(const GraphicEngineConfig& con
 		resourceAllocator_.get(),
 		textureLoader_.get(),
 		meshRegister_.get());
+
 	return; 
 }
 
@@ -322,9 +323,10 @@ TextureHandle QFE::GRAPHIC::D3D12GraphicEngine::LoadTextureFromFile(const std::f
 	return static_cast<TextureHandle>(textureLoader_->LoadTexture(texturePath.string()));
 }
 
-MeshHandle QFE::GRAPHIC::D3D12GraphicEngine::RegisterMeshToGpu(const std::string& meshName, 
-	const std::vector<MeshVertexData>& vertex, const std::vector<uint32_t>& index) {
-	return meshRegister_->Register(meshName, vertex, index);
+MeshHandle QFE::GRAPHIC::D3D12GraphicEngine::RegisterIndexedMesh(const std::string& meshName,
+	const QFE::MATH::IndexedMeshData& meshData) {
+	// 初期化前は GPU に登録できないため、無効なハンドルを返す。
+	return meshRegister_ ? meshRegister_->RegisterIndexedMesh(meshName, meshData) : MeshHandle::Invalid;
 }
 
 void QFE::GRAPHIC::D3D12GraphicEngine::SetRenderTarget(RenderTargetHandle target, DepthStencilHandle depth) {
@@ -336,6 +338,10 @@ void QFE::GRAPHIC::D3D12GraphicEngine::SetCamera(
 	float fov, float nearClip, float farClip, bool isPerspective) {
 
 	renderCommandExecuter_->SetCurrentCamera(transform, fov, width, height, nearClip, farClip, isPerspective);
+}
+
+void QFE::GRAPHIC::D3D12GraphicEngine::SetDirectionalLight(const QFE::MATH::Vector3& dir) {
+	renderCommandExecuter_->SetCurrentDirectionalLight(dir);
 }
 
 void QFE::GRAPHIC::D3D12GraphicEngine::DrawMesh3D(

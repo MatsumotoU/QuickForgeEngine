@@ -1,6 +1,5 @@
 #pragma once
 
-#include <span>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -8,7 +7,9 @@
 #include "memory/SparseSets.h"
 
 struct ID3D12Device;
-struct MeshVertexData;
+namespace QFE::MATH {
+	struct IndexedMeshData;
+}
 
 namespace QFE::GRAPHIC {
 	class DirectXResourceContainer;
@@ -25,8 +26,8 @@ namespace QFE::GRAPHIC {
 		/// @brief メッシュの頂点・インデックスバッファを管理するため、登録数の上限を設定する。
 		void Initialize(ID3D12Device& device, DirectXResourceContainer& resources, uint32_t capacity);
 
-		/// @brief メッシュの頂点とインデックスをGPUにアップロードします
-		MeshHandle Register(const std::string& name, std::span<const MeshVertexData> vertices, std::span<const uint32_t> indices);
+		/// @brief インデックスが頂点の範囲内にあることを確認してから GPU に登録します。
+		MeshHandle RegisterIndexedMesh(const std::string& name, const QFE::MATH::IndexedMeshData& meshData);
 		/// @brief 指定の名前のメッシュを検索します
 		MeshHandle Find(const std::string& name) const;
 		/// @brief 登録中のメッシュのバッファを返す。戻り値は登録内容が変わるまで有効。

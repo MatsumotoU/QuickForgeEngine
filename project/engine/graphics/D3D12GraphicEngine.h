@@ -78,9 +78,9 @@ namespace QFE::GRAPHIC {
 		// * ロード関数たち * //
 		/// @brief テクスチャをファイルからGPUへアップロードする関数
 		TextureHandle LoadTextureFromFile(const std::filesystem::path& texturePath) override;
-		/// @brief メッシュの情報をGPUへアップロードします
-		MeshHandle RegisterMeshToGpu(const std::string& meshName,
-			const std::vector<MeshVertexData>& vertex, const std::vector<uint32_t>& index) override;
+		/// @brief Core のメッシュデータを使って頂点とインデックスを GPU へ登録します。
+		MeshHandle RegisterIndexedMesh(const std::string& meshName,
+			const QFE::MATH::IndexedMeshData& meshData) override;
 
 		//* 描画用関数 *//
 		/// @brief これから先の描画指令がどこに対して行うかを決める関数,再度変更があるまで変更を保持します.設定されていない場合Swapchainに書きこまれます
@@ -89,6 +89,8 @@ namespace QFE::GRAPHIC {
 		void SetCamera(
 			const QFE::MATH::EulerTransform& transform, float width, float height,
 			float fov, float nearClip, float farClip, bool isPerspective) override;
+		/// @brief これから先の描画指令が受けるライトの方向を設定します.ないなら真上当てられる.
+		void SetDirectionalLight(const QFE::MATH::Vector3& dir) override;
 
 		/// @brief BuiltInシェーダで3Dメッシュを描画します,事前にカメラや照明、描画先の設定をしてください
 		void DrawMesh3D(

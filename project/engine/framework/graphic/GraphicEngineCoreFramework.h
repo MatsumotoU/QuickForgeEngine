@@ -2,11 +2,11 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
-#include <span>
 #include <string>
 #include <vector>
 #include "resources/shaders/shaderStructs/hlslTypeToCpp.h"
 #include "core/math/transform/Transform.h"
+#include "core/graphic/data/IndexedMeshData.h"
 #include "GraphicFrameworkHandle.h"
 
 namespace QFE::WINDOW {
@@ -61,12 +61,11 @@ namespace QFE::FRAMEWORK {
 		uintptr_t& outGuiTextureId,
 		uint32_t width, uint32_t height);
 
-	/// @brief 頂点とインデックスを GPU に登録する。同名のメッシュはフレーム終了時に差し替える。
-	/// @details シーン描画用のエンジンに作成時のメッシュ登録枠が必要。
+	/// @brief Core のメッシュデータを描画インターフェース経由で登録する。同名のメッシュはフレーム終了時に差し替える。
 	/// @return 登録に失敗した場合は MeshHandle::Invalid。
-	[[nodiscard]] MeshHandle RegisterModel(
+	[[nodiscard]] MeshHandle RegisterIndexedMesh(
 		QFE::GRAPHIC::IGraphicEngine* graphicEngine, const std::string& name,
-		std::span<const MeshVertexData> vertices, std::span<const uint32_t> indices);
+		const QFE::MATH::IndexedMeshData& meshData);
 
 	/// @brief 以降の DrawModel が使うカメラを選ぶ。投影には描画先の縦横比で標準の透視投影を使う。
 	bool TargetCamera(QFE::GRAPHIC::IGraphicEngine* graphicEngine, const QFE::MATH::EulerTransform& transform);
