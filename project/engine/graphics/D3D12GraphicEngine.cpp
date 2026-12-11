@@ -311,6 +311,18 @@ void D3D12GraphicEngine::Shutdown() {
 	debugCore_.reset();
 }
 
+D3D12GuiRenderResources QFE::GRAPHIC::D3D12GraphicEngine::AllocateGuiRenderResources() {
+	// PreDraw でセットする SRV ヒープに、ImGui がフォントを書き込むための枠を確保する。
+	return {
+		directXDevice_->GetDevice(),
+		commandManager_->GetCommandList(D3D12_COMMAND_LIST_TYPE_DIRECT),
+		renderPass_->GetSwapChainBufferCount(),
+		RenderPass::SwapChainRtvFormat,
+		descriptorHeapManager_->GetDescriptorHeap(DescriptorHeapType::SRV),
+		descriptorHeapManager_->CreateEmptyHeapHandle(DescriptorHeapType::SRV)
+	};
+}
+
 RenderTargetHandle QFE::GRAPHIC::D3D12GraphicEngine::CreateOffscreen(uint32_t width, uint32_t height) {
 	return renderPass_->CreateOffscreenRenderTarget(width, height, DXGI_FORMAT_R8G8B8A8_UNORM);
 }

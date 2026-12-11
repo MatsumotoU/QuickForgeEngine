@@ -108,5 +108,10 @@ project "Sandbox"
         path.join(QFE_PROJECT_ROOT, "externals/assimp"),
         path.join(QFE_PROJECT_ROOT, "externals/assimp/upstream/include"),
     }
+    -- アプリはフレームワークと Core を参照し、ウィジェットは ImGui で組み立てる。
+    links { "ApplicationFramework", "EngineCore" }
+    filter "configurations:Debug or Development"
+        links { "ImGui" }
+    filter {}
     qfeAddDxcRuntime()
 

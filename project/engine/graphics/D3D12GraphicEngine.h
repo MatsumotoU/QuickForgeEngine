@@ -48,6 +48,16 @@ namespace QFE::GRAPHIC {
 		DummyWhite1x1Texture
 	};
 
+	/// @brief GUI が既存の描画コマンドとヒープを共有するための情報。リソースの所有権はグラフィックエンジンに残る。
+	struct D3D12GuiRenderResources {
+		ID3D12Device* device;
+		ID3D12GraphicsCommandList* commandList;
+		UINT backBufferCount;
+		DXGI_FORMAT rtvFormat;
+		ID3D12DescriptorHeap* srvHeap;
+		DescriptorHandles fontSrv;
+	};
+
 	/// @brief DirectX12を使用したグラフィック機能の提供窓口
 	class D3D12GraphicEngine : public IGraphicEngine {
 	public:
@@ -68,6 +78,9 @@ namespace QFE::GRAPHIC {
 		void PostDraw() override;
 		/// @brief 終了処理を行います.グラフィックエンジンの終了時に呼び出してください.
 		void Shutdown();
+
+		/// @brief 初期化済みの描画基盤から GUI 用の情報とフォント用の SRV 枠を取得します。
+		[[nodiscard]] D3D12GuiRenderResources AllocateGuiRenderResources();
 
 		// * 生成系関数 * //
 		/// @brief 描画先を設定します

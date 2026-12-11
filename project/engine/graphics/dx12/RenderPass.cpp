@@ -41,7 +41,7 @@ void RenderPass::Initialize(const RenderPassInitializeInfo& initializeInfo) {
 		initializeInfo.dxgiFactory,initializeInfo.commandQueue);
 	// レンダービューに登録
 	D3D12_RENDER_TARGET_VIEW_DESC rtvDesc = {};
-	rtvDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+	rtvDesc.Format = SwapChainRtvFormat;
 	rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
 	for (uint32_t i = 0; i < swapChain_->GetBackBufferCount(); ++i) {
 		D3D12_CPU_DESCRIPTOR_HANDLE handle = initializeInfo.assginRtvFunc(swapChain_->GetBackBuffer(i),&rtvDesc);

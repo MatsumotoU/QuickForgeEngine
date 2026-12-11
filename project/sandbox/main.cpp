@@ -5,6 +5,10 @@
 
 #include "core/graphic/primitive/Primitive3D.h"
 
+#ifdef USE_IMGUI
+#include <imgui.h>
+#endif
+
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 {
 	hInstance;
@@ -39,11 +43,21 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 
 		// 深度値を生成
 		QFE::GRAPHIC::DepthStencilHandle depth = graphicEngine->CreateDepthStencilBuffer(config.wakeUpWindowWidth_, config.wakeUpWindowHeight_);
+		bool rotateTriangle = true;
 
 		while (windowsQFE.ProcessWindowMessages()) {
 			windowsQFE.PreDraw();
 
-			transform.rotate.y += 0.1f;
+#ifdef USE_IMGUI
+			// エンジンが PreDraw と PostDraw の間で開く ImGui フレームに UI を登録する。
+			if (ImGui::Begin("Triangle")) {
+				ImGui::Checkbox("Auto rotate", &rotateTriangle);
+			}
+			ImGui::End();
+#endif
+			if (rotateTriangle) {
+				transform.rotate.y += 0.1f;
+			}
 
 			graphicEngine->SetRenderTarget(QFE::GRAPHIC::RenderTargetHandle::SwapChain, depth);
 			graphicEngine->DrawMesh3D(triangleMesh, transform, { 1.0f,1.0f,1.0f,1.0f }, QFE::GRAPHIC::TextureHandle::Invalid);
@@ -52,9 +66,11 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 		}
 
 		windowsQFE.Finalize();
+		return 0;
 	}
-	catch (std::runtime_error e) {
-		e;
+	catch (const std::runtime_error&) {
+		// 正常なウィンドウ終了と、セットアップや描画中のエラーを終了コードで区別する。
+		return 1;
 	}
 }
 

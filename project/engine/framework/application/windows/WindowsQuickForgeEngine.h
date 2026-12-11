@@ -5,6 +5,7 @@
 
 #include "core/graphic/IGraphicEngine.h"
 #include "core/module-interface/IGameWindowManager.h"
+#include "core/module-interface/IGuiManager.h"
 
 namespace QFE::FRAMEWORK{
 	/// @brief ゲームエンジンの機能をすべて持ったクラス
@@ -33,5 +34,7 @@ namespace QFE::FRAMEWORK{
 
 		std::unique_ptr<QFE::WINDOW::IGameWindowManager> windowManager_;
 		std::unique_ptr<QFE::GRAPHIC::IGraphicEngine> graphicEngine_;
+		// GUI はメインウィンドウとグラフィックエンジンのリソースを借りて描画する。
+		std::unique_ptr<QFE::GUI::IGuiManager> guiManager_;
 	};
 }

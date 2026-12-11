@@ -36,6 +36,9 @@ namespace QFE::GRAPHIC {
 	/// @brief 描画先のバリア、管理するクラス
 	class RenderPass final {
 	public:
+		// バックバッファ用の PSO は、スワップチェーン本体ではなく RTV の形式に合わせる。
+		static constexpr DXGI_FORMAT SwapChainRtvFormat = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+
 		RenderPass();
 		~RenderPass();
 		RenderPass(const RenderPass&) = delete;
