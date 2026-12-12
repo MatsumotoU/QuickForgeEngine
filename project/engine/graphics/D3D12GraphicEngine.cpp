@@ -347,18 +347,25 @@ void QFE::GRAPHIC::D3D12GraphicEngine::SetRenderTarget(RenderTargetHandle target
 
 void QFE::GRAPHIC::D3D12GraphicEngine::SetCamera(
 	const QFE::MATH::EulerTransform& transform, float width, float height,
-	float fov, float nearClip, float farClip, bool isPerspective) {
+	float fov, float nearClip, float farClip) {
 
-	renderCommandExecuter_->SetCurrentCamera(transform, fov, width, height, nearClip, farClip, isPerspective);
+	renderCommandExecuter_->SetCurrentCamera(transform, fov, width, height, nearClip, farClip);
 }
 
-void QFE::GRAPHIC::D3D12GraphicEngine::SetDirectionalLight(const QFE::MATH::Vector3& dir) {
-	renderCommandExecuter_->SetCurrentDirectionalLight(dir);
+void QFE::GRAPHIC::D3D12GraphicEngine::SetDirectionalLight(
+	const QFE::MATH::Vector3& dir, const QFE::MATH::Vector4& color, float intensity) {
+	renderCommandExecuter_->SetCurrentDirectionalLight(dir,color,intensity);
 }
 
 void QFE::GRAPHIC::D3D12GraphicEngine::DrawMesh3D(
 	MeshHandle mesh, const QFE::MATH::EulerTransform& transform,
-	const QFE::MATH::Vector4& color, TextureHandle texture) {
+	const QFE::MATH::Vector4& color, TextureHandle texture, bool isPerspective) {
 
-	renderCommandExecuter_->DrawMesh3D(mesh, transform, color, texture);
+	renderCommandExecuter_->DrawMesh3D(mesh, transform, color, texture,isPerspective);
+}
+
+void QFE::GRAPHIC::D3D12GraphicEngine::DrawSprite2D(
+	TextureHandle texture, const QFE::MATH::EulerTransform& transform, const QFE::MATH::Vector4& color, bool isPerspective) {
+
+	renderCommandExecuter_->DrawMesh2D(texture, transform, color, isPerspective);
 }

@@ -36,14 +36,17 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 		camera.translate = { 0.0f,0.0f,-10.0f };
 		camera.rotate = { 0.0f,0.0f,0.0f };
 		camera.scale = { 1.0f,1.0f,1.0f };
-		graphicEngine->SetCamera(camera, 1280, 720, 0.4f, 0.1f, 1000.0f, true);
+		graphicEngine->SetCamera(camera, 1280, 720, 0.4f, 0.1f, 1000.0f);
 
 		// 照明
-		graphicEngine->SetDirectionalLight({ 0.0f,-1.0f,0.0f });
+		graphicEngine->SetDirectionalLight({ 0.0f,-1.0f,0.0f },{1.0f,1.0f,1.0f,1.0f },1.0f);
 
 		// 深度値を生成
 		QFE::GRAPHIC::DepthStencilHandle depth = graphicEngine->CreateDepthStencilBuffer(config.wakeUpWindowWidth_, config.wakeUpWindowHeight_);
 		bool rotateTriangle = true;
+
+		// テクスチャをロード
+		QFE::GRAPHIC::TextureHandle test = graphicEngine->LoadTextureFromFile("resource/uvChecker.png");
 
 		while (windowsQFE.ProcessWindowMessages()) {
 			windowsQFE.PreDraw();
@@ -60,7 +63,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 			}
 
 			graphicEngine->SetRenderTarget(QFE::GRAPHIC::RenderTargetHandle::SwapChain, depth);
-			graphicEngine->DrawMesh3D(triangleMesh, transform, { 1.0f,1.0f,1.0f,1.0f }, QFE::GRAPHIC::TextureHandle::Invalid);
+			graphicEngine->DrawMesh3D(triangleMesh, transform, { 1.0f,1.0f,1.0f,1.0f }, test);
 
 			windowsQFE.PostDraw();
 		}

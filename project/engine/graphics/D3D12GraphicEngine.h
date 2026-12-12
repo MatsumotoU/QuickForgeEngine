@@ -101,14 +101,19 @@ namespace QFE::GRAPHIC {
 		/// @brief これから先の描画指令がどのカメラから見ての事なのかを設定します.再度変更があるまで変更を保持します.設定されていない場合単位行列として書きこまれます
 		void SetCamera(
 			const QFE::MATH::EulerTransform& transform, float width, float height,
-			float fov, float nearClip, float farClip, bool isPerspective) override;
+			float fov, float nearClip, float farClip) override;
 		/// @brief これから先の描画指令が受けるライトの方向を設定します.ないなら真上当てられる.
-		void SetDirectionalLight(const QFE::MATH::Vector3& dir) override;
+		void SetDirectionalLight(
+			const QFE::MATH::Vector3& dir, const QFE::MATH::Vector4& color, float intensity) override;
 
 		/// @brief BuiltInシェーダで3Dメッシュを描画します,事前にカメラや照明、描画先の設定をしてください
 		void DrawMesh3D(
 			MeshHandle mesh, const QFE::MATH::EulerTransform& transform,
-			const QFE::MATH::Vector4& color, TextureHandle texture) override;
+			const QFE::MATH::Vector4& color, TextureHandle texture, bool isPerspective = true) override;
+		/// @brief BuiltInシェーダーでスプライトを表示します,カメラと描画先の設定をしてください
+		void DrawSprite2D(
+			TextureHandle texture, const QFE::MATH::EulerTransform& transform, 
+			const QFE::MATH::Vector4& color, bool isPerspective = false) override;
 
 	private:
 		// シーン描画で使うリソースの構築は、共通の描画基盤を用意した後に行う。

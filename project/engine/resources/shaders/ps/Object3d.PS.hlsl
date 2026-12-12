@@ -32,30 +32,29 @@ PixelShaderOutput main(VertexShaderOutput input)
         discard;
     }
 
-    float NdotL = dot(normalize(input.normal), -normalize(gDirectionalLight.direction));
-    NdotL = max(NdotL, 0.0f);
-    float cos = pow(NdotL * 0.5f + 0.5f, 2.0f);
-    output.color.rgb = gMaterial.color.rgb * textureColor.rgb * gDirectionalLight.color.rgb * cos * gDirectionalLight.intensity;
+    float metallic = saturate(gMaterial.metallic);
+    float smoothness = saturate(gMaterial.smoothness);
+    float3 baseColor = gMaterial.color.rgb * textureColor.rgb;
+    float3 lightColor = gDirectionalLight.color.rgb * gDirectionalLight.intensity;
+    float3 normal = normalize(input.normal);
+    float3 toLight = -normalize(gDirectionalLight.direction);
+    float3 toEye = normalize(gCamera.cameraPosition - input.worldPosition);
+
+    // 金属に近づくほど拡散反射を減らし、素材の色を鏡面反射に移す。
+    float halfLambert = pow(saturate(dot(normal, toLight)) * 0.5f + 0.5f, 2.0f);
+    float3 diffuse = baseColor * (1.0f - metallic) * halfLambert;
+
+    // 非金属は滑らかさがゼロなら白い反射を加えず、滑らかなほど光沢を狭くする。
+    float3 specularColor = lerp(float3(0.04f, 0.04f, 0.04f) * smoothness, baseColor, metallic);
+    float3 halfVector = normalize(toLight + toEye);
+    float exponent = lerp(8.0f, 128.0f, smoothness);
+    float3 specular = specularColor * pow(saturate(dot(normal, halfVector)), exponent);
+
+    // 環境マップにも同じ反射色を適用し、粗い面では映り込みを弱める。
+    float3 reflection = reflect(-toEye, normal);
+    float3 environment = gCubeTexture.Sample(gSampler, reflection).rgb * specularColor * smoothness;
+    output.color.rgb = (diffuse + specular) * lightColor + environment;
     output.color.a = alpha;
-        
-    float32_t3 toEye = normalize(gCamera.cameraPosition - input.worldPosition);
-    float32_t3 reflectLight = reflect(gDirectionalLight.direction, normalize(input.normal));
-    float32_t3 halfVector = normalize(-normalize(gDirectionalLight.direction) + toEye);
-    float32_t NDotH = dot(normalize(input.normal), halfVector);
-    float32_t specularPow = pow(saturate(NDotH), 0.5f);
-        
-        
-    float32_t3 diffuse =
-             gMaterial.color.rgb * textureColor.rgb * gDirectionalLight.color.rgb * cos * gDirectionalLight.intensity;
-    float32_t3 specular =
-            gDirectionalLight.color.rgb * gDirectionalLight.intensity * specularPow * float32_t3(1.0f, 1.0f, 1.0f);
-    output.color.rgb = diffuse + specular;
-    output.color.a = alpha;
-        
-    float32_t3 cameraToPosition = normalize(input.worldPosition - gCamera.cameraPosition);
-    float32_t3 reflection = reflect(-cameraToPosition, normalize(input.normal));
-    float32_t4 environmentColor = gCubeTexture.Sample(gSampler, reflection);
-    output.color.rgb += environmentColor.rgb;
 
     return output;
 }

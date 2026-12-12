@@ -33,16 +33,19 @@ namespace QFE::GRAPHIC {
 		/// @brief カメラを設定します
 		void SetCurrentCamera(
 			const QFE::MATH::EulerTransform& transform,
-			float fov, float width, float height, float nearClip, float farClip, bool isPerspective);
+			float fov, float width, float height, float nearClip, float farClip);
 		/// @brief ライトの方向を設定します
-		void SetCurrentDirectionalLight(const QFE::MATH::Vector3& dir);
-
+		void SetCurrentDirectionalLight(
+			const QFE::MATH::Vector3& dir, const QFE::MATH::Vector4& color, float intensity);
 		/// @brief 後にやる描画先を設定 
 		void SetRenderTarget(RenderTargetHandle renderTarget,DepthStencilHandle depthStencile);
 
 		/// @brief 基本的な3D描画をします
 		void DrawMesh3D(MeshHandle mesh, const QFE::MATH::EulerTransform& transform,
-			const QFE::MATH::Vector4& color, TextureHandle texture);
+			const QFE::MATH::Vector4& color, TextureHandle texture,bool isPerspective = true);
+		/// @brief 基本的な2D描画をします
+		void DrawMesh2D(TextureHandle texture,const QFE::MATH::EulerTransform& transform,
+			const QFE::MATH::Vector4& color, bool isPerspective = false);
 
 	private:
 		// 使う機能の保持
@@ -58,13 +61,19 @@ namespace QFE::GRAPHIC {
 		D3D12_RECT scissorRect_;// シザリング矩形のコンテナ
 
 		// かめら
-		QFE::MATH::Matrix4x4 currentViewProjection_ = QFE::MATH::Matrix4x4::MakeIdentity4x4();
+		QFE::MATH::Matrix4x4 currentOrthographicViewProjection_ = QFE::MATH::Matrix4x4::MakeIdentity4x4();
+		QFE::MATH::Matrix4x4 currentPerspectiveViewProjection_ = QFE::MATH::Matrix4x4::MakeIdentity4x4();
 		QFE::MATH::Vector3 currentCameraPosition_{};
 		// ライト
 		QFE::MATH::Vector3 currentDirectionalLightDir_;
+		QFE::MATH::Vector4 currentDirectionalLightColor_;
+		float currentIntensity_;
 
 		// キューブが残ってる
 		TextureHandle currentCubeTexture_ = TextureHandle::Invalid;
+
+		// スプライト用のメッシュ
+		MeshHandle spriteBasicMesh_ = MeshHandle::Invalid;
 
 	};
 }
