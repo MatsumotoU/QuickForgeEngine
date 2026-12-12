@@ -22,10 +22,9 @@ int main() {
 	FRAMEWORK::WindowsEngineResources resources;
 	// 起動時と同じゲームクラスにコンポーネントを登録させる。
 	GAME::SlimeShotGame game(systems, resources);
-	auto registry = std::make_shared<StaticComponentRegistry>();
-	assert(RegisterEngineComponents(*registry));
-	assert(game.RegisterGameComponents(*registry));
-	registry->Freeze();
+	StaticComponentRegistry registry;
+	assert(RegisterEngineComponents(registry));
+	assert(game.RegisterGameComponents(registry));
 	systems.componentRegistry = registry;
 	systems.sceneManager = std::make_unique<SCENE::SceneManager>(registry);
 	FRAMEWORK::ASSETS::SetProjectRoot("game-projects/slime-shot");

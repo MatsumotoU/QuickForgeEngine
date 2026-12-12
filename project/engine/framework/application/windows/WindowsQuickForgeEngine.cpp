@@ -9,6 +9,9 @@
 #include "gui/D3D12GuiManager.h"
 #endif
 #include "input/WindowsInput.h"
+#include "scene/SceneManager.h"
+
+#include "components/EngineComponentRegistration.h"
 
 namespace {
 	void CheckActiveEngine(bool isActive) {
@@ -68,7 +71,15 @@ void QFE::FRAMEWORK::WindowsQuickForgeEngine::SetUp(const QuickForgeEngineConfig
 	// Inputを生成
 	input_ = std::make_unique<QFE::INPUT::WindowsInput>(mainWindow,hInstance_);
 
+	// 基本のコンポーネントを追加します
+	QFE::RegisterEngineComponents(registry_);
+	sceneManager_ = std::make_unique<QFE::SCENE::SceneManager>(registry_);
+
 	isActive_ = true;
+}
+
+void QFE::FRAMEWORK::WindowsQuickForgeEngine::RegistComponentRegistry(const StaticComponentRegistry& registry) {
+	registry_ = registry;
 }
 
 void QFE::FRAMEWORK::WindowsQuickForgeEngine::Finalize() {
@@ -140,4 +151,8 @@ QFE::GRAPHIC::IGraphicEngine* QFE::FRAMEWORK::WindowsQuickForgeEngine::GetGraphi
 
 QFE::INPUT::InputInterface* QFE::FRAMEWORK::WindowsQuickForgeEngine::GetInputInterface() {
 	return input_.get();
+}
+
+QFE::SCENE::ISceneManager* QFE::FRAMEWORK::WindowsQuickForgeEngine::GetSceneInterface() {
+	return sceneManager_.get();
 }

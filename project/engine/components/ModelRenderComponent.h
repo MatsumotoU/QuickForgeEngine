@@ -13,8 +13,6 @@ namespace QFE::SCENE {
 		bool canRender = false; ///< レンダリング可能かどうかのフラグ
 
 		uint32_t meshHandle = UINT32_MAX; ///< メッシュ管理クラスが発行した描画ハンドル。
-		uint32_t transformMatrixBufferHandle = 0; ///< ワールド行列バッファハンドル
-		uint32_t materialResourceHandle = 0; ///< マテリアルリソースハンドル
 		uint32_t textureResourceHandle = 0; ///< テクスチャリソースハンドル
 
 		std::string renderErrorMessage; ///< レンダリングエラーメッセージ

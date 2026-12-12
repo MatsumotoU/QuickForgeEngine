@@ -1,5 +1,6 @@
 #include "StandardLibrary.h"
 #include "Primitive3D.h"
+#include <cmath>
 
 QFE::MATH::IndexedMeshData QFE::MATH::CreateTriangle(const Vector3& p1, const Vector3& p2, const Vector3& p3) {
 	// インデックス順と同じ順序で辺の外積を取る。p2 と p3 を入れ替えると法線も反転する。
@@ -52,5 +53,45 @@ QFE::MATH::IndexedMeshData QFE::MATH::CreateBoard(const Vector3& p1, const Vecto
 	for (MeshVertexData& vertex : result.vertex) {
 		vertex.normal = normal;
 	}
+	return result;
+}
+
+QFE::MATH::IndexedMeshData QFE::MATH::CreateBox(float width, float height, float depth) {
+	if (!std::isfinite(width) || !std::isfinite(height) || !std::isfinite(depth) ||
+		width <= 0.0f || height <= 0.0f || depth <= 0.0f) {
+		return {};
+	}
+	const float x = width * 0.5f;
+	const float y = height * 0.5f;
+	const float z = depth * 0.5f;
+
+	// 角の位置が同じでも、面ごとに法線と UV が異なるため頂点は共有しない。
+	IndexedMeshData result;
+	result.vertex.reserve(24);
+	result.index.reserve(36);
+	const auto addFace = [&](const Vector3& normal, const Vector3& a, const Vector3& b,
+		const Vector3& c, const Vector3& d) {
+		const auto base = static_cast<uint32_t>(result.vertex.size());
+		const Vector3 corners[] = { a, b, c, d };
+		for (const auto& p : corners) {
+			auto& vertex = result.vertex.emplace_back();
+			vertex.position = { p.x, p.y, p.z, 1.0f };
+			vertex.normal = normal;
+		}
+		// CreateBoard と同じ左下始まりの UV と対角線を使う。
+		result.vertex[base].texcoord = { 0, 1 };
+		result.vertex[base + 1].texcoord = { 0, 0 };
+		result.vertex[base + 2].texcoord = { 1, 0 };
+		result.vertex[base + 3].texcoord = { 1, 1 };
+		result.index.insert(result.index.end(), { base, base + 1, base + 2, base, base + 2, base + 3 });
+	};
+
+	// 各三角形の辺の外積が外向きの法線と一致する順で並べる。
+	addFace({ 0, 0,-1 }, {-x,-y,-z}, {-x, y,-z}, { x, y,-z}, { x,-y,-z});
+	addFace({ 0, 0, 1 }, { x,-y, z}, { x, y, z}, {-x, y, z}, {-x,-y, z});
+	addFace({-1, 0, 0 }, {-x,-y, z}, {-x, y, z}, {-x, y,-z}, {-x,-y,-z});
+	addFace({ 1, 0, 0 }, { x,-y,-z}, { x, y,-z}, { x, y, z}, { x,-y, z});
+	addFace({ 0, 1, 0 }, {-x, y,-z}, {-x, y, z}, { x, y, z}, { x, y,-z});
+	addFace({ 0,-1, 0 }, {-x,-y, z}, {-x,-y,-z}, { x,-y,-z}, { x,-y, z});
 	return result;
 }

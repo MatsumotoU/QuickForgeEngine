@@ -16,13 +16,12 @@ using namespace QFE::SCENE;
 using namespace QFE::FRAMEWORK;
 
 int main() {
-    auto registry = std::make_shared<StaticComponentRegistry>();
-    registry->RegisterComponent<TransformComponent>("TransformComponent");
-    registry->RegisterComponent<EventComponent>("EventComponent");
-    registry->RegisterComponent<CollisionTriggerComponent>("CollisionTriggerComponent");
-    registry->RegisterComponent<ObjectInfoComponent>("ObjectInfoComponent");
-    registry->RegisterComponent<QFE::STG::StatusComponent>("StatusComponent");
-    registry->Freeze();
+    StaticComponentRegistry registry;
+    registry.Regist<TransformComponent>();
+    registry.Regist<EventComponent>();
+    registry.Regist<CollisionTriggerComponent>();
+    registry.Regist<ObjectInfoComponent>();
+    registry.Regist<QFE::STG::StatusComponent>();
     EntityManager entities(registry);
     const auto self = entities.CreateEntity();
     const auto other = entities.CreateEntity();

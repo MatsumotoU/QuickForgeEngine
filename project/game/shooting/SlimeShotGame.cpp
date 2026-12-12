@@ -3,6 +3,7 @@
 #include "game/shooting/treasure/TreasureSystem.h"
 #include "game/shooting/enemy/EnemySystem.h"
 #include "game/shooting/combat/RicochetCombatSystem.h"
+#include "game/shooting/room/RoomComponent.h"
 #include "game/shooting/room/RoomSystem.h"
 #include "game/shooting/movement/MovementSystem.h"
 #include "game/shooting/shooting/BulletSystem.h"
@@ -48,30 +49,30 @@ QFE::GAME::SlimeShotGame::SlimeShotGame(FRAMEWORK::WindowsQuickForgeEngineSystem
 bool QFE::GAME::SlimeShotGame::RegisterGameComponents(StaticComponentRegistry& registry) {
 	// 保存済みのシーンを読み込めるように登録名を維持し、失敗時は以降の登録を止める。
 	return
-		registry.RegisterComponent<STG::TitleMenuComponent>("TitleMenuComponent", "Gameplay") &&
-		registry.RegisterComponent<STG::PauseMenuComponent>("PauseMenuComponent", "Gameplay") &&
-		registry.RegisterComponent<STG::TreasureChestComponent>("TreasureChestComponent", "Gameplay") &&
-		registry.RegisterComponent<STG::ItemComponent>("ItemComponent", "Gameplay") &&
-		registry.RegisterComponent<STG::BulletEmitterComponent>("BulletEmitterComponent", "Gameplay") &&
-		registry.RegisterComponent<STG::InputBulletEmitterTriggerComponent>("InputBulletEmitterTriggerComponent", "Gameplay") &&
-		registry.RegisterComponent<STG::PeriodicBulletEmitterTriggerComponent>("PeriodicBulletEmitterTriggerComponent", "Gameplay") &&
-		registry.RegisterComponent<STG::ShootingPlayerComponent>("ShootingPlayerComponent", "Gameplay") &&
-		registry.RegisterComponent<STG::BulletComponent>("BulletComponent", "Gameplay") &&
-		registry.RegisterComponent<STG::RicochetCombatComponent>("RicochetCombatComponent", "Gameplay") &&
-		registry.RegisterComponent<STG::RicochetBallComponent>("RicochetBallComponent", "Gameplay") &&
-		registry.RegisterComponent<STG::RicochetLandingMarkerComponent>("RicochetLandingMarkerComponent", "Gameplay") &&
-		registry.RegisterComponent<STG::DamageMotionComponent>("DamageMotionComponent", "Gameplay") &&
-		registry.RegisterComponent<STG::EnemyAttackComponent>("EnemyAttackComponent", "Gameplay") &&
-		registry.RegisterComponent<STG::EnemyBulletComponent>("EnemyBulletComponent", "Gameplay") &&
-		registry.RegisterComponent<STG::HealthComponent>("HealthComponent", "Gameplay") &&
-		registry.RegisterComponent<STG::MoveLimitComponent>("MoveLimitComponent", "Gameplay") &&
-		registry.RegisterComponent<STG::PlayerTrackingComponent>("PlayerTrackingComponent", "Gameplay") &&
-		registry.RegisterComponent<STG::AutoScrollComponent>("AutoScrollComponent", "Gameplay") &&
-		registry.RegisterComponent<STG::EnemyAIComponent>("EnemyAIComponent", "Gameplay") &&
-		registry.RegisterComponent<STG::StatusComponent>("StatusComponent", "Gameplay") &&
-		RegisterRoomComponent(registry) &&
-		registry.RegisterComponent<STG::EntitySpawnerComponent>("EntitySpawnerComponent", "Gameplay") &&
-		registry.RegisterComponent<STG::SpawnTriggerComponent>("SpawnTriggerComponent", "Gameplay");
+		registry.Regist<STG::TitleMenuComponent>() &&
+		registry.Regist<STG::PauseMenuComponent>() &&
+		registry.Regist<STG::TreasureChestComponent>() &&
+		registry.Regist<STG::ItemComponent>() &&
+		registry.Regist<STG::BulletEmitterComponent>() &&
+		registry.Regist<STG::InputBulletEmitterTriggerComponent>() &&
+		registry.Regist<STG::PeriodicBulletEmitterTriggerComponent>() &&
+		registry.Regist<STG::ShootingPlayerComponent>() &&
+		registry.Regist<STG::BulletComponent>() &&
+		registry.Regist<STG::RicochetCombatComponent>() &&
+		registry.Regist<STG::RicochetBallComponent>() &&
+		registry.Regist<STG::RicochetLandingMarkerComponent>() &&
+		registry.Regist<STG::DamageMotionComponent>() &&
+		registry.Regist<STG::EnemyAttackComponent>() &&
+		registry.Regist<STG::EnemyBulletComponent>() &&
+		registry.Regist<STG::HealthComponent>() &&
+		registry.Regist<STG::MoveLimitComponent>() &&
+		registry.Regist<STG::PlayerTrackingComponent>() &&
+		registry.Regist<STG::AutoScrollComponent>() &&
+		registry.Regist<STG::EnemyAIComponent>() &&
+		registry.Regist<STG::StatusComponent>() &&
+		registry.Regist<STG::RoomComponent>() &&
+		registry.Regist<STG::EntitySpawnerComponent>() &&
+		registry.Regist<STG::SpawnTriggerComponent>();
 }
 
 void QFE::GAME::SlimeShotGame::UpdateGame(float deltaTime) {

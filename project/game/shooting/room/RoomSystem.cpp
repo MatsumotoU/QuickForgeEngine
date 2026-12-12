@@ -5,7 +5,6 @@
 #include "framework/scene/SceneCoreFramework.h"
 #include "components/AllComponent.h"
 #include "components/TransformHierarchy.h"
-#include "ecs/component/StaticComponentRegistry.h"
 #include "game/shooting/movement/MovementSystem.h"
 #include "game/shooting/room/RoomComponent.h"
 #include "game/shooting/shooting/ShootingPlayerComponent.h"
@@ -262,31 +261,6 @@ bool QFE::GAMESYSTEM::EncounterRoomSystem(
 		}
 	}
 	return true;
-}
-
-bool QFE::GAME::RegisterRoomComponent(StaticComponentRegistry& registry) {
-	// 旧カメラ部屋の範囲を優先し、カメラ部屋がなければ旧戦闘範囲を引き継ぐ。
-	return registry.RegisterComponent<STG::RoomComponent>("RoomComponent", "Gameplay",
-		[](const nlohmann::json& components) -> nlohmann::json {
-			const auto camera = components.find("CameraRoomComponent");
-			const auto encounter = components.find("EncounterRoomComponent");
-			const bool hasCamera = camera != components.end() && camera->is_object();
-			const bool hasEncounter = encounter != components.end() && encounter->is_object();
-			if (!hasCamera && !hasEncounter) return nullptr;
-			auto room = hasEncounter ? *encounter : nlohmann::json::object();
-			room["roomType"] = hasEncounter ? "Enemy" : "Empty";
-			room["cameraEnabled"] = hasCamera;
-			if (room.contains("enabled")) room["encounterEnabled"] = room["enabled"];
-			if (hasCamera) {
-				room.erase("halfExtents");
-				if (camera->contains("halfExtents")) room["halfExtents"] = (*camera)["halfExtents"];
-				if (camera->contains("cameraOffset")) room["cameraOffset"] = (*camera)["cameraOffset"];
-			} else if (!room.contains("halfExtents")) {
-				// 旧敵部屋で範囲が省略されていた場合は、旧初期値を使う。
-				room["halfExtents"] = { { "x", 5.0f }, { "y", 5.0f }, { "z", 5.0f } };
-			}
-			return room;
-		});
 }
 
 std::vector<QFE::FRAMEWORK::RoomRegion> QFE::GAME::CollectRoomRegions(const EntityManager& entities) {

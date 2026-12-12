@@ -1,72 +1,24 @@
 #include "EntityManager.h"
 #include "components/ObjectInfoComponent.h"
 #include "components/ParentComponent.h"
-#include "components/SkeletonAnimationComponent.h"
 
 #include <algorithm>
-#include <cctype>
-#include <filesystem>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
 
 using namespace QFE;
 
-QFE::EntityManager::EntityManager(std::weak_ptr<const StaticComponentRegistry> registry) :
-	nextEntityId_(0), registry_(std::move(registry)) {
-	CreateComponentStorages();
-}
-
-void QFE::EntityManager::CreateComponentStorages() {
-	const std::shared_ptr<const StaticComponentRegistry> lockedRegistry = LockRegistry();
-	if (!lockedRegistry->IsFrozen()) {
-		throw std::runtime_error("Component registry must be frozen before EntityManager construction");
-	}
-    for(const auto& descriptor : lockedRegistry->GetComponentDescriptors()) {
-		// ストレージインデックスの整合性を確認する
-        if(descriptor.storageIndex != componentStorages.size()) {
-			throw std::runtime_error("Component storage index mismatch");
-        }
-        // 静的レジストリに登録されたコンポーネントのストレージを生成
-		std::unique_ptr<IComponentStorage> storage = descriptor.createStorageFunc();
-		if (!storage) {
-			throw std::runtime_error("Component storage factory returned null");
-		}
-		componentStorages.push_back(std::move(storage));
-	}
-}
-
-void QFE::EntityManager::ReleaseComponentRegistryForReload() {
-	// レジストリを差し替える前に、旧レジストリのストレージを破棄する。
-	componentStorages.clear();
-	registry_.reset();
-	activeEntityIds_.clear();
-	entitiesToRemove_.clear();
-	nextEntityId_ = 0;
-}
-
-void QFE::EntityManager::BindComponentRegistryAfterReload(
-	std::weak_ptr<const StaticComponentRegistry> registry) {
-	if (!componentStorages.empty()) {
-		throw std::runtime_error("Component storages must be released before rebinding the registry");
-	}
-	registry_ = std::move(registry);
-	CreateComponentStorages();
-}
-
-std::shared_ptr<const QFE::StaticComponentRegistry> QFE::EntityManager::LockRegistry() const {
-	std::shared_ptr<const StaticComponentRegistry> registry = registry_.lock();
-	if (!registry) {
-		throw std::runtime_error("Component registry lifetime ended before EntityManager");
-	}
-	return registry;
+// 生成後は登録元の寿命に依存しない。
+QFE::EntityManager::EntityManager(const StaticComponentRegistry& registry)
+	: componentStorages(registry.CreateStorages()), nextEntityId_(0) {
 }
 
 void QFE::EntityManager::EndFrame() {
 	// 削除予定のエンティティを削除する
     for (uint32_t id : entitiesToRemove_) {
-		// 子孫エンティティも含めて削除する
-        for(auto& storage : componentStorages) {
+		// 削除待ちの ID を全てのプールから取り除く。
+        for(auto& [name, storage] : componentStorages) {
             storage->RemoveComponent(id);
 		}
 		// 有効なエンティティIDのセットから削除する
@@ -85,76 +37,23 @@ nlohmann::json QFE::EntityManager::Serialize() const {
 }
 
 nlohmann::json QFE::EntityManager::SerializeEntityComponents(uint32_t entityId) const {
-    nlohmann::json componentsJson;
-	const std::shared_ptr<const StaticComponentRegistry> registry = LockRegistry();
-	for(const ComponentDescriptor& descriptor : registry->GetComponentDescriptors()) {
-		if (descriptor.storageIndex >= componentStorages.size()) {
-			continue;
-		}
-		const auto& storage = componentStorages[descriptor.storageIndex];
-        if (storage->HasComponent(entityId)) {
-            nlohmann::json compJson;
-            JsonArchive archive(compJson, false);
-            storage->ReflectComponent(entityId, archive);
-			componentsJson.emplace(descriptor.key, std::move(compJson));
-        }
+	nlohmann::json result = nlohmann::json::object();
+	for (const auto& [name, storage] : componentStorages) {
+		if (!storage->HasComponent(entityId)) continue;
+		JsonArchive archive(result[name], false);
+		storage->ReflectComponent(entityId, archive);
 	}
-    return componentsJson;
+	return result;
 }
 
 void QFE::EntityManager::DeserializeEntityComponents(uint32_t entityId, const nlohmann::json& componentsJson) {
-	const std::shared_ptr<const StaticComponentRegistry> registry = LockRegistry();
-	for (auto component = componentsJson.begin(); component != componentsJson.end(); ++component) {
-		const uint32_t storageIndex = registry->GetComponentStorageIndex(component.key());
-		if (storageIndex == StaticComponentRegistry::InvalidStorageIndex ||
-			storageIndex >= componentStorages.size()) {
-			continue;
-		}
-
-		auto& storage = componentStorages[storageIndex];
-		if (!storage->HasComponent(entityId)) {
-			storage->AddDefaultComponent(entityId);
-		}
-
-		nlohmann::json componentJson = component.value();
-		JsonArchive archive(componentJson, true);
+	for (const auto& [name, value] : componentsJson.items()) {
+		auto* storage = FindStorage(name);
+		if (!storage) continue;
+		if (!storage->HasComponent(entityId)) storage->AddDefaultComponent(entityId);
+		auto data = value;
+		JsonArchive archive(data, true);
 		storage->ReflectComponent(entityId, archive);
-	}
-
-	// 新形式の読み込みを優先し、残りは各コンポーネントの登録元が用意した変換に任せる。
-	if (componentsJson.is_object()) {
-		for (const auto& descriptor : registry->GetComponentDescriptors()) {
-			if (!descriptor.readLegacyComponent || componentsJson.contains(descriptor.key)) continue;
-			auto& storage = componentStorages[descriptor.storageIndex];
-			if (storage->HasComponent(entityId)) continue;
-			auto legacy = descriptor.readLegacyComponent(componentsJson);
-			if (legacy.is_null()) continue;
-			storage->AddDefaultComponent(entityId);
-			JsonArchive archive(legacy, true);
-			storage->ReflectComponent(entityId, archive);
-		}
-	}
-
-	// 旧シーン・EntityではGLBの再生設定がModelRenderComponentに保存されていた。
-	// 新しいコンポーネントが明示されている場合は、そちらの設定を優先する。
-	if (componentsJson.is_object() && !componentsJson.contains("SkeletonAnimationComponent") &&
-		!HasComponent<SCENE::SkeletonAnimationComponent>(entityId)) {
-		const auto model = componentsJson.find("ModelRenderComponent");
-		if (model != componentsJson.end() && model->is_object() &&
-			model->contains("modelName") && (*model)["modelName"].is_string()) {
-			std::string extension = std::filesystem::path((*model)["modelName"].get<std::string>()).extension().string();
-			std::transform(extension.begin(), extension.end(), extension.begin(),
-				[](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-			const bool hasLegacySettings = model->contains("glbAnimationName") || model->contains("playGlbAnimation") ||
-				model->contains("loopGlbAnimation") || model->contains("glbAnimationSpeed");
-			if (extension == ".glb" && hasLegacySettings &&
-				registry->GetComponentStorageIndexForType<SCENE::SkeletonAnimationComponent>() != StaticComponentRegistry::InvalidStorageIndex) {
-				auto& skeleton = AddDefaultComponent<SCENE::SkeletonAnimationComponent>(entityId);
-				nlohmann::json legacy = *model;
-				JsonArchive archive(legacy, true);
-				skeleton.Reflect(archive);
-			}
-		}
 	}
 }
 
@@ -165,87 +64,29 @@ nlohmann::json QFE::EntityManager::SerializeComponent(uint32_t entityId, const s
 
 std::vector<std::string> QFE::EntityManager::GetComponentTypeNames(uint32_t entityId) const {
 	std::vector<std::string> componentNames;
-	const std::shared_ptr<const StaticComponentRegistry> registry = LockRegistry();
-	for (const ComponentDescriptor& descriptor : registry->GetComponentDescriptors()) {
-		if (descriptor.storageIndex < componentStorages.size() &&
-			componentStorages[descriptor.storageIndex]->HasComponent(entityId)) {
-			componentNames.push_back(descriptor.key);
-		}
+	for (const auto& [name, storage] : componentStorages) {
+		if (storage->HasComponent(entityId)) componentNames.push_back(name);
 	}
 	return componentNames;
 }
 
 std::vector<std::string> QFE::EntityManager::GetAllComponentTypeNames() const {
-	std::vector<std::string> componentNames;
-	const std::shared_ptr<const StaticComponentRegistry> registry = LockRegistry();
-	componentNames.reserve(registry->GetComponentDescriptors().size());
-	for (const ComponentDescriptor& descriptor : registry->GetComponentDescriptors()) {
-		componentNames.push_back(descriptor.key);
-	}
-	return componentNames;
-}
-
-std::vector<std::string> QFE::EntityManager::GetAllComponentCategories() const {
-	std::vector<std::string> categories;
-	const std::shared_ptr<const StaticComponentRegistry> registry = LockRegistry();
-	for (const ComponentDescriptor& descriptor : registry->GetComponentDescriptors()) {
-		if (std::find(categories.begin(), categories.end(), descriptor.category) == categories.end()) {
-			categories.push_back(descriptor.category);
-		}
-	}
-	return categories;
-}
-
-std::vector<std::string> QFE::EntityManager::GetAllComponentTypeNames(const std::string& category) const {
-	std::vector<std::string> componentNames;
-	const std::shared_ptr<const StaticComponentRegistry> registry = LockRegistry();
-	for (const ComponentDescriptor& descriptor : registry->GetComponentDescriptors()) {
-		if (descriptor.category == category) {
-			componentNames.push_back(descriptor.key);
-		}
-	}
-	return componentNames;
+	std::vector<std::string> names;
+	for (const auto& [name, storage] : componentStorages) names.push_back(name);
+	return names;
 }
 
 void* QFE::EntityManager::GetComponentRaw(uint32_t entityId, const char* componentTypeName) {
-	// 静的レジストリから、コンポーネント型名に対応するストレージインデックスを取得する
-	const uint32_t storageIndex = LockRegistry()->GetComponentStorageIndex(componentTypeName);
-	// ストレージインデックスが見つからなければ、nullptrを返す
-    if(storageIndex == StaticComponentRegistry::InvalidStorageIndex) {
-        return nullptr;
-	}
-	// ストレージインデックスが範囲外であれば、nullptrを返す
-    if (componentStorages.size() <= storageIndex) {
-        return nullptr;
-    }
-	// ストレージにコンポーネントが存在するか確認し、存在すれば生ポインタを返す
-    if(componentStorages[storageIndex]->HasComponent(entityId)) {
-        return componentStorages[storageIndex]->GetRawPtr(entityId);
-	}
-	return nullptr;
+	auto* storage = FindStorage(componentTypeName);
+	return storage ? storage->GetRawPtr(entityId) : nullptr;
 }
 
 void QFE::EntityManager::RemoveComponent(uint32_t entityId, const char* componentTypeName) {
-	// 静的レジストリから、コンポーネント型名に対応するストレージインデックスを取得する
-	const uint32_t storageIndex = LockRegistry()->GetComponentStorageIndex(componentTypeName);
-
-	// ストレージインデックスが見つからなければ、何もしない
-    if (storageIndex == StaticComponentRegistry::InvalidStorageIndex) {
-        return;
-	}
-
-    // ストレージインデックスが範囲外であれば、何もしない
-    if (componentStorages.size() <= storageIndex) {
-        return;
-	}
-
-    if (componentStorages[storageIndex]->HasComponent(entityId)) {
-        componentStorages[storageIndex]->RemoveComponent(entityId);
-    }
+	if (auto* storage = FindStorage(componentTypeName)) storage->RemoveComponent(entityId);
 }
 
 void QFE::EntityManager::ResetEntity() {
-    for(auto& storage : componentStorages) {
+    for(auto& [name, storage] : componentStorages) {
         storage->Clear();
 	}
 	// シーン切り替え後に ID が再利用されるため、前シーンの削除予約を持ち越さない。
@@ -260,7 +101,7 @@ void QFE::EntityManager::InstantRemoveEntity(uint32_t id) {
 	entityIds.insert(entityIds.end(), descendants.begin(), descendants.end());
 
 	for (const uint32_t entityId : entityIds) {
-		for (auto& storage : componentStorages) {
+		for (auto& [name, storage] : componentStorages) {
 			storage->RemoveComponent(entityId);
 		}
 		activeEntityIds_.erase(entityId);
@@ -370,11 +211,7 @@ std::vector<uint32_t> QFE::EntityManager::GetActiveEntityIds() const {
 }
 
 void QFE::EntityManager::AddDefaultComponent(uint32_t id, const std::string& componentTypeName) {
-	const uint32_t storageIndex = LockRegistry()->GetComponentStorageIndex(componentTypeName);
-	if (storageIndex != StaticComponentRegistry::InvalidStorageIndex &&
-		storageIndex < componentStorages.size()) {
-		componentStorages[storageIndex]->AddDefaultComponent(id);
-    }
+	if (auto* storage = FindStorage(componentTypeName)) storage->AddDefaultComponent(id);
 }
 
 void QFE::EntityManager::DeleteComponent(uint32_t id, const std::string& componentTypeName) {
@@ -382,15 +219,11 @@ void QFE::EntityManager::DeleteComponent(uint32_t id, const std::string& compone
 }
 
 void QFE::EntityManager::ReflectionComponent(uint32_t id, Archive& ar) {
-	for (auto& storage : componentStorages) {
+	for (auto& [name, storage] : componentStorages) {
 		storage->ReflectComponent(id, ar);
     }
 }
 
 void QFE::EntityManager::ReflectionComponentByName(uint32_t entityId, const std::string& componentTypeName, QFE::Archive& archive) {
-	const uint32_t storageIndex = LockRegistry()->GetComponentStorageIndex(componentTypeName);
-	if (storageIndex != StaticComponentRegistry::InvalidStorageIndex &&
-		storageIndex < componentStorages.size()) {
-		componentStorages[storageIndex]->ReflectComponent(entityId, archive);
-    }
+	if (auto* storage = FindStorage(componentTypeName)) storage->ReflectComponent(entityId, archive);
 }

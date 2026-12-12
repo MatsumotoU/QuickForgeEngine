@@ -11,6 +11,9 @@ namespace QFE::FRAMEWORK{
 		uint32_t wakeUpWindowWidth_;
 		uint32_t wakeUpWindowHeight_;
 
+		// リソース
+		std::wstring resourceRootDirectoryPath_;
+
 		// グラフィック機能のコンフィグ
 		QFE::GRAPHIC::GraphicEngineConfig graphicConfig_;
 	};

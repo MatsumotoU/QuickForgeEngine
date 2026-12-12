@@ -135,27 +135,10 @@ void QFE::EDITOR::Inspector::AddComponentUI(uint32_t entityId, EditorCommandList
 		const std::unordered_set<std::string> existingComponentSet(
 			existingComponents.begin(), existingComponents.end());
 
-		if (ImGui::BeginTabBar("ComponentCategoryTabs", ImGuiTabBarFlags_FittingPolicyScroll)) {
-			std::vector<std::string> allComponentTypeNames = entityManager_->GetAllComponentTypeNames();
-			std::sort(allComponentTypeNames.begin(), allComponentTypeNames.end());
-			if (ImGui::BeginTabItem("All")) {
-				DrawAddComponentItems(
-					allComponentTypeNames, existingComponentSet, entityId, entityManager_, commandList);
-				ImGui::EndTabItem();
-			}
-
-			for (const std::string& category : entityManager_->GetAllComponentCategories()) {
-				if (ImGui::BeginTabItem(category.c_str())) {
-					std::vector<std::string> componentTypeNames =
-						entityManager_->GetAllComponentTypeNames(category);
-					std::sort(componentTypeNames.begin(), componentTypeNames.end());
-					DrawAddComponentItems(
-						componentTypeNames, existingComponentSet, entityId, entityManager_, commandList);
-					ImGui::EndTabItem();
-				}
-			}
-			ImGui::EndTabBar();
-		}
+		// 登録名をそのまま一覧にし、カテゴリに依存せず追加できるようにする。
+		auto names = entityManager_->GetAllComponentTypeNames();
+		std::sort(names.begin(), names.end());
+		DrawAddComponentItems(names, existingComponentSet, entityId, entityManager_, commandList);
 		ImGui::EndPopup();
 	}
 	

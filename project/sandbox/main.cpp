@@ -3,6 +3,7 @@
 
 #include "framework/application/windows/WindowsQuickForgeEngine.h"
 
+#include "components/EngineComponentRegistration.h"
 #include "core/graphic/primitive/Primitive3D.h"
 
 #ifdef USE_IMGUI
@@ -20,15 +21,16 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 		config.wakeUpWindowName_ = "Test";
 
 		windowsQFE.SetUp(config);
+		// シーン生成時にプールが確定するため、ロードより先に標準の型を登録する。
+		QFE::SCENE::SceneHandle sceneHandle =
+			windowsQFE.GetSceneInterface()->LoadScene("resource/MainGameScene.scene");
+		QFE::SCENE::ISceneManager* sceneManager = windowsQFE.GetSceneInterface();
 
-		QFE::INPUT::InputInterface* inputInterface = windowsQFE.GetInputInterface();
 		QFE::GRAPHIC::IGraphicEngine* graphicEngine = windowsQFE.GetGraphicInterface();
 		// 三角形を登録
 		QFE::GRAPHIC::MeshHandle triangleMesh =
 			graphicEngine->RegisterIndexedMesh(
-			"Triangle", QFE::MATH::CreateTriangle({ 1.0f,0.0f,0.0f }, { -1.0f,0.0f,0.0f }, { 0.0f,1.0f,0.0f }));
-		QFE::MATH::EulerTransform transform;
-		transform.Reset();
+			"Triangle", QFE::MATH::CreateBox(1.0f,1.0f,1.0f));
 
 		// スプライト
 		QFE::MATH::EulerTransform spriteTransform;
@@ -44,14 +46,12 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 		QFE::MATH::EulerTransform camera;
 		camera.Reset();
 		camera.translate.z = -10.0f;
-		graphicEngine->SetCamera(camera, 1280, 720, 0.4f, 0.1f, 1000.0f);
 
 		// 照明
 		graphicEngine->SetDirectionalLight({ 0.0f,-1.0f,0.0f },{1.0f,1.0f,1.0f,1.0f },1.0f);
 
 		// 深度値を生成
 		QFE::GRAPHIC::DepthStencilHandle depth = graphicEngine->CreateDepthStencilBuffer(config.wakeUpWindowWidth_, config.wakeUpWindowHeight_);
-		bool rotateTriangle = true;
 
 		// テクスチャをロード
 		QFE::GRAPHIC::TextureHandle test = graphicEngine->LoadTextureFromFile("resource/uvChecker.png");
@@ -61,20 +61,27 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 
 			windowsQFE.PreDraw();
 
+			graphicEngine->SetRenderTarget(QFE::GRAPHIC::RenderTargetHandle::SwapChain, depth);
+
 #ifdef USE_IMGUI
-			// エンジンが PreDraw と PostDraw の間で開く ImGui フレームに UI を登録する。
-			if (ImGui::Begin("Triangle")) {
-				ImGui::Checkbox("Auto rotate", &rotateTriangle);
+			if (ImGui::Begin("Camera")) {
+				ImGui::DragFloat3("Position", &camera.translate.x, 0.1f);
+				ImGui::DragFloat3("Rotate", &camera.rotate.x, 0.01f);
 			}
 			ImGui::End();
 #endif
-			if (rotateTriangle) {
-				transform.rotate.y += 0.1f;
-				uv.translate.x += 0.1f;
-			}
+			// 操作したフレームの描画から新しい位置を使い、ImGui 無効時も初期位置を反映する。
+			graphicEngine->SetCamera(camera, static_cast<float>(config.wakeUpWindowWidth_),
+				static_cast<float>(config.wakeUpWindowHeight_), 0.4f, 0.1f, 1000.0f);
 
-			graphicEngine->SetRenderTarget(QFE::GRAPHIC::RenderTargetHandle::SwapChain, depth);
-			graphicEngine->DrawMesh3D(triangleMesh, transform, { 1.0f,1.0f,1.0f,1.0f }, test,uv);
+
+			QFE::EntityManager* entityManager =
+				sceneManager->GetEntityManager(sceneHandle);
+			entityManager->Each<QFE::SCENE::TransformComponent>([&](uint32_t id, QFE::SCENE::TransformComponent& entityTransform) {
+					id;
+					graphicEngine->DrawMesh3D(triangleMesh, entityTransform.transform, { 1.0f,1.0f,1.0f,1.0f }, test, uv);
+				});
+			
 			graphicEngine->DrawSprite2D(test, spriteTransform, { 1.0f,1.0f,1.0f,1.0f }, uv);
 
 			windowsQFE.PostDraw();

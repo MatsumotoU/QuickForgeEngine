@@ -9,4 +9,7 @@ namespace QFE::MATH {
 	/// @details 4点は外周順に渡します。既定の UV は左下、左上、右上、右下の順です。
 	/// @return どちらかの三角形の面積がゼロ、または2面の向きが逆なら空のメッシュを返します。
 	IndexedMeshData CreateBoard(const Vector3& p1, const Vector3& p2, const Vector3& p3, const Vector3& p4);
+	/// @brief 原点を中心に、幅（X）・高さ（Y）・奥行き（Z）を全長で指定して直方体を作ります。
+	/// @return いずれかの辺が正の有限値でない場合は空のメッシュを返します。
+	IndexedMeshData CreateBox(float width, float height, float depth);
 }

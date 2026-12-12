@@ -23,20 +23,19 @@
 
 int main() {
 	using namespace QFE;
-	auto registry = std::make_shared<StaticComponentRegistry>();
-	registry->RegisterComponent<SCENE::ObjectInfoComponent>("ObjectInfoComponent");
-	registry->RegisterComponent<SCENE::TransformComponent>("TransformComponent");
-	registry->RegisterComponent<COMPONENTS::PhysicsComponent>("PhysicsComponent");
-	registry->RegisterComponent<COMPONENTS::InputControlComponent>("InputControlComponent");
-	registry->RegisterComponent<SCENE::CinematicBarsComponent>("CinematicBarsComponent");
-	registry->RegisterComponent<SCENE::SphereColliderComponent>("SphereColliderComponent");
-	registry->RegisterComponent<SCENE::AABBColliderComponent>("AABBColliderComponent");
-	GAME::RegisterRoomComponent(*registry);
-	registry->RegisterComponent<SCENE::RoomCameraComponent>("RoomCameraComponent");
-	registry->RegisterComponent<SCENE::MovieComponent>("MovieComponent");
-	registry->RegisterComponent<STG::EnemyAIComponent>("EnemyAIComponent");
-	registry->RegisterComponent<STG::ShootingPlayerComponent>("ShootingPlayerComponent");
-	registry->Freeze();
+	StaticComponentRegistry registry;
+	registry.Regist<SCENE::ObjectInfoComponent>();
+	registry.Regist<SCENE::TransformComponent>();
+	registry.Regist<COMPONENTS::PhysicsComponent>();
+	registry.Regist<COMPONENTS::InputControlComponent>();
+	registry.Regist<SCENE::CinematicBarsComponent>();
+	registry.Regist<SCENE::SphereColliderComponent>();
+	registry.Regist<SCENE::AABBColliderComponent>();
+	registry.Regist<STG::RoomComponent>();
+	registry.Regist<SCENE::RoomCameraComponent>();
+	registry.Regist<SCENE::MovieComponent>();
+	registry.Regist<STG::EnemyAIComponent>();
+	registry.Regist<STG::ShootingPlayerComponent>();
 	FRAMEWORK::WindowsQuickForgeEngineSystems systems;
 	systems.componentRegistry = registry;
 	systems.sceneManager = std::make_unique<SCENE::SceneManager>(registry);
@@ -236,36 +235,18 @@ int main() {
 	GAMESYSTEM::EncounterRoomSystem(systems, resources, 0.25f);
 	assert(entities.GetComponent<SCENE::TransformComponent>(earlyDoor).transform.translate.y == 4.0f);
 
-	// 旧形式の範囲が両方あれば旧カメラ範囲を使い、新形式では一つの範囲だけを保存する。
-	const auto migratedId = entities.CreateEntity();
-	entities.DeserializeEntityComponents(migratedId, {
-		{ "CameraRoomComponent", { { "halfExtents", { { "x", 10.0f }, { "y", 11.0f }, { "z", 12.0f } } } } },
-		{ "EncounterRoomComponent", { { "halfExtents", { { "x", 3.0f }, { "y", 4.0f }, { "z", 5.0f } } } } },
-	});
-	const auto& migrated = entities.GetComponent<STG::RoomComponent>(migratedId);
-	assert(migrated.roomType == "Enemy" && migrated.cameraEnabled && migrated.IsEncounterEnabled());
-	assert(migrated.halfExtents.x == 10.0f);
-	const auto saved = entities.SerializeEntityComponents(migratedId);
-	assert(saved.size() == 1 && saved.contains("RoomComponent"));
-	assert(saved["RoomComponent"].contains("halfExtents"));
-	assert(!saved["RoomComponent"].contains("cameraHalfExtents") && !saved["RoomComponent"].contains("encounterHalfExtents"));
-
-	const auto splitRoomId = entities.CreateEntity();
-	entities.DeserializeEntityComponents(splitRoomId, {
-		{ "RoomComponent", {
-			{ "cameraEnabled", false },
-			{ "cameraHalfExtents", { { "x", 10.0f }, { "y", 11.0f }, { "z", 12.0f } } },
-			{ "encounterHalfExtents", { { "x", 3.0f }, { "y", 4.0f }, { "z", 5.0f } } },
-		} },
-	});
-	assert(entities.GetComponent<STG::RoomComponent>(splitRoomId).halfExtents.x == 3.0f);
-
-	// カメラ設定だけの旧形式は空部屋になり、追従カメラの切り替えに引き続き使える。
+	// 共通の部屋範囲とカメラ設定が保存・復元できることを確認する。
 	const auto emptyRoomId = entities.CreateEntity();
 	entities.AddDefaultComponent<SCENE::TransformComponent>(emptyRoomId).transform.translate.x = 100.0f;
 	entities.DeserializeEntityComponents(emptyRoomId, {
-		{ "CameraRoomComponent", { { "cameraOffset", { { "x", 2.0f }, { "y", 8.0f }, { "z", -4.0f } } } } },
+		{ "RoomComponent", {
+			{ "roomType", "Empty" }, { "cameraEnabled", true },
+			{ "halfExtents", { { "x", 10.0f }, { "y", 11.0f }, { "z", 12.0f } } },
+			{ "cameraOffset", { { "x", 2.0f }, { "y", 8.0f }, { "z", -4.0f } } }
+		} }
 	});
+	const auto saved = entities.SerializeEntityComponents(emptyRoomId);
+	assert(saved.at("RoomComponent").at("halfExtents").at("x") == 10.0f);
 	const auto& emptyRoom = entities.GetComponent<STG::RoomComponent>(emptyRoomId);
 	assert(emptyRoom.roomType == "Empty" && emptyRoom.cameraEnabled && !emptyRoom.IsEncounterEnabled());
 	const auto cameraTargetId = entities.CreateEntity();

@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace QFE { class EntityManager; class StaticComponentRegistry; }
+namespace QFE { class EntityManager; }
 namespace QFE::SCENE { class SceneManager; }
 namespace QFE::FRAMEWORK {
 	class WindowsQuickForgeEngineSystems;
@@ -30,8 +30,6 @@ namespace QFE::GAMESYSTEM {
 }
 
 namespace QFE::GAME {
-	// 旧シーンのカメラ部屋・戦闘部屋の設定も共通の部屋へ移行する。
-	bool RegisterRoomComponent(StaticComponentRegistry& registry);
 	// 共通の範囲表示とカメラ切り替えに使う情報を取り出す。
 	std::vector<FRAMEWORK::RoomRegion> CollectRoomRegions(const EntityManager& entities);
 }

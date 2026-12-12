@@ -82,16 +82,8 @@ namespace QFE::STG {
 		QFE_REFLECT_BEGIN(RoomComponent)
 			QFE_REFLECT_MEMBER(roomType)
 			QFE_REFLECT_MEMBER(cameraEnabled)
-			// 統合直後の保存データは、実際にカメラで使っていた範囲を部屋の範囲にする。
-			if (ar.IsLoading() && !ar.HasField("halfExtents")) {
-				if (cameraEnabled && ar.HasField("cameraHalfExtents")) {
-					ar.Process("cameraHalfExtents", halfExtents);
-				} else if (ar.HasField("encounterHalfExtents")) {
-					ar.Process("encounterHalfExtents", halfExtents);
-				}
-			} else {
-				QFE_REFLECT_MEMBER(halfExtents)
-			}
+			// カメラと戦闘で共通の部屋範囲を保存する。
+			QFE_REFLECT_MEMBER(halfExtents)
 			QFE_REFLECT_MEMBER(cameraOffset)
 			QFE_REFLECT_MEMBER(encounterEnabled)
 			QFE_REFLECT_MEMBER(player)

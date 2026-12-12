@@ -41,13 +41,12 @@ int main() {
 	FRAMEWORK::WindowsEngineResources resources;
 	// 起動時と同じゲームクラスにコンポーネントを登録させる。
 	GAME::SlimeShotGame game(systems, resources);
-	auto registry = std::make_shared<StaticComponentRegistry>();
-	assert(RegisterEngineComponents(*registry));
+	StaticComponentRegistry registry;
+	assert(RegisterEngineComponents(registry));
 	// ルームコンポーネントは、エンジン共通の登録だけでは追加されない。
-	assert(registry->GetComponentStorageIndex("RoomComponent") == StaticComponentRegistry::InvalidStorageIndex);
-	assert(game.RegisterGameComponents(*registry));
-	assert(registry->GetComponentStorageIndex("RoomComponent") != StaticComponentRegistry::InvalidStorageIndex);
-	registry->Freeze();
+	assert(!registry.Contains("RoomComponent"));
+	assert(game.RegisterGameComponents(registry));
+	assert(registry.Contains("RoomComponent"));
 	systems.componentRegistry = registry;
 	systems.sceneManager = std::make_unique<SCENE::SceneManager>(registry);
 	auto input = std::make_unique<MovieTestInput>();

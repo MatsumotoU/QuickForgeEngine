@@ -2,6 +2,7 @@
 #include "ecs/component/ComponentStorage.h"
 #include <cstddef>
 #include <stdexcept>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 #include <set>
@@ -15,19 +16,22 @@
 namespace QFE {
 	class EntityManager final: public IEntityManager {
 	private:
-		std::vector<std::unique_ptr<IComponentStorage>> componentStorages;
+		// 生成後は外部レジストリを参照せず、名前から直接プールを引く。
+		std::unordered_map<std::string, std::unique_ptr<IComponentStorage>> componentStorages;
 		uint32_t nextEntityId_;
 		std::unordered_set<uint32_t> activeEntityIds_;
 		std::vector<uint32_t> entitiesToRemove_;
 
-		std::weak_ptr<const QFE::StaticComponentRegistry> registry_;
+		IComponentStorage* FindStorage(const std::string& name) const {
+			auto it = componentStorages.find(name);
+			return it == componentStorages.end() ? nullptr : it->second.get();
+		}
 
-		std::shared_ptr<const QFE::StaticComponentRegistry> LockRegistry() const;
-		void CreateComponentStorages();
-
-		template <typename T>
-		uint32_t GetStorageIndex() const {
-			return LockRegistry()->GetComponentStorageIndexForType<T>();
+		template<class T>
+		ComponentStorage<T>* FindStorage() const {
+			static const std::string name = T::GetTypeName();
+			// 未登録の別の型が同名でも、誤った型のプールとして扱わない。
+			return dynamic_cast<ComponentStorage<T>*>(FindStorage(name));
 		}
 	public:
 		~EntityManager() = default;
@@ -36,13 +40,8 @@ namespace QFE {
 		EntityManager(EntityManager&&) = delete;
 		EntityManager& operator=(EntityManager&&) = delete;
 
-		/// @brief 凍結済みレジストリを参照し、登録済みコンポーネントのストレージを構築する。
-		explicit EntityManager(std::weak_ptr<const QFE::StaticComponentRegistry> registry);
-		/// @brief レジストリの差し替え前に、登録された型のStorageを全て破棄する。
-		void ReleaseComponentRegistryForReload();
-		/// @brief 新しいRegistryへ接続し、空のStorageを再構築する。
-		void BindComponentRegistryAfterReload(
-			std::weak_ptr<const QFE::StaticComponentRegistry> registry);
+		/// 登録済みの型だけをこのシーンに取り込む。
+		explicit EntityManager(const StaticComponentRegistry& registry);
 		/// @brief フレームの終了時に、削除予定のエンティティを削除する。
 		void EndFrame();
 
@@ -59,10 +58,6 @@ namespace QFE {
 		std::vector<std::string> GetComponentTypeNames(uint32_t entityId) const;
 		/// @brief 登録されている全てのコンポーネント型名の一覧を取得する。
 		std::vector<std::string> GetAllComponentTypeNames() const;
-		/// @brief 登録されているコンポーネントカテゴリの一覧を取得する。
-		std::vector<std::string> GetAllComponentCategories() const;
-		/// @brief 指定カテゴリに登録されているコンポーネント型名の一覧を取得する。
-		std::vector<std::string> GetAllComponentTypeNames(const std::string& category) const;
 
 		/// @brief エンティティIDとコンポーネント型名から、コンポーネントの生ポインタを取得する。
 		void* GetComponentRaw(uint32_t entityId, const char* componentTypeName) override;
@@ -96,109 +91,69 @@ namespace QFE {
 		/// @brief エンティティにデフォルトコンポーネントを追加する。既に存在する場合は上書きする。
 		template <typename T>
 		T& AddDefaultComponent(uint32_t id) {
-			const uint32_t storageIndex = GetStorageIndex<T>();
-			if (storageIndex == StaticComponentRegistry::InvalidStorageIndex ||
-				storageIndex >= componentStorages.size()) {
-				throw std::runtime_error("Component type is not registered");
-			}
-			auto& storage = static_cast<ComponentStorage<T>&>(*componentStorages[storageIndex]);
+			auto& storage = GetComponentStorage<T>();
 			storage.AddDefaultComponent(id);
 			return storage.GetComponent(id);
 		}
-		/// @brief エンティティにコンポーネントが存在するかを判定する。
-		template <typename T>
-		bool HasComponentStorage() const {
-			const uint32_t storageIndex = GetStorageIndex<T>();
-			return storageIndex != StaticComponentRegistry::InvalidStorageIndex &&
-				storageIndex < componentStorages.size() && componentStorages[storageIndex] != nullptr;
-		}
-		/// @brief エンティティにコンポーネントが存在するかを判定する。
-		template <typename T>
+
+		template<class T>
+		bool HasComponentStorage() const { return FindStorage<T>() != nullptr; }
+
+		template<class T>
 		bool HasComponent(uint32_t id) const {
-			if (id >= nextEntityId_) return false;
-			const uint32_t storageIndex = GetStorageIndex<T>();
-			if (storageIndex != StaticComponentRegistry::InvalidStorageIndex &&
-				storageIndex < componentStorages.size()) {
-				const auto& storage = static_cast<const ComponentStorage<T>&>(*componentStorages[storageIndex]);
-				return storage.HasComponent(id);
-			}
-			return false;
+			return GetComponentPtr<T>(id) != nullptr;
 		}
-		/// @brief エンティティにコンポーネントを追加する。既に存在する場合は上書きする。
-		template <typename T, typename... Args>
+
+		template<class T, class... Args>
 		void EmplaceComponent(uint32_t id, Args&&... args) {
-			const uint32_t storageIndex = GetStorageIndex<T>();
-			if (storageIndex == StaticComponentRegistry::InvalidStorageIndex ||
-				storageIndex >= componentStorages.size()) {
-				throw std::runtime_error("Component type is not registered");
-			}
-			auto& storage = static_cast<ComponentStorage<T>&>(*componentStorages[storageIndex]);
-			storage.AddComponent(id, T(std::forward<Args>(args)...));
+			GetComponentStorage<T>().AddComponent(id, T(std::forward<Args>(args)...));
 		}
-		/// @brief エンティティIDとコンポーネント型名から、コンポーネントの参照を取得する。
-		template <typename T>
-		T& GetComponent(uint32_t id) {
-			if (HasComponent<T>(id)) {
-				auto& storage = static_cast<ComponentStorage<T>&>(*componentStorages[GetStorageIndex<T>()]);
-				return storage.GetComponent(id);
-			}
+
+		// 型名の検索は一度だけ行い、エンティティの検索はプールに任せる。
+		template<class T>
+		T& Get(uint32_t id) {
+			if (auto* value = GetComponentPtr<T>(id)) return *value;
 			throw std::runtime_error("Component not found");
 		}
-		template <typename T>
-		const T& GetComponent(uint32_t id) const {
-			if (HasComponent<T>(id)) {
-				const auto& storage = static_cast<const ComponentStorage<T>&>(*componentStorages[GetStorageIndex<T>()]);
-				return storage.GetComponent(id);
-			}
+		template<class T>
+		const T& Get(uint32_t id) const {
+			if (auto* value = GetComponentPtr<T>(id)) return *value;
 			throw std::runtime_error("Component not found");
 		}
-		/// @brief エンティティIDとコンポーネント型名から、コンポーネントのポインタを取得する。
-		template <typename T>
+
+		// 既存のゲーム側からも同じ取得処理を使う。
+		template<class T>
+		T& GetComponent(uint32_t id) { return Get<T>(id); }
+		template<class T>
+		const T& GetComponent(uint32_t id) const { return Get<T>(id); }
+
+		template<class T>
 		T* GetComponentPtr(uint32_t id) {
-			if (HasComponent<T>(id)) {
-				auto& storage = static_cast<ComponentStorage<T>&>(*componentStorages[GetStorageIndex<T>()]);
-				return storage.GetComponentPtr(id);
-			}
-			return nullptr;
+			auto* storage = FindStorage<T>();
+			return storage && id < nextEntityId_ ? storage->GetComponentPtr(id) : nullptr;
 		}
-		template <typename T>
+		template<class T>
 		const T* GetComponentPtr(uint32_t id) const {
-			if (HasComponent<T>(id)) {
-				const auto& storage = static_cast<const ComponentStorage<T>&>(*componentStorages[GetStorageIndex<T>()]);
-				return storage.GetComponentPtr(id);
-			}
-			return nullptr;
+			const auto* storage = FindStorage<T>();
+			return storage && id < nextEntityId_ ? storage->GetComponentPtr(id) : nullptr;
 		}
-		/// @brief エンティティIDとコンポーネント型名から、コンポーネントを削除する。
-		template <typename T>
+
+		template<class T>
 		void RemoveComponent(uint32_t id) {
-			const uint32_t storageIndex = GetStorageIndex<T>();
-			if (storageIndex != StaticComponentRegistry::InvalidStorageIndex &&
-				storageIndex < componentStorages.size()) {
-				auto& storage = static_cast<ComponentStorage<T>&>(*componentStorages[storageIndex]);
-				storage.RemoveComponent(id);
-			}
+			if (auto* storage = FindStorage<T>()) storage->RemoveComponent(id);
 		}
-		/// @brief コンポーネントストレージを取得する。
-		template <typename T>
+
+		template<class T>
 		ComponentStorage<T>& GetComponentStorage() {
-			const uint32_t storageIndex = GetStorageIndex<T>();
-			if (storageIndex != StaticComponentRegistry::InvalidStorageIndex &&
-				storageIndex < componentStorages.size()) {
-				return static_cast<ComponentStorage<T>&>(*componentStorages[storageIndex]);
-			}
+			if (auto* storage = FindStorage<T>()) return *storage;
 			throw std::runtime_error("Component storage not found");
 		}
-		template <typename T>
+		template<class T>
 		const ComponentStorage<T>& GetComponentStorage() const {
-			const uint32_t storageIndex = GetStorageIndex<T>();
-			if (storageIndex != StaticComponentRegistry::InvalidStorageIndex &&
-				storageIndex < componentStorages.size()) {
-				return static_cast<const ComponentStorage<T>&>(*componentStorages[storageIndex]);
-			}
+			if (auto* storage = FindStorage<T>()) return *storage;
 			throw std::runtime_error("Component storage not found");
 		}
-		/// @brief コンポーネントストレージを取得する。
+		/// @brief 対象の全コンポーネントを処理する。
 		template <typename T>
 		void Each(const std::function<void(uint32_t, T&)>& func) {
 			if (HasComponentStorage<T>()) {
@@ -206,7 +161,7 @@ namespace QFE {
 				storage.Each(func);
 			}
 		}
-		/// @brief コンポーネントストレージを取得する。const版。
+		/// @brief 対象の全コンポーネントを読み取り専用で処理する。
 		template <typename T>
 		void Each(const std::function<void(uint32_t, const T&)>& func) const {
 			if (HasComponentStorage<T>()) {
