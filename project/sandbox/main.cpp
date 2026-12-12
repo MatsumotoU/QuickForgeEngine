@@ -13,7 +13,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 {
 	hInstance;
 	try {
-		QFE::FRAMEWORK::WindowsQuickForgeEngine windowsQFE;
+		QFE::FRAMEWORK::WindowsQuickForgeEngine windowsQFE(hInstance);
 		QFE::FRAMEWORK::QuickForgeEngineConfig config;
 		config.wakeUpWindowHeight_ = 720;
 		config.wakeUpWindowWidth_ = 1280;
@@ -21,6 +21,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 
 		windowsQFE.SetUp(config);
 
+		QFE::INPUT::InputInterface* inputInterface = windowsQFE.GetInputInterface();
 		QFE::GRAPHIC::IGraphicEngine* graphicEngine = windowsQFE.GetGraphicInterface();
 		// 三角形を登録
 		QFE::GRAPHIC::MeshHandle triangleMesh =
@@ -56,6 +57,8 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 		QFE::GRAPHIC::TextureHandle test = graphicEngine->LoadTextureFromFile("resource/uvChecker.png");
 
 		while (windowsQFE.ProcessWindowMessages()) {
+			windowsQFE.StartFrame();
+
 			windowsQFE.PreDraw();
 
 #ifdef USE_IMGUI

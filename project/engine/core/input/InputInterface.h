@@ -17,6 +17,8 @@ namespace QFE::INPUT {
 	public:
 		virtual ~InputInterface() = default;
 
+		/// @brief 初期化
+		virtual void Initialize() = 0;
 		/// @brief 更新処理
 		virtual void Update() = 0;
 		/// @brief フレーム終了時の処理

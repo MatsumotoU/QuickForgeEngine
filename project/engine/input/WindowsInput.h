@@ -17,9 +17,11 @@ namespace QFE::INPUT {
 	 */
 	class WindowsInput final : public InputInterface {
 	public:
+		explicit WindowsInput(HWND hwnd, HINSTANCE hInstance);
+
 		/// @brief Windows用入力受付窓口
 		/// Win32 のハンドルは値で受け取る。
-		void Initialize(HWND hwnd, HINSTANCE hInstance);
+		void Initialize() override;
 		/// @brief 終了処理
 		void Finalize();
 		/// @brief 更新処理（毎フレーム呼び出し）

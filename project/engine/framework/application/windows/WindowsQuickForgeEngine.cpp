@@ -5,10 +5,10 @@
 
 #include "window/GameWindowManager.h"
 #include "graphics/D3D12GraphicEngine.h"
-
 #ifdef USE_IMGUI
 #include "gui/D3D12GuiManager.h"
 #endif
+#include "input/WindowsInput.h"
 
 namespace {
 	void CheckActiveEngine(bool isActive) {
@@ -16,6 +16,9 @@ namespace {
 			throw std::logic_error("not active engine");
 		}
 	}
+}
+
+QFE::FRAMEWORK::WindowsQuickForgeEngine::WindowsQuickForgeEngine(HINSTANCE& hinstance) : hInstance_(hinstance){
 }
 
 void QFE::FRAMEWORK::WindowsQuickForgeEngine::SetUp(const QuickForgeEngineConfig& config) {
@@ -62,10 +65,15 @@ void QFE::FRAMEWORK::WindowsQuickForgeEngine::SetUp(const QuickForgeEngineConfig
 
 	graphicEngine_ = std::move(graphicEngine);
 
+	// Inputを生成
+	input_ = std::make_unique<QFE::INPUT::WindowsInput>(mainWindow,hInstance_);
+
 	isActive_ = true;
 }
 
 void QFE::FRAMEWORK::WindowsQuickForgeEngine::Finalize() {
+	// インプットを終了
+
 	// ImGuiを終了
 	if (guiManager_) {
 		guiManager_->Shutdown();
@@ -88,7 +96,17 @@ bool QFE::FRAMEWORK::WindowsQuickForgeEngine::ProcessWindowMessages() {
 	return windowManager_->PeekWindowMessage() && windowManager_->IsWindowActive();
 }
 
+void QFE::FRAMEWORK::WindowsQuickForgeEngine::StartFrame() {
+	CheckActiveEngine(isActive_);
+	// inputを更新
+	if (input_) {
+		input_->Update();
+	}
+}
+
 void QFE::FRAMEWORK::WindowsQuickForgeEngine::PreDraw() {
+	CheckActiveEngine(isActive_);
+
 	graphicEngine_->PreDraw();
 	if (guiManager_) {
 		// アプリがウィジェットを登録する前に ImGui のフレームを開く。
@@ -97,6 +115,8 @@ void QFE::FRAMEWORK::WindowsQuickForgeEngine::PreDraw() {
 }
 
 void QFE::FRAMEWORK::WindowsQuickForgeEngine::PostDraw() {
+	CheckActiveEngine(isActive_);
+
 	if (guiManager_) {
 		// 3D の描画後、深度を使わずバックバッファに GUI を重ねてから表示する。
 		graphicEngine_->SetRenderTarget(
@@ -107,9 +127,17 @@ void QFE::FRAMEWORK::WindowsQuickForgeEngine::PostDraw() {
 }
 
 void QFE::FRAMEWORK::WindowsQuickForgeEngine::EndFrame() {
-	// フレーム計測用の用意
+	CheckActiveEngine(isActive_);
+
+	if (input_) {
+		input_->EndFrame();
+	}
 }
 
 QFE::GRAPHIC::IGraphicEngine* QFE::FRAMEWORK::WindowsQuickForgeEngine::GetGraphicInterface() {
 	return graphicEngine_.get();
+}
+
+QFE::INPUT::InputInterface* QFE::FRAMEWORK::WindowsQuickForgeEngine::GetInputInterface() {
+	return input_.get();
 }
