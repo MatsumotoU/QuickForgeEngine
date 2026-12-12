@@ -27,15 +27,22 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 			graphicEngine->RegisterIndexedMesh(
 			"Triangle", QFE::MATH::CreateTriangle({ 1.0f,0.0f,0.0f }, { -1.0f,0.0f,0.0f }, { 0.0f,1.0f,0.0f }));
 		QFE::MATH::EulerTransform transform;
-		transform.translate = { 0.0f,0.0f,0.0f };
-		transform.rotate = { 0.0f,0.0f,0.0f };
-		transform.scale = { 1.0f,1.0f,1.0f };
+		transform.Reset();
+
+		// スプライト
+		QFE::MATH::EulerTransform spriteTransform;
+		spriteTransform.translate = { 0.0f,0.0f,0.0f };
+		spriteTransform.rotate = { 0.0f,0.0f,0.0f };
+		spriteTransform.scale = { 100.0f,100.0f,1.0f };
+
+		// UV
+		QFE::MATH::EulerTransform uv;
+		uv.Reset();
 
 		// カメラを生成
 		QFE::MATH::EulerTransform camera;
-		camera.translate = { 0.0f,0.0f,-10.0f };
-		camera.rotate = { 0.0f,0.0f,0.0f };
-		camera.scale = { 1.0f,1.0f,1.0f };
+		camera.Reset();
+		camera.translate.z = -10.0f;
 		graphicEngine->SetCamera(camera, 1280, 720, 0.4f, 0.1f, 1000.0f);
 
 		// 照明
@@ -60,10 +67,12 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 #endif
 			if (rotateTriangle) {
 				transform.rotate.y += 0.1f;
+				uv.translate.x += 0.1f;
 			}
 
 			graphicEngine->SetRenderTarget(QFE::GRAPHIC::RenderTargetHandle::SwapChain, depth);
-			graphicEngine->DrawMesh3D(triangleMesh, transform, { 1.0f,1.0f,1.0f,1.0f }, test);
+			graphicEngine->DrawMesh3D(triangleMesh, transform, { 1.0f,1.0f,1.0f,1.0f }, test,uv);
+			graphicEngine->DrawSprite2D(test, spriteTransform, { 1.0f,1.0f,1.0f,1.0f }, uv);
 
 			windowsQFE.PostDraw();
 		}

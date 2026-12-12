@@ -42,10 +42,12 @@ namespace QFE::GRAPHIC {
 
 		/// @brief 基本的な3D描画をします
 		void DrawMesh3D(MeshHandle mesh, const QFE::MATH::EulerTransform& transform,
-			const QFE::MATH::Vector4& color, TextureHandle texture,bool isPerspective = true);
+			const QFE::MATH::Vector4& color, TextureHandle texture,
+			const QFE::MATH::EulerTransform& uvTransform,bool isPerspective = true);
 		/// @brief 基本的な2D描画をします
 		void DrawMesh2D(TextureHandle texture,const QFE::MATH::EulerTransform& transform,
-			const QFE::MATH::Vector4& color, bool isPerspective = false);
+			const QFE::MATH::Vector4& color, const QFE::MATH::EulerTransform& uvTransform,
+			bool isPerspective = false);
 
 	private:
 		// 使う機能の保持

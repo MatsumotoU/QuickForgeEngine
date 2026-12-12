@@ -2,6 +2,18 @@
 
 using namespace QFE::MATH;
 
+EulerTransform QFE::MATH::EulerTransform::MakeIdentity() {
+    EulerTransform result;
+    result.Reset();
+    return result;
+}
+
+void EulerTransform::Reset() {
+    scale = { 1.0f,1.0f,1.0f };
+    rotate = { 0.0f,0.0f,0.0f };
+    translate = { 0.0f, 0.0f, 0.0f };
+}
+
 void EulerTransform::FromMatrix(const Matrix4x4& mat) {
     // 平行移動
     translate.x = mat.m[3][0];

@@ -109,11 +109,13 @@ namespace QFE::GRAPHIC {
 		/// @brief BuiltInシェーダで3Dメッシュを描画します,事前にカメラや照明、描画先の設定をしてください
 		void DrawMesh3D(
 			MeshHandle mesh, const QFE::MATH::EulerTransform& transform,
-			const QFE::MATH::Vector4& color, TextureHandle texture, bool isPerspective = true) override;
+			const QFE::MATH::Vector4& color, TextureHandle texture
+			, const QFE::MATH::EulerTransform& uvTransform, bool isPerspective = true) override;
 		/// @brief BuiltInシェーダーでスプライトを表示します,カメラと描画先の設定をしてください
 		void DrawSprite2D(
 			TextureHandle texture, const QFE::MATH::EulerTransform& transform, 
-			const QFE::MATH::Vector4& color, bool isPerspective = false) override;
+			const QFE::MATH::Vector4& color, const QFE::MATH::EulerTransform& uvTransform,
+			bool isPerspective = false) override;
 
 	private:
 		// シーン描画で使うリソースの構築は、共通の描画基盤を用意した後に行う。

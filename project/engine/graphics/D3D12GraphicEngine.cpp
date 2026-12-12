@@ -359,13 +359,15 @@ void QFE::GRAPHIC::D3D12GraphicEngine::SetDirectionalLight(
 
 void QFE::GRAPHIC::D3D12GraphicEngine::DrawMesh3D(
 	MeshHandle mesh, const QFE::MATH::EulerTransform& transform,
-	const QFE::MATH::Vector4& color, TextureHandle texture, bool isPerspective) {
+	const QFE::MATH::Vector4& color, TextureHandle texture, 
+	const QFE::MATH::EulerTransform& uvTransform, bool isPerspective) {
 
-	renderCommandExecuter_->DrawMesh3D(mesh, transform, color, texture,isPerspective);
+	renderCommandExecuter_->DrawMesh3D(mesh, transform, color, texture, uvTransform,isPerspective);
 }
 
 void QFE::GRAPHIC::D3D12GraphicEngine::DrawSprite2D(
-	TextureHandle texture, const QFE::MATH::EulerTransform& transform, const QFE::MATH::Vector4& color, bool isPerspective) {
+	TextureHandle texture, const QFE::MATH::EulerTransform& transform, const QFE::MATH::Vector4& color,
+	const QFE::MATH::EulerTransform& uvTransform, bool isPerspective) {
 
-	renderCommandExecuter_->DrawMesh2D(texture, transform, color, isPerspective);
+	renderCommandExecuter_->DrawMesh2D(texture, transform, color, uvTransform, isPerspective);
 }

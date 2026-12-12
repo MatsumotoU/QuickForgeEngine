@@ -18,6 +18,11 @@ namespace QFE::MATH {
 		/// @brief 座標
 		Vector3 translate{ 0.0f, 0.0f, 0.0f };
 
+		/// @brief  恒等変換を生成
+		static EulerTransform MakeIdentity();
+		/// @brief 状態をリセットします。
+		void Reset();
+
 		/** @brief 行列から位置・回転・スケールを抽出 */
 		void FromMatrix(const Matrix4x4& mat);
 

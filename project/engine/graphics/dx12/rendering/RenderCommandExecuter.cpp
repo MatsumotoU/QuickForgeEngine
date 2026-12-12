@@ -101,8 +101,8 @@ void QFE::GRAPHIC::RenderCommandExecuter::SetRenderTarget(RenderTargetHandle ren
 }
 
 void QFE::GRAPHIC::RenderCommandExecuter::DrawMesh3D(
-	MeshHandle mesh, const QFE::MATH::EulerTransform& transform,
-	const QFE::MATH::Vector4& color, TextureHandle texture, bool isPerspective) {
+	MeshHandle mesh, const QFE::MATH::EulerTransform& transform, const QFE::MATH::Vector4& color,
+	TextureHandle texture, const QFE::MATH::EulerTransform& uvTransform, bool isPerspective) {
 
 	// メッシュのバッファが取れなかったら終了
 	const MeshGpuBuffers* buffers = meshRegister_ ? meshRegister_->Get(mesh) : nullptr;
@@ -142,7 +142,7 @@ void QFE::GRAPHIC::RenderCommandExecuter::DrawMesh3D(
 	materialData.color = color;
 	materialData.metallic = 0.0f;
 	materialData.smoothness = 0.0f;
-	materialData.uvTransform = QFE::MATH::Matrix4x4::MakeIdentity4x4();
+	materialData.uvTransform = QFE::MATH::Matrix4x4::MakeAffineMatrix(uvTransform);
 	// ライト指定
 	DirectionalLight lightData{};
 	lightData.color = currentDirectionalLightColor_;
@@ -201,7 +201,8 @@ void QFE::GRAPHIC::RenderCommandExecuter::DrawMesh3D(
 
 void QFE::GRAPHIC::RenderCommandExecuter::DrawMesh2D(
 	TextureHandle texture, const QFE::MATH::EulerTransform& transform,
-	const QFE::MATH::Vector4& color, bool isPerspective) {
+	const QFE::MATH::Vector4& color, const QFE::MATH::EulerTransform& uvTransform, 
+	bool isPerspective) {
 
 	// 初期化時に登録した単位サイズの板を共有し、表示サイズは transform で指定する。
 	const MeshGpuBuffers* buffers = meshRegister_ ? meshRegister_->Get(spriteBasicMesh_) : nullptr;
@@ -234,7 +235,7 @@ void QFE::GRAPHIC::RenderCommandExecuter::DrawMesh2D(
 	transformData.WVP = QFE::MATH::Matrix4x4::Multiply(transformData.World, viewProjection);
 	MaterialGpuData materialData{};
 	materialData.color = color;
-	materialData.uvTransform = QFE::MATH::Matrix4x4::MakeIdentity4x4();
+	materialData.uvTransform = QFE::MATH::Matrix4x4::MakeAffineMatrix(uvTransform);
 	if (!isPerspective) {
 		// 左上原点の正射影では板の下端 (V=1) が画面上側に来るため、V を 1-V にする。
 		materialData.uvTransform.m[1][1] = -1.0f;
