@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 #include <Windows.h>
-#include "core/module-interface/IGameWindowManager.h"
+#include "core/window/IGameWindowManager.h"
 #include "window/interface/IGameWindow.h"
 
 namespace QFE::WINDOW {

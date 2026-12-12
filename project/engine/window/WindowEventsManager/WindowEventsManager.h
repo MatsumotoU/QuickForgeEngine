@@ -3,7 +3,7 @@
 #include <array>
 #include <memory>
 #include "window/interface/IEvent.h"
-#include "core/module-interface/IGameWindowManager.h"
+#include "core/window/IGameWindowManager.h"
 
 namespace QFE::WINDOW {
 	/// @brief ウィンドウに対するアクションを管理するクラス

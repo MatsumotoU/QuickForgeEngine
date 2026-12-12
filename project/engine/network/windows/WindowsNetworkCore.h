@@ -1,5 +1,5 @@
 #pragma once
-#include "core/module-interface/INetworkCore.h"
+#include "core/network/INetworkCore.h"
 #include "WindowsSinglePeerTransceiver.h"
 #include <memory>
 #include <vector>

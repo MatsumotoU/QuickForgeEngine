@@ -4,7 +4,7 @@
  */
 
 #pragma once
-#include "core/module-interface/InputInterface.h"
+#include "core/input/InputInterface.h"
 #include "DirectInput/DirectInputManager.h"
 #include "XInput/XInputController.h"
 

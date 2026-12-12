@@ -4,8 +4,8 @@
 #include "framework/application/QuickForgeEngineConfig.h"
 
 #include "core/graphic/IGraphicEngine.h"
-#include "core/module-interface/IGameWindowManager.h"
-#include "core/module-interface/IGuiManager.h"
+#include "core/window/IGameWindowManager.h"
+#include "core/gui/IGuiManager.h"
 
 namespace QFE::FRAMEWORK{
 	/// @brief ゲームエンジンの機能をすべて持ったクラス
