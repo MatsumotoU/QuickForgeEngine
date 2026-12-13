@@ -1,3 +1,4 @@
+#include <numeric>
 #include <stdexcept>
 
 #include "StandardLibrary.h"
@@ -10,6 +11,8 @@
 #endif
 #include "input/WindowsInput.h"
 #include "scene/SceneManager.h"
+#include "assetfactory/model/AssimpModelLoader.h"
+#include "assetfactory/model/PrimitiveFactoryFuncs.h"
 
 #include "components/EngineComponentRegistration.h"
 
@@ -74,6 +77,13 @@ void QFE::FRAMEWORK::WindowsQuickForgeEngine::SetUp(const QuickForgeEngineConfig
 	// 基本のコンポーネントを追加します
 	QFE::RegisterEngineComponents(registry_);
 	sceneManager_ = std::make_unique<QFE::SCENE::SceneManager>(registry_);
+
+	// モデルローダーを初期化
+	modelLoader_ = std::make_unique<QFE::ASSET::AssimpModelLoader>();
+	modelLoader_->Initialize();
+
+	// 外部アセットの指定がない場合も組み込みプリミティブは利用できるようにする。
+	LoadAsset(config.resourceRootDirectoryPath_);
 
 	isActive_ = true;
 }
@@ -155,4 +165,65 @@ QFE::INPUT::InputInterface* QFE::FRAMEWORK::WindowsQuickForgeEngine::GetInputInt
 
 QFE::SCENE::ISceneManager* QFE::FRAMEWORK::WindowsQuickForgeEngine::GetSceneInterface() {
 	return sceneManager_.get();
+}
+
+const QFE::GRAPHIC::TextureHandle QFE::FRAMEWORK::WindowsQuickForgeEngine::GetImage(const std::string& imageName) const {
+	if (imageMap_.contains(imageName)) {
+		return imageMap_.at(imageName);
+	}
+	return QFE::GRAPHIC::TextureHandle::Invalid;
+}
+
+const QFE::GRAPHIC::MeshHandle QFE::FRAMEWORK::WindowsQuickForgeEngine::GetMesh(const std::string& meshName) const {
+	if (meshMap_.contains(meshName)) {
+		return meshMap_.at(meshName);
+	}
+	return QFE::GRAPHIC::MeshHandle::Invalid;
+}
+
+void QFE::FRAMEWORK::WindowsQuickForgeEngine::LoadAsset(const std::filesystem::path& rootDirectory) {
+	// エディタと同じ一覧を使い、プリミティブ名と GetMesh の検索キーを一致させる。
+	for (const std::string& name : QFE::ASSET::GetPrimitiveMeshNames()) {
+		QFE::MATH::IndexedMeshData mesh;
+		mesh.vertex = QFE::ASSET::CreatePrimitiveMesh(name);
+		// 三角形の描画順に展開済みの頂点なので、連番で元の面の向きを保つ。
+		mesh.index.resize(mesh.vertex.size());
+		std::iota(mesh.index.begin(), mesh.index.end(), 0u);
+		meshMap_[name] = graphicEngine_->RegisterIndexedMesh(name, mesh);
+	}
+
+	if (rootDirectory.empty()) return;
+
+	// 下位階層すべてを探索
+	for (const std::filesystem::directory_entry& entry :
+		std::filesystem::recursive_directory_iterator(rootDirectory)) {
+
+		// ディレクトリ除外
+		if (!entry.is_regular_file()) {
+			continue;
+		}
+
+		// ファイルのパスを確保
+		const std::filesystem::path& path = entry.path();
+
+		// 画像を読み込み
+		if (path.extension().string() == ".png") {
+			// 上書き
+			imageMap_[path.filename().string()] =
+				graphicEngine_->LoadTextureFromFile(path);
+		}
+
+		// モデルの読み込み
+		if (path.extension().string() == ".obj") {
+			const QFE::ASSET::ModelData& model = modelLoader_->LoadModel(path.string());
+			// 単一メッシュはモデル名で、複数の場合だけ添え字付きの名前で取得できるようにする。
+			uint32_t index = 0;
+			for (const QFE::ASSET::MeshData& mesh : model.meshes) {
+				const std::string name = model.meshes.size() > 1
+					? model.name + "_" + std::to_string(index) : model.name;
+				meshMap_[name] = graphicEngine_->RegisterIndexedMesh(name, mesh.indexedMeshData);
+				++index;
+			}
+		}
+	}
 }

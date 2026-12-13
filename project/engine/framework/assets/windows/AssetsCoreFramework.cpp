@@ -22,9 +22,11 @@ namespace QFE::FRAMEWORK::ASSETS {
 		const auto asset = models.LoadModel(name, GetProjectAssets(), error);
 		if (!asset || !asset->data) return false;
 		for (const auto& mesh : asset->data->meshes) {
-			for (const auto index : mesh.indices) {
-				if (index >= mesh.vertices.size()) { error = "Invalid model index"; triangles.clear(); return false; }
-				const auto& vertex = mesh.vertices[index].position;
+			// プレビュー用に描画順で頂点を展開する。範囲外の番号があれば途中までの結果も破棄する。
+			const QFE::MATH::IndexedMeshData& geometry = mesh.indexedMeshData;
+			for (const uint32_t index : geometry.index) {
+				if (index >= geometry.vertex.size()) { error = "Invalid model index"; triangles.clear(); return false; }
+				const auto& vertex = geometry.vertex[index].position;
 				triangles.push_back({ vertex.x, vertex.y, vertex.z });
 			}
 		}

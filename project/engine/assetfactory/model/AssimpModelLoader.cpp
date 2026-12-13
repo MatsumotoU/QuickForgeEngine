@@ -186,6 +186,7 @@ namespace {
 		std::unordered_map<std::string, const aiNodeAnim*> channels;
 		if (clip) for (unsigned int i = 0; i < clip->mNumChannels; ++i)
 			channels[clip->mChannels[i]->mNodeName.C_Str()] = clip->mChannels[i];
+		// 親から順にローカル変換を合成し、各ボーンが頂点に与える変換の計算に使う。
 		std::unordered_map<const aiNode*, aiMatrix4x4> globals;
 		auto visit = [&](auto&& self, const aiNode* node, const aiMatrix4x4& parent) -> void {
 			const auto found = channels.find(node->mName.C_Str());
@@ -234,17 +235,21 @@ namespace {
 				if (instance.mesh->mFaces[i].mNumIndices == 3) indexCount += 3;
 		}
 		if (!vertexCount || !indexCount || vertexCount > (std::numeric_limits<uint32_t>::max)()) return false;
-		MeshData combined(static_cast<size_t>(vertexCount), static_cast<size_t>(indexCount));
-		std::vector<MeshVertexData> vertices;
-		SampleAnimatedVertices(asset, nullptr, 0.0, vertices);
-		combined.vertices.GetInternalVector() = std::move(vertices);
+		// 初期姿勢と再生中で同じインデックスを使えるよう、頂点は常にインスタンス順に並べる。
+		MeshData combined;
+		QFE::MATH::IndexedMeshData& geometry = combined.indexedMeshData;
+		geometry.vertex.reserve(static_cast<size_t>(vertexCount));
+		geometry.index.reserve(static_cast<size_t>(indexCount));
+		SampleAnimatedVertices(asset, nullptr, 0.0, geometry.vertex);
+
+		// 各メッシュ内の頂点番号に、先に格納した頂点数を加えて結合後の番号に直す。
 		uint32_t base = 0;
 		for (size_t instanceIndex = 0; instanceIndex < asset.instances.size(); ++instanceIndex) {
 			const aiMesh* mesh = asset.instances[instanceIndex].mesh;
 			for (unsigned int i = 0; i < mesh->mNumFaces; ++i) {
 				const aiFace& face = mesh->mFaces[i];
 				if (face.mNumIndices != 3) continue;
-				for (unsigned int j = 0; j < 3; ++j) combined.indices.push_back(base + face.mIndices[j]);
+				for (unsigned int j = 0; j < 3; ++j) geometry.index.push_back(base + face.mIndices[j]);
 			}
 			CopyGlbMaterial(asset.scene, mesh, filePath, combined.material, instanceIndex == 0);
 			base += mesh->mNumVertices;
@@ -268,12 +273,17 @@ namespace {
 		if (vertexCount == 0 || indexCount == 0 ||
 			vertexCount > (std::numeric_limits<uint32_t>::max)()) return false;
 
-		// The current renderer draws one vertex/index buffer per model. Assimp has
-		// already baked the GLB node transforms, so concatenate every static mesh.
-		MeshData combined(static_cast<size_t>(vertexCount), static_cast<size_t>(indexCount));
+		// 静的 GLB は Assimp がノードの変換を頂点に適用済みなので、
+		// 描画側でモデルごとに扱えるよう、全メッシュを一組の頂点・インデックス配列にまとめる。
+		// 末尾に追加しながら結合するため、要素数はゼロのまま必要な容量だけ確保する。
+		MeshData combined;
+		QFE::MATH::IndexedMeshData& geometry = combined.indexedMeshData;
+		geometry.vertex.reserve(static_cast<size_t>(vertexCount));
+		geometry.index.reserve(static_cast<size_t>(indexCount));
 		for (unsigned int meshIndex = 0; meshIndex < scene->mNumMeshes; ++meshIndex) {
 			const aiMesh* mesh = scene->mMeshes[meshIndex];
-			const uint32_t baseVertex = static_cast<uint32_t>(combined.vertices.size());
+			// 追加前の頂点数が、このメッシュの先頭頂点の番号になる。
+			const uint32_t baseVertex = static_cast<uint32_t>(geometry.vertex.size());
 			for (unsigned int vertexIndex = 0; vertexIndex < mesh->mNumVertices; ++vertexIndex) {
 				MeshVertexData vertex;
 				const aiVector3D& position = mesh->mVertices[vertexIndex];
@@ -286,13 +296,13 @@ namespace {
 					const aiVector3D& normal = mesh->mNormals[vertexIndex];
 					vertex.normal = { normal.x, normal.y, normal.z };
 				}
-				combined.vertices.push_back(vertex);
+				geometry.vertex.push_back(vertex);
 			}
 			for (unsigned int faceIndex = 0; faceIndex < mesh->mNumFaces; ++faceIndex) {
 				const aiFace& face = mesh->mFaces[faceIndex];
 				if (face.mNumIndices != 3) continue;
 				for (unsigned int corner = 0; corner < 3; ++corner) {
-					combined.indices.push_back(baseVertex + face.mIndices[corner]);
+					geometry.index.push_back(baseVertex + face.mIndices[corner]);
 				}
 			}
 
@@ -466,6 +476,7 @@ bool AssimpModelLoader::LoadModelData(const std::string& filePath, ModelData& mo
 
 	QFE_LOG(std::format("Model Load Success: {}", filePath));
 	if (isGlb) {
+		// アニメーションでは再生時にノードの姿勢を計算するため、階層を残してシーンの所有者も保持する。
 		if (scene->HasAnimations()) {
 			auto asset = std::make_shared<AnimatedGlbScene>();
 			asset->scene = scene;
@@ -491,9 +502,11 @@ bool AssimpModelLoader::LoadModelData(const std::string& filePath, ModelData& mo
 		QFE_LOG(std::format("ColorChannel: {}", mesh->GetNumColorChannels()));
 		QFE_LOG(std::format("NumUVComponents for channel 0: {}", mesh->mNumUVComponents[0]));
 
-		// 1) 元頂点配列を作る（mesh->mNumVertices 個）
-		std::vector<MeshVertexData> tempVertices;
-		tempVertices.reserve(mesh->mNumVertices);
+		// メッシュごとに頂点を元の順序で格納し、Assimp の頂点番号をそのまま使えるようにする。
+		MeshData meshData;
+		QFE::MATH::IndexedMeshData& geometry = meshData.indexedMeshData;
+		geometry.vertex.reserve(mesh->mNumVertices);
+		geometry.index.reserve(static_cast<size_t>(mesh->mNumFaces) * 3);
 		for (unsigned int i = 0; i < mesh->mNumVertices; ++i) {
 			MeshVertexData vtx;
 			vtx.position.x = mesh->mVertices[i].x;
@@ -517,29 +530,20 @@ bool AssimpModelLoader::LoadModelData(const std::string& filePath, ModelData& mo
 				vtx.normal.y = 0.0f;
 				vtx.normal.z = 1.0f;
 			}
-			tempVertices.push_back(vtx);
+			geometry.vertex.push_back(vtx);
 		}
 
-		// 2) MeshData を頂点数とインデックス数で初期化
-		MeshData meshData(mesh->mNumVertices, mesh->mNumFaces * 3);
-
-		// 3) tempVertices を meshData.vertices にコピー
-		{
-			auto& dst = meshData.vertices.GetInternalVector();
-			dst = std::move(tempVertices); // 所有権を移す（コピーでも可）
-		}
-
-		// 4) faces からインデックス配列を作成（Assimp の face.mIndices をそのまま使用）
+		// 三角形の頂点順を保ち、共有頂点は複製せずインデックスで参照する。
 		for (unsigned int i = 0; i < mesh->mNumFaces; ++i) {
 			const aiFace& face = mesh->mFaces[i];
 			if (face.mNumIndices == 3) {
-				meshData.indices.push_back(static_cast<uint32_t>(face.mIndices[0]));
-				meshData.indices.push_back(static_cast<uint32_t>(face.mIndices[1]));
-				meshData.indices.push_back(static_cast<uint32_t>(face.mIndices[2]));
+				geometry.index.push_back(static_cast<uint32_t>(face.mIndices[0]));
+				geometry.index.push_back(static_cast<uint32_t>(face.mIndices[1]));
+				geometry.index.push_back(static_cast<uint32_t>(face.mIndices[2]));
 			}
 		}
 
-		// 5) マテリアルの読み込み（既存コード）
+		// マテリアルは形状データと分けてメッシュ単位で保持する。
 		if (scene->HasMaterials() && mesh->mMaterialIndex < scene->mNumMaterials) {
 			aiMaterial* material = scene->mMaterials[mesh->mMaterialIndex];
 			aiString texPath;
