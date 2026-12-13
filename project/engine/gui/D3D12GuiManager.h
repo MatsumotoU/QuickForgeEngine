@@ -30,7 +30,6 @@ namespace QFE::GUI {
 		void Update() override;
 		/// @brief 描画前処理
 		void PreDraw() override;
-
 		/// @brief 描画後処理
 		void PostDraw() override;
 		/// @brief 終了処理

@@ -40,7 +40,6 @@ namespace QFE::FRAMEWORK{
 
 		// エンジンが読み込んでるアセット
 		std::unordered_map<std::string, QFE::GRAPHIC::TextureHandle> imageMap_;
-		// 2D 用シェーダーにキューブマップが渡らないよう、検索先を分ける。
 		std::unordered_map<std::string, QFE::GRAPHIC::TextureHandle> skyBoxImageMap_;
 		std::unordered_map<std::string, QFE::GRAPHIC::MeshHandle> meshMap_;
 

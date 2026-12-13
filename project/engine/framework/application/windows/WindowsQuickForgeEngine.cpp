@@ -170,10 +170,10 @@ QFE::SCENE::ISceneManager* QFE::FRAMEWORK::WindowsQuickForgeEngine::GetSceneInte
 }
 
 const QFE::GRAPHIC::TextureHandle QFE::FRAMEWORK::WindowsQuickForgeEngine::GetImage(const std::string& imageName) const {
-	if (imageMap_.contains(imageName)) {
-		return imageMap_.at(imageName);
-	}
-	return QFE::GRAPHIC::TextureHandle::Invalid;
+	// シーン内の images/... も LoadAsset が登録したファイル名で検索する。
+	const auto name = imageName.substr(imageName.find_last_of("/\\") + 1);
+	const auto found = imageMap_.find(name);
+	return found == imageMap_.end() ? QFE::GRAPHIC::TextureHandle::Invalid : found->second;
 }
 
 QFE::GRAPHIC::TextureHandle QFE::FRAMEWORK::WindowsQuickForgeEngine::GetSkyBoxImage(const std::string& imageName) const {

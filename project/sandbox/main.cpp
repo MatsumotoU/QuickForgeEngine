@@ -1,7 +1,10 @@
 #define NOMINMAX
 #include <Windows.h>
+#include <filesystem>
 
 #include "framework/application/windows/WindowsQuickForgeEngine.h"
+#include "core/timer/FPSCounter.h"
+#include "framework/application/built-in/InputFramework.h"
 #include "framework/application/built-in/RenderingFramework.h"
 
 #ifdef USE_IMGUI
@@ -21,38 +24,102 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 
 		windowsQFE.SetUp(config);
 
-		QFE::SCENE::SceneHandle sceneHandle =
-			windowsQFE.GetSceneInterface()->LoadScene("resource/TitleScene.scene");
+		// アセットの自動探索と違い、LoadScene にはシーンファイルまでのパスが必要。
+		const auto sceneDirectory = std::filesystem::path(config.resourceRootDirectoryPath_) / "slime-shot/assets/scenes";
+		const auto sceneHandle = windowsQFE.GetSceneInterface()->LoadScene((sceneDirectory / "MainGameScene.scene").string());
+		const auto titleSceneHandle = windowsQFE.GetSceneInterface()->LoadScene((sceneDirectory / "TitleScene.scene").string());
 
 		QFE::GRAPHIC::IGraphicEngine* graphicEngine = windowsQFE.GetGraphicInterface();
 
-		QFE::MATH::CameraData debugCamera;
-		debugCamera.transform.Reset();
+		QFE::GRAPHIC::RenderTargetHandle offscreen = graphicEngine->CreateOffscreen(1280, 720);
+		QFE::GRAPHIC::RenderTargetHandle titleOffscreen = graphicEngine->CreateOffscreen(1280, 720);
+
+		QFE::GRAPHIC::MeshHandle mesh = windowsQFE.GetMesh("Primitive/Box");
+
+		QFE::MATH::EulerTransform offTransform;
+		offTransform.Reset();
+
+		QFE::MATH::EulerTransform titleOffTransform;
+		titleOffTransform.Reset();
+
+		// 回転中も二つの箱が重ならないように左右へ分ける。
+		offTransform.translate.x = -1.35f;
+		titleOffTransform.translate.x = 1.35f;
+		offTransform.scale = titleOffTransform.scale = { 1.6f, 1.6f, 1.6f };
 
 		// 深度値を生成
 		QFE::GRAPHIC::DepthStencilHandle depth = graphicEngine->CreateDepthStencilBuffer(config.wakeUpWindowWidth_, config.wakeUpWindowHeight_);
 
+		QFE::GRAPHIC::DepthStencilHandle titleDepth = graphicEngine->CreateDepthStencilBuffer(config.wakeUpWindowWidth_, config.wakeUpWindowHeight_);
+
+		QFE::GRAPHIC::DepthStencilHandle main = graphicEngine->CreateDepthStencilBuffer(config.wakeUpWindowWidth_, config.wakeUpWindowHeight_);
+
+		QFE::FPSCounter frameTimer;
+		frameTimer.Reset();
 		while (windowsQFE.ProcessWindowMessages()) {
+			frameTimer.FrameStart();
 			windowsQFE.StartFrame();
 
+			// タイトルと同時に描画していても、操作を受け付けるのはゲーム側だけ。
+			QFE::FRAMEWORK::UpdateInputMovement(&windowsQFE, sceneHandle, frameTimer.GetDeltaTime());
 			windowsQFE.PreDraw();
 
+			QFE::FRAMEWORK::DrawScene(
+				&windowsQFE, sceneHandle,
+				offscreen,
+				depth);
+			QFE::FRAMEWORK::DrawScene(
+				&windowsQFE, titleSceneHandle,
+				titleOffscreen,
+				titleDepth);
+
 #ifdef USE_IMGUI
-			ImGui::Begin("DebugCamera");
+			ImGui::Begin("game");
+			// 片方だけ読み込みに失敗した場合も、もう片方の描画は続ける。
+			if (sceneHandle == QFE::SCENE::SceneHandle::Invalid) {
+				ImGui::Text("Failed to load MainGameScene.scene");
+			}
+			ImGui::DragFloat3("translate", &offTransform.translate.x, 0.1f);
+			ImGui::DragFloat3("rotate", &offTransform.rotate.x, 0.1f);
+			ImGui::DragFloat3("scale", &offTransform.scale.x, 0.1f);
+			ImGui::End();
 
-			ImGui::DragFloat3("pos", &debugCamera.transform.translate.x,0.1f);
-			ImGui::DragFloat3("rotate", &debugCamera.transform.rotate.x, 0.1f);
-
+			ImGui::Begin("title");
+			if (titleSceneHandle == QFE::SCENE::SceneHandle::Invalid) {
+				ImGui::Text("Failed to load TitleScene.scene");
+			}
+			ImGui::DragFloat3("translate", &titleOffTransform.translate.x, 0.1f);
+			ImGui::DragFloat3("rotate", &titleOffTransform.rotate.x, 0.1f);
+			ImGui::DragFloat3("scale", &titleOffTransform.scale.x, 0.1f);
 			ImGui::End();
 #endif
+			offTransform.rotate.y += 0.02f;
+			titleOffTransform.rotate.y -= 0.02f;
 
+			QFE::MATH::CameraData cameraData;
+			cameraData.transform.translate.z = -10.0f;
+			graphicEngine->SetCamera(cameraData);
+			// タイトルの真上からの照明を引き継ぐと、箱の側面に貼った映像が暗くなる。
+			graphicEngine->SetDirectionalLight({ 0.0f, 0.0f, 1.0f }, { 1.0f, 1.0f, 1.0f, 1.0f }, 1.0f);
 
-			QFE::FRAMEWORK::DrawScene(
-				&windowsQFE, sceneHandle, debugCamera,
-				QFE::GRAPHIC::RenderTargetHandle::SwapChain, 
-				depth);
+			graphicEngine->SetRenderTarget(
+				QFE::GRAPHIC::RenderTargetHandle::SwapChain,
+				main);
+
+			graphicEngine->DrawMesh3D(
+				mesh, offTransform, { 1.0f,1.0f,1.0f,1.0f },
+				graphicEngine->GetRenderTargetTexture(offscreen),
+				QFE::MATH::EulerTransform::MakeIdentity());
+
+			graphicEngine->DrawMesh3D(
+				mesh, titleOffTransform, { 1.0f,1.0f,1.0f,1.0f },
+				graphicEngine->GetRenderTargetTexture(titleOffscreen),
+				QFE::MATH::EulerTransform::MakeIdentity());
 
 			windowsQFE.PostDraw();
+			// 入力の終了処理まで含めた経過時間を次の移動量に使う。
+			windowsQFE.EndFrame();
+			frameTimer.FrameEnd();
 		}
 
 		windowsQFE.Finalize();

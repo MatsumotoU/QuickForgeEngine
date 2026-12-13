@@ -324,7 +324,7 @@ D3D12GuiRenderResources QFE::GRAPHIC::D3D12GraphicEngine::AllocateGuiRenderResou
 }
 
 RenderTargetHandle QFE::GRAPHIC::D3D12GraphicEngine::CreateOffscreen(uint32_t width, uint32_t height) {
-	return renderPass_->CreateOffscreenRenderTarget(width, height, DXGI_FORMAT_R8G8B8A8_UNORM);
+	return renderPass_->CreateOffscreenRenderTarget(width, height, DXGI_FORMAT_R8G8B8A8_UNORM_SRGB);
 }
 
 DepthStencilHandle QFE::GRAPHIC::D3D12GraphicEngine::CreateDepthStencilBuffer(uint32_t width, uint32_t height) {
