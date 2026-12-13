@@ -30,6 +30,7 @@ namespace QFE::FRAMEWORK{
 		QFE::SCENE::ISceneManager* GetSceneInterface() override;
 
 		const QFE::GRAPHIC::TextureHandle GetImage(const std::string& imageName) const override;
+		QFE::GRAPHIC::TextureHandle GetSkyBoxImage(const std::string& imageName) const override;
 		const QFE::GRAPHIC::MeshHandle GetMesh(const std::string& meshName) const override;
 
 	private:
@@ -39,6 +40,8 @@ namespace QFE::FRAMEWORK{
 
 		// エンジンが読み込んでるアセット
 		std::unordered_map<std::string, QFE::GRAPHIC::TextureHandle> imageMap_;
+		// 2D 用シェーダーにキューブマップが渡らないよう、検索先を分ける。
+		std::unordered_map<std::string, QFE::GRAPHIC::TextureHandle> skyBoxImageMap_;
 		std::unordered_map<std::string, QFE::GRAPHIC::MeshHandle> meshMap_;
 
 		// エンジンの機能たち

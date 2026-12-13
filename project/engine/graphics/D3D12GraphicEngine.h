@@ -90,27 +90,34 @@ namespace QFE::GRAPHIC {
 
 		// * ロード関数たち * //
 		/// @brief テクスチャをファイルからGPUへアップロードする関数
-		TextureHandle LoadTextureFromFile(const std::filesystem::path& texturePath) override;
+		TextureHandle LoadTextureFromFile(const std::filesystem::path& texturePath, bool* isCubeMap = nullptr) override;
 		/// @brief Core のメッシュデータを使って頂点とインデックスを GPU へ登録します。
 		MeshHandle RegisterIndexedMesh(const std::string& meshName,
 			const QFE::MATH::IndexedMeshData& meshData) override;
+		/// @brief レンダーターゲットのテクスチャを取得します。
+		/// @param renderTarget テクスチャを取得するレンダーターゲット。
+		/// @return レンダーターゲットに関連付けられたテクスチャのハンドル。
+		TextureHandle GetRenderTargetTexture(RenderTargetHandle renderTarget);
 
 		//* 描画用関数 *//
 		/// @brief これから先の描画指令がどこに対して行うかを決める関数,再度変更があるまで変更を保持します.設定されていない場合Swapchainに書きこまれます
 		void SetRenderTarget(RenderTargetHandle target, DepthStencilHandle depth) override;
-		/// @brief これから先の描画指令がどのカメラから見ての事なのかを設定します.再度変更があるまで変更を保持します.設定されていない場合単位行列として書きこまれます
-		void SetCamera(
-			const QFE::MATH::EulerTransform& transform, float width, float height,
-			float fov, float nearClip, float farClip) override;
+		/// @brief 姿勢と投影条件をまとめて反映し、次のカメラ設定まで使用する。
+		void SetCamera(const QFE::MATH::CameraData& camera) override;
 		/// @brief これから先の描画指令が受けるライトの方向を設定します.ないなら真上当てられる.
 		void SetDirectionalLight(
 			const QFE::MATH::Vector3& dir, const QFE::MATH::Vector4& color, float intensity) override;
+		/// @brief 3Dモデルの環境反射に使用するキューブマップを切り替える。
+		void SetSkyBox(TextureHandle skyBox) override;
 
+		/// @brief スカイボックスの描画
+		void DrawSkyBox() override;
 		/// @brief BuiltInシェーダで3Dメッシュを描画します,事前にカメラや照明、描画先の設定をしてください
 		void DrawMesh3D(
 			MeshHandle mesh, const QFE::MATH::EulerTransform& transform,
-			const QFE::MATH::Vector4& color, TextureHandle texture
-			, const QFE::MATH::EulerTransform& uvTransform, bool isPerspective = true) override;
+			const QFE::MATH::Vector4& color, TextureHandle texture,
+			const QFE::MATH::EulerTransform& uvTransform, bool isPerspective = true,
+			float metallic = 0.0f, float smoothness = 0.0f) override;
 		/// @brief BuiltInシェーダーでスプライトを表示します,カメラと描画先の設定をしてください
 		void DrawSprite2D(
 			TextureHandle texture, const QFE::MATH::EulerTransform& transform, 

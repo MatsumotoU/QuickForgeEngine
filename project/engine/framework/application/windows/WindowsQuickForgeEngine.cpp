@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <cctype>
 #include <numeric>
 #include <stdexcept>
 
@@ -174,6 +176,14 @@ const QFE::GRAPHIC::TextureHandle QFE::FRAMEWORK::WindowsQuickForgeEngine::GetIm
 	return QFE::GRAPHIC::TextureHandle::Invalid;
 }
 
+QFE::GRAPHIC::TextureHandle QFE::FRAMEWORK::WindowsQuickForgeEngine::GetSkyBoxImage(const std::string& imageName) const {
+	// SkyBoxComponent の相対パスも、登録時と同じファイル名に揃える。
+	const std::string::size_type separator = imageName.find_last_of("/\\");
+	const std::string name = separator == std::string::npos ? imageName : imageName.substr(separator + 1);
+	const std::unordered_map<std::string, QFE::GRAPHIC::TextureHandle>::const_iterator found = skyBoxImageMap_.find(name);
+	return found == skyBoxImageMap_.end() ? QFE::GRAPHIC::TextureHandle::Invalid : found->second;
+}
+
 const QFE::GRAPHIC::MeshHandle QFE::FRAMEWORK::WindowsQuickForgeEngine::GetMesh(const std::string& meshName) const {
 	if (meshMap_.contains(meshName)) {
 		return meshMap_.at(meshName);
@@ -206,11 +216,17 @@ void QFE::FRAMEWORK::WindowsQuickForgeEngine::LoadAsset(const std::filesystem::p
 		// ファイルのパスを確保
 		const std::filesystem::path& path = entry.path();
 
-		// 画像を読み込み
-		if (path.extension().string() == ".png") {
-			// 上書き
-			imageMap_[path.filename().string()] =
-				graphicEngine_->LoadTextureFromFile(path);
+		// DDS には通常の2D画像もあるため、読み込み時に判定した種類で登録先を決める。
+		std::string extension = path.extension().string();
+		std::transform(extension.begin(), extension.end(), extension.begin(),
+			[](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+		if (extension == ".png" || extension == ".dds") {
+			bool isCubeMap = false;
+			const QFE::GRAPHIC::TextureHandle texture = graphicEngine_->LoadTextureFromFile(path, &isCubeMap);
+			if (texture != QFE::GRAPHIC::TextureHandle::Invalid) {
+				(isCubeMap ? skyBoxImageMap_ : imageMap_)[path.filename().string()] = texture;
+			}
+			continue;
 		}
 
 		// モデルの読み込み

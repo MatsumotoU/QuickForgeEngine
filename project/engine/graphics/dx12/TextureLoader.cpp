@@ -51,14 +51,19 @@ void TextureLoader::Finalize() {
 	CoUninitialize();
 }
 
-DirectXResourceHandle TextureLoader::LoadTexture(const std::string& filePath) {
+DirectXResourceHandle TextureLoader::LoadTexture(const std::string& filePath, bool* isCubeMap) {
 	QFE_LOG(std::format("TextureLoader: LoadPath {}", filePath));
-	const auto normalized = Utf8Path(filePath).lexically_normal().generic_u8string();
+	const std::u8string normalized = Utf8Path(filePath).lexically_normal().generic_u8string();
 	std::string fileName(reinterpret_cast<const char*>(normalized.data()), normalized.size());
 
 	// 既に読み込み済みのファイルかどうかチェック（キーは一貫して fileName を使う）
 	if (textureDataMap_.contains(fileName)) {
-		DirectXResourceHandle existingHandle = textureDataMap_[fileName].resourceHandle;
+		// 再読み込みでも初回と同じマップに登録できるよう画像の種類を返す。
+		const ImageData& cached = textureDataMap_.at(fileName);
+		if (isCubeMap) {
+			*isCubeMap = cached.scratchImage.GetMetadata().IsCubemap();
+		}
+		const DirectXResourceHandle existingHandle = cached.resourceHandle;
 		QFE_LOG(
 			std::format("TextureLoader: Texture '{}' already loaded, returning existing handle {}",
 			filePath, static_cast<uint32_t>(existingHandle)));
@@ -68,11 +73,16 @@ DirectXResourceHandle TextureLoader::LoadTexture(const std::string& filePath) {
 	// ファイルからScratchImageをロードする
 	DirectX::ScratchImage scratchImage = LoadScratchImageFromFile(filePath);
 
-	// DDSかそれ以外かでSRVの形を判定
-	D3D12_SRV_DIMENSION dimension = D3D12_SRV_DIMENSION_TEXTURE2D;
-	if (IsDds(filePath)) {
-		dimension = D3D12_SRV_DIMENSION_TEXTURECUBE;
+	// 2D と単一のキューブマップだけを対応する SRV で公開する。
+	const DirectX::TexMetadata& metadata = scratchImage.GetMetadata();
+	const bool cube = metadata.IsCubemap();
+	if (isCubeMap) {
+		*isCubeMap = cube;
 	}
+	if (metadata.dimension != DirectX::TEX_DIMENSION_TEXTURE2D || metadata.arraySize != (cube ? 6u : 1u)) {
+		return DirectXResourceHandle::Invalid;
+	}
+	const D3D12_SRV_DIMENSION dimension = cube ? D3D12_SRV_DIMENSION_TEXTURECUBE : D3D12_SRV_DIMENSION_TEXTURE2D;
 
 	// 内部でリソース作成、SRV作成、アップロード、マップ保存
 	return CreateTextureFromScratchImage(std::move(scratchImage), fileName, dimension);
@@ -132,6 +142,11 @@ DirectX::ScratchImage QFE::GRAPHIC::TextureLoader::LoadScratchImageFromFile(cons
 	if (IsDds(filePath)) {
 		QFE_LOG(std::format("TextureLoader: Loading DDS file '{}'", filePath));
 		hr = DirectX::LoadFromDDSFile(filePathW.c_str(), DirectX::DDS_FLAGS_NONE, nullptr, image);
+		// 自動探索中に壊れた DDS があっても他の画像は読み込めるようにする。
+		if (FAILED(hr)) {
+			QFE_LOG(std::format("TextureLoader: Failed to load DDS '{}'", filePath));
+			return {};
+		}
 	} else {
 		QFE_LOG(std::format("TextureLoader: Loading WIC file '{}'", filePath));
 		hr = DirectX::LoadFromWICFile(filePathW.c_str(), DirectX::WIC_FLAGS_FORCE_SRGB, nullptr, image);
@@ -159,9 +174,8 @@ DirectX::ScratchImage QFE::GRAPHIC::TextureLoader::LoadScratchImageFromFile(cons
 		}
 		assert(SUCCEEDED(hr));
 	} else {
-		// 1x1のテクスチャはそのまま
-		hr = finalImage.InitializeFromImage(*image.GetImage(0, 0, 0));
-		assert(SUCCEEDED(hr));
+		// 1x1 のキューブマップでも全6面とメタデータを維持する。
+		finalImage = std::move(image);
 	}
 
 	return finalImage; // 読み込み・加工が済んだScratchImageをそのまま返す
@@ -203,8 +217,13 @@ bool QFE::GRAPHIC::TextureLoader::CreateShaderResourceView(
 	D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
 	srvDesc.Format = metadata.format;
 	srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-	srvDesc.ViewDimension = texture;// 2Dテクスチャとして設定
-	srvDesc.Texture2D.MipLevels = static_cast<UINT>(metadata.mipLevels);
+	srvDesc.ViewDimension = texture;
+	// ビューの種類に対応する共用体メンバーにミップ数を設定する。
+	if (texture == D3D12_SRV_DIMENSION_TEXTURECUBE) {
+		srvDesc.TextureCube.MipLevels = static_cast<UINT>(metadata.mipLevels);
+	} else {
+		srvDesc.Texture2D.MipLevels = static_cast<UINT>(metadata.mipLevels);
+	}
 	// SRVの作成
 	return initializeInfo_.createShaderResourceViewFunc(resourceHandle, srvDesc);
 }

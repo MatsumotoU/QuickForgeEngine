@@ -1,0 +1,440 @@
+{
+  "entities": [
+    {
+      "components": {
+        "CameraComponent": {
+          "aspectRatio_": 1.7777777910232544,
+          "bottom_": 0.0,
+          "farZ_": 1000.0,
+          "fovY_": 0.44999998807907104,
+          "isMainCamera": true,
+          "left_": 0.0,
+          "nearZ_": 0.10000000149011612,
+          "right_": 1280.0,
+          "top_": 720.0,
+          "transform": {
+            "rotate": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0,
+              "z": 1.0
+            },
+            "translate": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0
+            }
+          }
+        },
+        "ObjectInfoComponent": {
+          "hierarchyGroup": "",
+          "name": "Camera",
+          "uuid": "50c5ce5d-bb77-4370-bc99-9c4cef5ab06a"
+        },
+        "TransformComponent": {
+          "transform": {
+            "rotate": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0,
+              "z": 1.0
+            },
+            "translate": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": -5.0
+            }
+          }
+        }
+      },
+      "id": 0
+    },
+    {
+      "components": {
+        "DirectionalLightComponent": {
+          "direction": {
+            "x": 0.0,
+            "y": -1.0,
+            "z": 0.0
+          },
+          "intensity": 1.0
+        },
+        "ObjectInfoComponent": {
+          "hierarchyGroup": "",
+          "name": "MainDirectionalLight",
+          "uuid": "842016ca-a665-42f2-a471-2e1ebe0cbca3"
+        },
+        "TransformComponent": {
+          "transform": {
+            "rotate": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0,
+              "z": 1.0
+            },
+            "translate": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      "id": 1
+    },
+    {
+      "id": 2,
+      "components": {
+        "ObjectInfoComponent": {
+          "hierarchyGroup": "",
+          "uuid": "71d1b1ed-6dd7-478d-b899-0ab65f702710",
+          "tags": [
+            "Default"
+          ],
+          "name": "TemporaryTitle"
+        },
+        "TransformComponent": {
+          "transform": {
+            "translate": {
+              "x": 640.0,
+              "z": 0.0,
+              "y": 300.0
+            },
+            "scale": {
+              "x": 800.0,
+              "z": 1.0,
+              "y": 200.0
+            },
+            "rotate": {
+              "x": 0.0,
+              "z": 0.0,
+              "y": 0.0
+            }
+          }
+        },
+        "MaterialComponent": {
+          "albedoColor": {
+            "w": 1.0,
+            "x": 1.0,
+            "z": 1.0,
+            "y": 1.0
+          },
+          "smoothness": 0.0,
+          "metallic": 0.0
+        },
+        "SpriteRenderComponent": {
+          "textureName": "images/title-placeholder.png",
+          "visible": true,
+          "drawOrder": 0
+        },
+        "TitleMenuComponent": {
+          "upActionName": "MenuUp",
+          "downActionName": "MenuDown",
+          "confirmActionName": "MenuConfirm",
+          "cancelActionName": "MenuCancel"
+        },
+        "SceneChangeComponent": {
+          "request": false,
+          "sceneNames": [
+            "MainGameScene.scene"
+          ],
+          "nextSceneNumber": 0
+        }
+      }
+    },
+    {
+      "components": {
+        "SpriteRenderComponent": {
+          "textureName": "images/title-start.png",
+          "drawOrder": 1,
+          "visible": true
+        },
+        "MaterialComponent": {
+          "albedoColor": {
+            "w": 1.0,
+            "y": 1.0,
+            "x": 1.0,
+            "z": 1.0
+          },
+          "smoothness": 0.0,
+          "metallic": 0.0
+        },
+        "ObjectInfoComponent": {
+          "hierarchyGroup": "",
+          "name": "TitleStart",
+          "uuid": "afc346a1-6d0c-4fff-adcc-1a3083e26e56",
+          "tags": [
+            "Default"
+          ]
+        },
+        "TransformComponent": {
+          "transform": {
+            "scale": {
+              "y": 62.5,
+              "x": 500.0,
+              "z": 1.0
+            },
+            "translate": {
+              "y": 420.0,
+              "x": 640.0,
+              "z": 0.0
+            },
+            "rotate": {
+              "y": 0.0,
+              "x": 0.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      "id": 3
+    },
+    {
+      "components": {
+        "SpriteRenderComponent": {
+          "textureName": "images/title-settings.png",
+          "drawOrder": 1,
+          "visible": true
+        },
+        "MaterialComponent": {
+          "albedoColor": {
+            "w": 1.0,
+            "y": 1.0,
+            "x": 1.0,
+            "z": 1.0
+          },
+          "smoothness": 0.0,
+          "metallic": 0.0
+        },
+        "ObjectInfoComponent": {
+          "hierarchyGroup": "",
+          "name": "TitleSettings",
+          "uuid": "d09c42bc-e5f5-4bfb-adeb-e3e4b7a7039e",
+          "tags": [
+            "Default"
+          ]
+        },
+        "TransformComponent": {
+          "transform": {
+            "scale": {
+              "y": 62.5,
+              "x": 500.0,
+              "z": 1.0
+            },
+            "translate": {
+              "y": 485.0,
+              "x": 640.0,
+              "z": 0.0
+            },
+            "rotate": {
+              "y": 0.0,
+              "x": 0.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      "id": 4
+    },
+    {
+      "components": {
+        "SpriteRenderComponent": {
+          "textureName": "images/title-volume-10.png",
+          "drawOrder": 1,
+          "visible": true
+        },
+        "MaterialComponent": {
+          "albedoColor": {
+            "w": 1.0,
+            "y": 1.0,
+            "x": 1.0,
+            "z": 1.0
+          },
+          "smoothness": 0.0,
+          "metallic": 0.0
+        },
+        "ObjectInfoComponent": {
+          "hierarchyGroup": "",
+          "name": "TitleVolume",
+          "uuid": "3634345c-a909-4995-bb1d-d518c6cac990",
+          "tags": [
+            "Default"
+          ]
+        },
+        "TransformComponent": {
+          "transform": {
+            "scale": {
+              "y": 62.5,
+              "x": 500.0,
+              "z": 1.0
+            },
+            "translate": {
+              "y": 465.0,
+              "x": 640.0,
+              "z": 0.0
+            },
+            "rotate": {
+              "y": 0.0,
+              "x": 0.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      "id": 5
+    },
+    {
+      "id": 6,
+      "components": {
+        "TransformComponent": {
+          "transform": {
+            "scale": {
+              "x": 720.0,
+              "z": 1.0,
+              "y": 57.6
+            },
+            "rotate": {
+              "x": 0.0,
+              "z": 0.0,
+              "y": 0.0
+            },
+            "translate": {
+              "x": 640.0,
+              "z": 0.0,
+              "y": 640.0
+            }
+          }
+        },
+        "MaterialComponent": {
+          "metallic": 0.0,
+          "smoothness": 0.0,
+          "albedoColor": {
+            "x": 1.0,
+            "z": 1.0,
+            "w": 1.0,
+            "y": 1.0
+          }
+        },
+        "SpriteRenderComponent": {
+          "drawOrder": 1,
+          "visible": true,
+          "textureName": "images/title-help.png"
+        },
+        "ObjectInfoComponent": {
+          "tags": [
+            "Default"
+          ],
+          "hierarchyGroup": "",
+          "name": "TitleHelp",
+          "uuid": "6bc13e6e-7070-4b40-9171-a0fd80dcc9e8"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "components": {
+        "TransformComponent": {
+          "transform": {
+            "scale": {
+              "x": 720.0,
+              "z": 1.0,
+              "y": 57.6
+            },
+            "rotate": {
+              "x": 0.0,
+              "z": 0.0,
+              "y": 0.0
+            },
+            "translate": {
+              "x": 640.0,
+              "z": 0.0,
+              "y": 610.0
+            }
+          }
+        },
+        "MaterialComponent": {
+          "metallic": 0.0,
+          "smoothness": 0.0,
+          "albedoColor": {
+            "x": 1.0,
+            "z": 1.0,
+            "w": 1.0,
+            "y": 1.0
+          }
+        },
+        "SpriteRenderComponent": {
+          "drawOrder": 1,
+          "visible": true,
+          "textureName": "images/title-volume-help.png"
+        },
+        "ObjectInfoComponent": {
+          "tags": [
+            "Default"
+          ],
+          "hierarchyGroup": "",
+          "name": "TitleVolumeHelp",
+          "uuid": "ac1bf30d-3099-448a-82e3-5829da7a378f"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "components": {
+        "MaterialComponent": {
+          "metallic": 0.0,
+          "smoothness": 0.0,
+          "albedoColor": {
+            "x": 1.0,
+            "w": 1.0,
+            "y": 1.0,
+            "z": 1.0
+          }
+        },
+        "TransformComponent": {
+          "transform": {
+            "scale": {
+              "x": 500.0,
+              "y": 62.5,
+              "z": 1.0
+            },
+            "rotate": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "translate": {
+              "x": 640.0,
+              "y": 550.0,
+              "z": 0.0
+            }
+          }
+        },
+        "SpriteRenderComponent": {
+          "drawOrder": 1,
+          "visible": false,
+          "textureName": "images/title-quit.png"
+        },
+        "ObjectInfoComponent": {
+          "uuid": "4b09d098-524e-436d-b913-427d556b3b47",
+          "tags": [
+            "Default"
+          ],
+          "hierarchyGroup": "Menu",
+          "name": "TitleQuit"
+        }
+      }
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 #pragma once
 #include <d3d12.h>
 
+#include "core/graphic/data/CameraData.h"
 #include "math/transform/Transform.h"
 #include "graphics/dx12/GraphicEngineHandleTypes.h"
 
@@ -30,20 +31,23 @@ namespace QFE::GRAPHIC {
 		/// @brief 終了処理
 		void Finalize();
 
-		/// @brief カメラを設定します
-		void SetCurrentCamera(
-			const QFE::MATH::EulerTransform& transform,
-			float fov, float width, float height, float nearClip, float farClip);
+		/// @brief 姿勢と投影条件をまとめて反映し、次のカメラ設定まで使用する。
+		void SetCurrentCamera(const QFE::MATH::CameraData& camera);
 		/// @brief ライトの方向を設定します
 		void SetCurrentDirectionalLight(
 			const QFE::MATH::Vector3& dir, const QFE::MATH::Vector4& color, float intensity);
+		/// @brief 以降の3D描画で使うキューブマップを設定する。Invalid で黒の既定値に戻す。
+		void SetCurrentCubeMap(TextureHandle cubeMap);
+		/// @brief カメラを中心にして、設定済みのキューブマップを背景に描く。
+		void DrawSkyBox();
 		/// @brief 後にやる描画先を設定 
-		void SetRenderTarget(RenderTargetHandle renderTarget,DepthStencilHandle depthStencile);
+		void SetRenderTarget(RenderTargetHandle renderTarget, DepthStencilHandle depthStencil);
 
 		/// @brief 基本的な3D描画をします
 		void DrawMesh3D(MeshHandle mesh, const QFE::MATH::EulerTransform& transform,
 			const QFE::MATH::Vector4& color, TextureHandle texture,
-			const QFE::MATH::EulerTransform& uvTransform,bool isPerspective = true);
+			const QFE::MATH::EulerTransform& uvTransform, bool isPerspective = true,
+			float metallic = 0.0f, float smoothness = 0.0f);
 		/// @brief 基本的な2D描画をします
 		void DrawMesh2D(TextureHandle texture,const QFE::MATH::EulerTransform& transform,
 			const QFE::MATH::Vector4& color, const QFE::MATH::EulerTransform& uvTransform,
@@ -71,8 +75,10 @@ namespace QFE::GRAPHIC {
 		QFE::MATH::Vector4 currentDirectionalLightColor_;
 		float currentIntensity_;
 
-		// キューブが残ってる
+		// 未指定時は DrawMesh3D で黒のキューブマップを割り当てる。
 		TextureHandle currentCubeTexture_ = TextureHandle::Invalid;
+		MeshHandle skyBoxMesh_ = MeshHandle::Invalid;
+		bool hasDepth_ = false;
 
 		// スプライト用のメッシュ
 		MeshHandle spriteBasicMesh_ = MeshHandle::Invalid;

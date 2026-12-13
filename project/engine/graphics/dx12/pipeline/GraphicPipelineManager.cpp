@@ -99,17 +99,8 @@ PSOHandle QFE::GRAPHIC::GraphicPipelineManager::GeneratePipelineStateObject(
 	const D3D12_BLEND_DESC& blendDesc, const D3D12_DEPTH_STENCIL_DESC& depthStencilDesc,
 	DXGI_FORMAT renderTargetFormat) {
 
-	// PSOの一意性を保証するためのキーを生成
-	std::string key = std::format("{}{}{}{}{}{}{}{}",
-		static_cast<uint32_t>(shaderHandle), static_cast<uint32_t>(topologyType),
-		static_cast<uint32_t>(rasterizerDesc.CullMode), static_cast<uint32_t>(rasterizerDesc.FillMode),
-		static_cast<uint32_t>(blendDesc.AlphaToCoverageEnable), static_cast<uint32_t>(depthStencilDesc.DepthEnable),
-		static_cast<uint32_t>(depthStencilDesc.StencilEnable), static_cast<uint32_t>(renderTargetFormat));
-	// すでに同じPSOが存在する場合は、既存のハンドルを返す
-	if (pipelineStateObjectNameToKeyMap_.find(key) != pipelineStateObjectNameToKeyMap_.end()) {
-		return static_cast<PSOHandle>(pipelineStateObjectNameToKeyMap_[key]);
-	}
-
+	// 組み込み PSO は BuiltInPSOs_ で再利用する。深度比較やブレンドが異なる設定を
+	// 一部のフラグだけで同一視すると、空にもモデル用の LESS が使われてしまう。
 	PipelineStateObjectElement element{};
 
 	element.shaderPairHandle = static_cast<uint32_t>(shaderHandle);
@@ -127,9 +118,6 @@ PSOHandle QFE::GRAPHIC::GraphicPipelineManager::GeneratePipelineStateObject(
 	// PSOの生成
 	pipelineStateObjects_[pipelineStateObjectKeyCounter_] = std::make_unique<PipelineStateObject>();
 	pipelineStateObjects_[pipelineStateObjectKeyCounter_]->CreatePipelineStateObject(element, device);
-
-	// PSOの名前とキーをマップに登録
-	pipelineStateObjectNameToKeyMap_[key] = pipelineStateObjectKeyCounter_;
 
 	return static_cast<PSOHandle>(pipelineStateObjectKeyCounter_++);
 }
@@ -305,10 +293,14 @@ void QFE::GRAPHIC::GraphicPipelineManager::GenerateBuiltInPSO(ID3D12Device* devi
 						static_cast<uint32_t>(depthStencilDescType)
 					}};
 
-					// PSOの生成
+					// Skybox.VS は深度を 1 に固定するため、クリア値と等しい背景だけを通す。
+					D3D12_DEPTH_STENCIL_DESC depth = depthStencilDesc;
+					if (builtInShaderPair == BuiltInShaderPair::Skybox && depthStencilDescType == DepthStencilDescType::Translucent) {
+						depth.DepthFunc = D3D12_COMPARISON_FUNC_EQUAL;
+					}
 					BuiltInPSOs_.At(infoArray) = GeneratePipelineStateObject(
 						shaderPairHandle, device, D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE,
-						rasterizerDesc, blendDesc, depthStencilDesc);
+						rasterizerDesc, blendDesc, depth);
 
 					QFE_LOG(std::format("BuiltIn PSO generated. ShaderPairHandle: {}, BlendMode: {}, RasterizerType: {}, DepthStencilDescType: {}",
 						static_cast<uint32_t>(shaderPairHandle), static_cast<uint32_t>(blendMode),

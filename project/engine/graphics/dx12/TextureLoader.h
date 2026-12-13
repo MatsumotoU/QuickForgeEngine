@@ -51,7 +51,7 @@ namespace QFE::GRAPHIC {
 		void Finalize();
 
 		/// @brief 画像ファイルを読み込む、返り値はリソースハンドル
-		[[nodiscard]] DirectXResourceHandle LoadTexture(const std::string& filePath);
+		[[nodiscard]] DirectXResourceHandle LoadTexture(const std::string& filePath, bool* isCubeMap = nullptr);
 		/// @brief PNG/JPEG 等の画像ファイルをメモリから読み込む
 		[[nodiscard]] DirectXResourceHandle LoadTextureFromMemory(
 			const std::string& key, const uint8_t* data, size_t size);

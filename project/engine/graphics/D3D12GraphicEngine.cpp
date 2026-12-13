@@ -331,8 +331,9 @@ DepthStencilHandle QFE::GRAPHIC::D3D12GraphicEngine::CreateDepthStencilBuffer(ui
 	return renderPass_->CreateDepthStencilBuffer(width, height);
 }
 
-TextureHandle QFE::GRAPHIC::D3D12GraphicEngine::LoadTextureFromFile(const std::filesystem::path& texturePath) {
-	return static_cast<TextureHandle>(textureLoader_->LoadTexture(texturePath.string()));
+TextureHandle QFE::GRAPHIC::D3D12GraphicEngine::LoadTextureFromFile(const std::filesystem::path& texturePath, bool* isCubeMap) {
+	// ローダーが SRV の生成に使った判定を登録側にも返す。
+	return static_cast<TextureHandle>(textureLoader_->LoadTexture(texturePath.string(), isCubeMap));
 }
 
 MeshHandle QFE::GRAPHIC::D3D12GraphicEngine::RegisterIndexedMesh(const std::string& meshName,
@@ -341,15 +342,27 @@ MeshHandle QFE::GRAPHIC::D3D12GraphicEngine::RegisterIndexedMesh(const std::stri
 	return meshRegister_ ? meshRegister_->RegisterIndexedMesh(meshName, meshData) : MeshHandle::Invalid;
 }
 
-void QFE::GRAPHIC::D3D12GraphicEngine::SetRenderTarget(RenderTargetHandle target, DepthStencilHandle depth) {
-	renderPass_->SetRenderTarget(commandManager_->GetCommandList(D3D12_COMMAND_LIST_TYPE_DIRECT), depth, target);
+TextureHandle QFE::GRAPHIC::D3D12GraphicEngine::GetRenderTargetTexture(RenderTargetHandle renderTarget) {
+	// 引数チェック
+	if (renderTarget == RenderTargetHandle::SwapChain ||
+		renderTarget == RenderTargetHandle::Invalid) {
+		return TextureHandle::Invalid;
+	}
+	// レンダーパスから貰う
+	const DirectXResourceHandle resource =
+		renderPass_->GetOffscreenBarrierShaderResourceHandle(renderTarget);
+	// 変換して伝える
+	return static_cast<TextureHandle>(resource);
 }
 
-void QFE::GRAPHIC::D3D12GraphicEngine::SetCamera(
-	const QFE::MATH::EulerTransform& transform, float width, float height,
-	float fov, float nearClip, float farClip) {
+void QFE::GRAPHIC::D3D12GraphicEngine::SetRenderTarget(RenderTargetHandle target, DepthStencilHandle depth) {
+	// 背景描画の深度テストを実際の描画先に合わせる。
+	renderCommandExecuter_->SetRenderTarget(target, depth);
+}
 
-	renderCommandExecuter_->SetCurrentCamera(transform, fov, width, height, nearClip, farClip);
+void QFE::GRAPHIC::D3D12GraphicEngine::SetCamera(const QFE::MATH::CameraData& camera) {
+
+	renderCommandExecuter_->SetCurrentCamera(camera);
 }
 
 void QFE::GRAPHIC::D3D12GraphicEngine::SetDirectionalLight(
@@ -357,12 +370,20 @@ void QFE::GRAPHIC::D3D12GraphicEngine::SetDirectionalLight(
 	renderCommandExecuter_->SetCurrentDirectionalLight(dir,color,intensity);
 }
 
+void QFE::GRAPHIC::D3D12GraphicEngine::SetSkyBox(TextureHandle skyBox) {
+	// 未指定時の黒キューブマップへの切り替えは描画側で行う。
+	renderCommandExecuter_->SetCurrentCubeMap(skyBox);
+}
+
+void QFE::GRAPHIC::D3D12GraphicEngine::DrawSkyBox() {
+	renderCommandExecuter_->DrawSkyBox();
+}
+
 void QFE::GRAPHIC::D3D12GraphicEngine::DrawMesh3D(
 	MeshHandle mesh, const QFE::MATH::EulerTransform& transform,
-	const QFE::MATH::Vector4& color, TextureHandle texture, 
-	const QFE::MATH::EulerTransform& uvTransform, bool isPerspective) {
-
-	renderCommandExecuter_->DrawMesh3D(mesh, transform, color, texture, uvTransform,isPerspective);
+	const QFE::MATH::Vector4& color, TextureHandle texture,
+	const QFE::MATH::EulerTransform& uvTransform, bool isPerspective, float metallic, float smoothness) {
+	renderCommandExecuter_->DrawMesh3D(mesh, transform, color, texture, uvTransform, isPerspective, metallic, smoothness);
 }
 
 void QFE::GRAPHIC::D3D12GraphicEngine::DrawSprite2D(

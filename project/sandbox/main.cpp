@@ -20,35 +20,14 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 		config.resourceRootDirectoryPath_ = L"resource";
 
 		windowsQFE.SetUp(config);
-		// シーン生成時にプールが確定するため、ロードより先に標準の型を登録する。
+
 		QFE::SCENE::SceneHandle sceneHandle =
 			windowsQFE.GetSceneInterface()->LoadScene("resource/MainGameScene.scene");
-		QFE::SCENE::ISceneManager* sceneManager = windowsQFE.GetSceneInterface();
-		sceneManager; sceneHandle;
 
 		QFE::GRAPHIC::IGraphicEngine* graphicEngine = windowsQFE.GetGraphicInterface();
 
-		// スプライト
-		QFE::MATH::EulerTransform spriteTransform;
-		spriteTransform.translate = { 0.0f,0.0f,0.0f };
-		spriteTransform.rotate = { 0.0f,0.0f,0.0f };
-		spriteTransform.scale = { 100.0f,100.0f,1.0f };
-
-		// UV
-		QFE::MATH::EulerTransform uv;
-		uv.Reset();
-
-		// カメラを生成
-		QFE::MATH::EulerTransform camera;
-		camera.Reset();
-		camera.translate.z = -10.0f;
-
-		// tea
-		QFE::MATH::EulerTransform teaTransform;
-		teaTransform.Reset();
-
-		// 照明
-		graphicEngine->SetDirectionalLight({ 0.0f,-1.0f,0.0f },{1.0f,1.0f,1.0f,1.0f },1.0f);
+		QFE::MATH::CameraData debugCamera;
+		debugCamera.transform.Reset();
 
 		// 深度値を生成
 		QFE::GRAPHIC::DepthStencilHandle depth = graphicEngine->CreateDepthStencilBuffer(config.wakeUpWindowWidth_, config.wakeUpWindowHeight_);
@@ -58,8 +37,18 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 
 			windowsQFE.PreDraw();
 
+#ifdef USE_IMGUI
+			ImGui::Begin("DebugCamera");
+
+			ImGui::DragFloat3("pos", &debugCamera.transform.translate.x,0.1f);
+			ImGui::DragFloat3("rotate", &debugCamera.transform.rotate.x, 0.1f);
+
+			ImGui::End();
+#endif
+
+
 			QFE::FRAMEWORK::DrawScene(
-				&windowsQFE, sceneHandle,
+				&windowsQFE, sceneHandle, debugCamera,
 				QFE::GRAPHIC::RenderTargetHandle::SwapChain, 
 				depth);
 
