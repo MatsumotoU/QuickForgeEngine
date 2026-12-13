@@ -22,7 +22,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 		windowsQFE.SetUp(config);
 
 		QFE::SCENE::SceneHandle sceneHandle =
-			windowsQFE.GetSceneInterface()->LoadScene("resource/MainGameScene.scene");
+			windowsQFE.GetSceneInterface()->LoadScene("resource/TitleScene.scene");
 
 		QFE::GRAPHIC::IGraphicEngine* graphicEngine = windowsQFE.GetGraphicInterface();
 

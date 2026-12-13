@@ -67,6 +67,7 @@ namespace QFE::GRAPHIC {
 		D3D12_RECT scissorRect_;// シザリング矩形のコンテナ
 
 		// かめら
+		QFE::MATH::Matrix4x4 currentOrthographicProjection_ = QFE::MATH::Matrix4x4::MakeIdentity4x4();
 		QFE::MATH::Matrix4x4 currentOrthographicViewProjection_ = QFE::MATH::Matrix4x4::MakeIdentity4x4();
 		QFE::MATH::Matrix4x4 currentPerspectiveViewProjection_ = QFE::MATH::Matrix4x4::MakeIdentity4x4();
 		QFE::MATH::Vector3 currentCameraPosition_{};

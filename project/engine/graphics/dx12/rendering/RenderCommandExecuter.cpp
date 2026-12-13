@@ -80,16 +80,17 @@ void QFE::GRAPHIC::RenderCommandExecuter::SetCurrentCamera(const QFE::MATH::Came
 	// ビュー行列を作る
 	QFE::MATH::Matrix4x4 view = QFE::MATH::Matrix4x4::MakeAffineMatrix(camera.transform).Inverse();
 
-	// 投射方式によってviewProjectionを作る
-	QFE::MATH::Matrix4x4 perspective = QFE::MATH::Matrix4x4::MakePerspectiveFovMatrix(
+	// ワールド空間のモデルは投影方式にかかわらずカメラの視点とクリップ範囲を使う。
+	const QFE::MATH::Matrix4x4 perspective = QFE::MATH::Matrix4x4::MakePerspectiveFovMatrix(
 		camera.fov, camera.aspect(), camera.nearClip, camera.farClip);
-	QFE::MATH::Matrix4x4 orthographic = QFE::MATH::Matrix4x4::MakeOrthographicMatrix(
+	const QFE::MATH::Matrix4x4 orthographic = QFE::MATH::Matrix4x4::MakeOrthographicMatrix(
 		0.0f, 0.0f, camera.width, camera.height, camera.nearClip, camera.farClip);
-
-	// 各投影方式生成
 	currentPerspectiveViewProjection_ = QFE::MATH::Matrix4x4::Multiply(view, perspective);
-	// 左上基準で作成
 	currentOrthographicViewProjection_ = QFE::MATH::Matrix4x4::Multiply(view, orthographic);
+
+	// 画面固定のスプライトはビュー変換を通さないため、Z=0 がクリップされない範囲を使う。
+	currentOrthographicProjection_ = QFE::MATH::Matrix4x4::MakeOrthographicMatrix(
+		0.0f, 0.0f, camera.width, camera.height, 0.0f, 1.0f);
 	currentCameraPosition_ = camera.transform.translate;
 }
 
@@ -291,7 +292,7 @@ void QFE::GRAPHIC::RenderCommandExecuter::DrawMesh2D(
 	if (isPerspective) {
 		viewProjection = currentPerspectiveViewProjection_;
 	} else {
-		viewProjection = currentOrthographicViewProjection_;
+		viewProjection = currentOrthographicProjection_;
 	}
 
 	// 場所と色
