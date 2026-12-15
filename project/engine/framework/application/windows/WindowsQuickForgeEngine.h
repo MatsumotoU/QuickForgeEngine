@@ -30,18 +30,14 @@ namespace QFE::FRAMEWORK{
 		QFE::SCENE::ISceneManager* GetSceneInterface() override;
 
 		const QFE::GRAPHIC::TextureHandle GetImage(const std::string& imageName) const override;
-		QFE::GRAPHIC::TextureHandle GetSkyBoxImage(const std::string& imageName) const override;
+		const QFE::GRAPHIC::TextureHandle GetSkyBoxImage(const std::string& imageName) const override;
 		const QFE::GRAPHIC::MeshHandle GetMesh(const std::string& meshName) const override;
+		const QFE::SCENE::SceneDataHandle GetSceneData(const std::string& sceneName) const override;
 
 	private:
-		/// @brief 組み込みプリミティブを登録し、指定先の画像とモデルを読み込みます。
+		/// @brief 組み込みプリミティブを登録し、指定先の画像・モデル・シーンを読み込みます。
 		/// @param rootDirectory 空の場合は組み込みプリミティブのみ登録します。
 		void LoadAsset(const std::filesystem::path& rootDirectory);
-
-		// エンジンが読み込んでるアセット
-		std::unordered_map<std::string, QFE::GRAPHIC::TextureHandle> imageMap_;
-		std::unordered_map<std::string, QFE::GRAPHIC::TextureHandle> skyBoxImageMap_;
-		std::unordered_map<std::string, QFE::GRAPHIC::MeshHandle> meshMap_;
 
 		// エンジンの機能たち
 		bool isActive_;// エンジンが動ける状態かどうか

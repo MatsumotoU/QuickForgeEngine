@@ -14,11 +14,8 @@ using namespace QFE::GRAPHIC;
 namespace {
 	const std::string kDummyBlackCubeMapKey = "DummyBlackCubeMap";
 	const std::string kDummyDummyWhite1x1TextureMapKey = "DummyWhite1x1Texture";
-	std::filesystem::path Utf8Path(const std::string& text) {
-		return std::filesystem::path(std::u8string(reinterpret_cast<const char8_t*>(text.data()), text.size()));
-	}
-	bool IsDds(const std::string& path) {
-		std::string extension = Utf8Path(path).extension().string();
+	bool IsDds(const std::filesystem::path& path) {
+		std::string extension = path.extension().string();
 		std::transform(extension.begin(), extension.end(), extension.begin(),
 			[](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 		return extension == ".dds";
@@ -51,23 +48,29 @@ void TextureLoader::Finalize() {
 	CoUninitialize();
 }
 
-DirectXResourceHandle TextureLoader::LoadTexture(const std::string& filePath, bool* isCubeMap) {
-	QFE_LOG(std::format("TextureLoader: LoadPath {}", filePath));
-	const std::u8string normalized = Utf8Path(filePath).lexically_normal().generic_u8string();
-	std::string fileName(reinterpret_cast<const char*>(normalized.data()), normalized.size());
+DirectXResourceHandle TextureLoader::Find(const std::string& name, bool cube) const {
+	// 旧シーンの相対パスも登録時と同じファイル名で検索する。
+	const auto it = textureDataMap_.find(name.substr(name.find_last_of("/\\") + 1));
+	if (it == textureDataMap_.end() || it->second.sourcePath.empty() ||
+		it->second.scratchImage.GetMetadata().IsCubemap() != cube) return DirectXResourceHandle::Invalid;
+	return it->second.resourceHandle;
+}
 
-	// 既に読み込み済みのファイルかどうかチェック（キーは一貫して fileName を使う）
-	if (textureDataMap_.contains(fileName)) {
-		// 再読み込みでも初回と同じマップに登録できるよう画像の種類を返す。
-		const ImageData& cached = textureDataMap_.at(fileName);
+DirectXResourceHandle TextureLoader::LoadTexture(const std::filesystem::path& filePath, bool* isCubeMap) {
+	const auto fileName = QFE::FILE::GetFileName(filePath);
+	if (const auto it = textureDataMap_.find(fileName); it != textureDataMap_.end()) {
+		const ImageData& cached = it->second;
+		// 名前だけの取得はカレントディレクトリに依存させない。
+		// 登録元の指定がある場合は別フォルダの同名画像、または内部用キーとの衝突を拒否する。
+		if (cached.sourcePath.empty() ||
+			(filePath.has_parent_path() && cached.sourcePath != std::filesystem::absolute(filePath).lexically_normal())) {
+			QFE_LOG("Duplicate texture: " + fileName, LogLevel::Error);
+			return DirectXResourceHandle::Invalid;
+		}
 		if (isCubeMap) {
 			*isCubeMap = cached.scratchImage.GetMetadata().IsCubemap();
 		}
-		const DirectXResourceHandle existingHandle = cached.resourceHandle;
-		QFE_LOG(
-			std::format("TextureLoader: Texture '{}' already loaded, returning existing handle {}",
-			filePath, static_cast<uint32_t>(existingHandle)));
-		return existingHandle;
+		return cached.resourceHandle;
 	}
 
 	// ファイルからScratchImageをロードする
@@ -85,7 +88,11 @@ DirectXResourceHandle TextureLoader::LoadTexture(const std::string& filePath, bo
 	const D3D12_SRV_DIMENSION dimension = cube ? D3D12_SRV_DIMENSION_TEXTURECUBE : D3D12_SRV_DIMENSION_TEXTURE2D;
 
 	// 内部でリソース作成、SRV作成、アップロード、マップ保存
-	return CreateTextureFromScratchImage(std::move(scratchImage), fileName, dimension);
+	const auto handle = CreateTextureFromScratchImage(std::move(scratchImage), fileName, dimension);
+	if (handle != DirectXResourceHandle::Invalid) {
+		textureDataMap_.at(fileName).sourcePath = std::filesystem::absolute(filePath).lexically_normal();
+	}
+	return handle;
 }
 
 DirectXResourceHandle TextureLoader::LoadTextureFromMemory(
@@ -127,36 +134,36 @@ DirectXResourceHandle TextureLoader::GetDummyWhite1x1TextureHandle() const {
 	return textureDataMap_.at(kDummyDummyWhite1x1TextureMapKey).resourceHandle;
 }
 
-DirectX::ScratchImage QFE::GRAPHIC::TextureLoader::LoadScratchImageFromFile(const std::string& filePath) {
+DirectX::ScratchImage QFE::GRAPHIC::TextureLoader::LoadScratchImageFromFile(const std::filesystem::path& filePath) {
 	// ファイルパスにファイルがあるかどうかを確認
 	if (!QFE::FILE::HasFile(filePath)) {
-		QFE_REPORT_SYSTEM_ERROR(std::string("TextureLoader: File not found - ") + filePath, SystemError::Abort);
+		QFE_REPORT_SYSTEM_ERROR(std::string("TextureLoader: File not found - ") + ConvertString(filePath.wstring()), SystemError::Abort);
 	}
 
 	// テクスチャファイルを読み込んでScratchImageを作成する
 	DirectX::ScratchImage image{};
-	std::wstring filePathW = ConvertString(filePath);
+	// Windows API にはネイティブのワイド文字パスを直接渡す。
 	HRESULT hr;
 
 	// ファイルの拡張子を確認して、DDSファイルならLoadFromDDSFile、そうでなければLoadFromWICFileを呼び出す
 	if (IsDds(filePath)) {
-		QFE_LOG(std::format("TextureLoader: Loading DDS file '{}'", filePath));
-		hr = DirectX::LoadFromDDSFile(filePathW.c_str(), DirectX::DDS_FLAGS_NONE, nullptr, image);
+		QFE_LOG(std::format("TextureLoader: Loading DDS file '{}'", ConvertString(filePath.wstring())));
+		hr = DirectX::LoadFromDDSFile(filePath.c_str(), DirectX::DDS_FLAGS_NONE, nullptr, image);
 		// 自動探索中に壊れた DDS があっても他の画像は読み込めるようにする。
 		if (FAILED(hr)) {
-			QFE_LOG(std::format("TextureLoader: Failed to load DDS '{}'", filePath));
+			QFE_LOG(std::format("TextureLoader: Failed to load DDS '{}'", ConvertString(filePath.wstring())));
 			return {};
 		}
 	} else {
-		QFE_LOG(std::format("TextureLoader: Loading WIC file '{}'", filePath));
-		hr = DirectX::LoadFromWICFile(filePathW.c_str(), DirectX::WIC_FLAGS_FORCE_SRGB, nullptr, image);
+		QFE_LOG(std::format("TextureLoader: Loading WIC file '{}'", ConvertString(filePath.wstring())));
+		hr = DirectX::LoadFromWICFile(filePath.c_str(), DirectX::WIC_FLAGS_FORCE_SRGB, nullptr, image);
 	}
 	assert(SUCCEEDED(hr));
 
 #ifdef QFE_OPTIMIZE_OFF
 	// 読み込んだテクスチャのメタデータをログに出力する（最適化オフのときのみ）
 	const DirectX::TexMetadata& metadata = image.GetMetadata();
-	QFE_LOG(std::format("TextureLoader: Loaded texture from '{}'", filePath));
+	QFE_LOG(std::format("TextureLoader: Loaded texture from '{}'", ConvertString(filePath.wstring())));
 	QFE_LOG(ConvertString(std::format(L"TextureLoader: width={},height={},arraySize={}", metadata.width, metadata.height, metadata.arraySize)));
 #endif
 
@@ -164,10 +171,10 @@ DirectX::ScratchImage QFE::GRAPHIC::TextureLoader::LoadScratchImageFromFile(cons
 	DirectX::ScratchImage finalImage{};
 	if (image.GetMetadata().width * image.GetMetadata().height != 1) {
 		if (DirectX::IsCompressed(image.GetMetadata().format)) {
-			QFE_LOG(std::format("TextureLoader: Compressed texture, skipping runtime mipmap generation '{}'", filePath));
+			QFE_LOG(std::format("TextureLoader: Compressed texture, skipping runtime mipmap generation '{}'", ConvertString(filePath.wstring())));
 			finalImage = std::move(image);
 		} else {
-			QFE_LOG(std::format("TextureLoader: Generating mipmaps for texture '{}'", filePath));
+			QFE_LOG(std::format("TextureLoader: Generating mipmaps for texture '{}'", ConvertString(filePath.wstring())));
 			hr = DirectX::GenerateMipMaps(
 				image.GetImages(), image.GetImageCount(), image.GetMetadata(),
 				DirectX::TEX_FILTER_SRGB, 0, finalImage);

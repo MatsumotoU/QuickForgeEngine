@@ -1,11 +1,12 @@
 #include "FileUtility.h"
+#include "string/MyString.h"
 #include "EngineDefines.h"
 #include <cassert>
 #include <windows.h>
 
 namespace QFE::FILE {
 
-	std::vector<std::string> GetFilesInDirectory(const std::string& directoryPath, const std::string& extension) {
+	std::vector<std::string> GetFilesInDirectory(const std::filesystem::path& directoryPath, const std::string& extension) {
 		std::vector<std::string> files;
 		namespace fs = std::filesystem;
 
@@ -22,14 +23,14 @@ namespace QFE::FILE {
 			const auto& entry = *iterator;
 			if (entry.is_regular_file()) {
 				if (extension.empty() || entry.path().extension() == extension) {
-					files.push_back(entry.path().filename().string());
+					files.push_back(GetFileName(entry.path()));
 				}
 			}
 		}
 		return files;
 	}
 
-	std::vector<std::string> GetDirectoriesInDirectory(const std::string& directoryPath) {
+	std::vector<std::string> GetDirectoriesInDirectory(const std::filesystem::path& directoryPath) {
 		std::vector<std::string> directories;
 		namespace fs = std::filesystem;
 
@@ -45,17 +46,17 @@ namespace QFE::FILE {
 			}
 			const auto& entry = *iterator;
 			if (entry.is_directory()) {
-				directories.push_back(entry.path().filename().string());
+				directories.push_back(GetFileName(entry.path()));
 			}
 		}
 		return directories;
 	}
 
-	bool OpenFileOnExe(const std::string& exePath, const std::string& filePath) {
-		// ShellExecuteAの戻り値が32以下なら失敗
-		HINSTANCE result = ShellExecuteA(
+	bool OpenFileOnExe(const std::filesystem::path& exePath, const std::filesystem::path& filePath) {
+		// ShellExecuteWの戻り値が32以下なら失敗
+		HINSTANCE result = ShellExecuteW(
 			NULL,           // ウィンドウハンドル
-			"open",         // 操作
+			L"open",         // 操作
 			exePath.c_str(),// 実行するexe
 			filePath.c_str(),// 引数（ここでは開きたいファイルパス）
 			NULL,           // カレントディレクトリ
@@ -64,7 +65,7 @@ namespace QFE::FILE {
 		return reinterpret_cast<intptr_t>(result) > 32;
 	}
 
-	bool LoadFileToJson(const std::string& filePath, nlohmann::json& json) {
+	bool LoadFileToJson(const std::filesystem::path& filePath, nlohmann::json& json) {
 		std::ifstream ifs(filePath);
 		if (ifs.is_open()) {
 			try {
@@ -74,7 +75,7 @@ namespace QFE::FILE {
 			}
 			catch (const nlohmann::json::parse_error& e) {
 				ifs.close();
-				QFE_LOG(std::format("Failed to parse JSON '{}': {}", filePath, e.what()), LogLevel::Error);
+				QFE_LOG(std::format("Failed to parse JSON '{}': {}", WideToUTF8(filePath.wstring()), e.what()), LogLevel::Error);
 			}
 		}
 		return false;
@@ -88,7 +89,7 @@ namespace QFE::FILE {
 			fileName.compare(fileName.size() - extension.size(), extension.size(), extension) == 0;
 	}
 
-	bool LoadCSVToVector(const std::string& filePath, std::vector<std::vector<uint32_t>>& map) {
+	bool LoadCSVToVector(const std::filesystem::path& filePath, std::vector<std::vector<uint32_t>>& map) {
 		std::ifstream ifs(filePath);
 		if (ifs.is_open()) {
 			std::string line;
@@ -107,14 +108,20 @@ namespace QFE::FILE {
 		return false;
 	}
 
-	bool SaveJSONToFile(const std::string& filePath, const nlohmann::json& json) {
-		std::ofstream ofs(filePath);
-		if (ofs.is_open()) {
-			ofs << json.dump(4); // インデント幅4で整形して保存
-			ofs.close();
-			return true;
+	bool SaveJSONToFile(const std::filesystem::path& filePath, const nlohmann::json& json) {
+		try {
+			std::ofstream ofs(filePath);
+			if (ofs.is_open()) {
+				ofs << json.dump(4); // インデント幅4で整形して保存
+				ofs.close();
+				// 書き込み失敗時はキャッシュも更新しない。
+				return !ofs.fail();
+			}
+			return false;
 		}
-		return false;
+		catch (std::runtime_error&) {
+			return false;
+		}
 	}
 
 	std::string WideToUTF8(const std::wstring& wstr)
@@ -126,16 +133,16 @@ namespace QFE::FILE {
 		return result;
 	}
 
-	std::wstring GetAbsolutePath(const std::wstring& relativePath) {
+	std::wstring GetAbsolutePath(const std::filesystem::path& relativePath) {
 		wchar_t fullPath[MAX_PATH];
 		DWORD ret = GetFullPathNameW(relativePath.c_str(), MAX_PATH, fullPath, nullptr);
 		if (ret == 0 || ret > MAX_PATH) {
-			return relativePath; // 失敗時はそのまま返す
+			return relativePath.wstring(); // 失敗時はそのまま返す
 		}
 		return std::wstring(fullPath);
 	}
 
-	bool SaveJsonAsMsgPack(const nlohmann::json& jsonFile, const std::string& msgPackSavePath) {
+	bool SaveJsonAsMsgPack(const nlohmann::json& jsonFile, const std::filesystem::path& msgPackSavePath) {
 		nlohmann::json::binary_t msgPackData = nlohmann::json::to_msgpack(jsonFile);
 		std::ofstream ofs(msgPackSavePath, std::ios::binary);
 		if (ofs.is_open()) {
@@ -147,7 +154,7 @@ namespace QFE::FILE {
 		return false;
 	}
 
-	bool LoadMsgPackToJson(const std::string& msgPackFilePath, nlohmann::json& json) {
+	bool LoadMsgPackToJson(const std::filesystem::path& msgPackFilePath, nlohmann::json& json) {
 		std::ifstream ifs(msgPackFilePath, std::ios::binary);
 		if (ifs.is_open()) {
 			std::vector<uint8_t> buffer((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
@@ -157,30 +164,29 @@ namespace QFE::FILE {
 				return true;
 			}
 			catch (const nlohmann::json::parse_error& e) {
-				QFE_LOG(std::format("Failed to parse MessagePack '{}': {}", msgPackFilePath, e.what()), LogLevel::Error);
+				QFE_LOG(std::format("Failed to parse MessagePack '{}': {}", WideToUTF8(msgPackFilePath.wstring()), e.what()), LogLevel::Error);
 			}
 		}
 		return false;
 	}
 
-	bool HasDirectory(const std::string& directoryPath) {
+	bool HasDirectory(const std::filesystem::path& directoryPath) {
 		return std::filesystem::exists(directoryPath) && std::filesystem::is_directory(directoryPath);
 	}
 
-	bool HasFile(const std::string& filePath)
+	bool HasFile(const std::filesystem::path& filePath)
 	{
-		const std::filesystem::path path(std::u8string(reinterpret_cast<const char8_t*>(filePath.data()), filePath.size()));
 		std::error_code error;
-		return std::filesystem::is_regular_file(path, error) && !error;
+		return std::filesystem::is_regular_file(filePath, error) && !error;
 	}
 
-	std::string GetFileName(const std::string& filePath) {
-		const std::filesystem::path path(std::u8string(reinterpret_cast<const char8_t*>(filePath.data()), filePath.size()));
-		const auto name = path.filename().u8string();
+	std::string GetFileName(const std::filesystem::path& filePath) {
+		// 検索用のファイル名だけを UTF-8 に変換する。
+		const auto name = filePath.filename().u8string();
 		return std::string(reinterpret_cast<const char*>(name.data()), name.size());
 	}
 
-	bool HasObjModelFiles(const std::string& directoryPath, const std::string& modelName) {
+	bool HasObjModelFiles(const std::filesystem::path& directoryPath, const std::string& modelName) {
 		// 既に拡張子がモデル名に含まれている場合はmodelNameから拡張子を取り除く
 		std::string baseModelName = modelName;
 		size_t lastDotPos = modelName.find_last_of('.');
@@ -188,8 +194,10 @@ namespace QFE::FILE {
 			baseModelName = modelName.substr(0, lastDotPos);
 		}
 
-		std::string objFilePath = directoryPath + baseModelName + ".obj";
-		std::string mtlFilePath = directoryPath + baseModelName + ".mtl";
+		// 末尾の区切り文字の有無に依存せずモデル名を結合する。
+		const auto base = directoryPath / QFE::ConvertString(baseModelName);
+		const auto objFilePath = base.wstring() + L".obj";
+		const auto mtlFilePath = base.wstring() + L".mtl";
 		if (HasFile(objFilePath) && HasFile(mtlFilePath)) {
 			return true;
 		}

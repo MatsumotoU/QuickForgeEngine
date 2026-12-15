@@ -38,10 +38,13 @@ namespace QFE::FRAMEWORK {
 		virtual QFE::INPUT::InputInterface* GetInputInterface() = 0;
 		virtual QFE::SCENE::ISceneManager* GetSceneInterface() = 0;
 
-		// 読み込み済みのアセットを名前で検索し、見つからない場合は Invalid を返す。
+		// 読み込み済みのアセットを名前で検索し,見つからない場合はInvalid.
 		virtual const QFE::GRAPHIC::TextureHandle GetImage(const std::string& imageName) const = 0;
-		/// @brief 空の描画に使うキューブマップを取得する。未登録なら Invalid を返す。
-		virtual QFE::GRAPHIC::TextureHandle GetSkyBoxImage(const std::string& imageName) const = 0;
+		/// @brief 空の描画に使うキューブマップを取得する.未登録ならInvalid.
+		virtual const QFE::GRAPHIC::TextureHandle GetSkyBoxImage(const std::string& imageName) const = 0;
+		/// @brief メッシュを取得する.未登録ならInvalid.
 		virtual const QFE::GRAPHIC::MeshHandle GetMesh(const std::string& meshName) const = 0;
+		/// @brief シーンデータを取得する
+		virtual const QFE::SCENE::SceneDataHandle GetSceneData(const std::string& sceneName) const = 0;
 	};
 }

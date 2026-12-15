@@ -6,6 +6,7 @@
 #include "core/timer/FPSCounter.h"
 #include "framework/application/built-in/InputFramework.h"
 #include "framework/application/built-in/RenderingFramework.h"
+#include "framework/application/built-in/SceneFramework.h"
 
 #ifdef USE_IMGUI
 #include <imgui.h>
@@ -24,10 +25,9 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 
 		windowsQFE.SetUp(config);
 
-		// アセットの自動探索と違い、LoadScene にはシーンファイルまでのパスが必要。
-		const auto sceneDirectory = std::filesystem::path(config.resourceRootDirectoryPath_) / "slime-shot/assets/scenes";
-		const auto sceneHandle = windowsQFE.GetSceneInterface()->LoadScene((sceneDirectory / "MainGameScene.scene").string());
-		const auto titleSceneHandle = windowsQFE.GetSceneInterface()->LoadScene((sceneDirectory / "TitleScene.scene").string());
+		// 起動時に登録したデータから、独立したシーンを生成する。
+		const QFE::SCENE::SceneInstanceHandle sceneHandle = QFE::FRAMEWORK::CreateScene(windowsQFE,"MainGameScene.scene");
+		const QFE::SCENE::SceneInstanceHandle titleSceneHandle = QFE::FRAMEWORK::CreateScene(windowsQFE, "TitleScene.scene");
 
 		QFE::GRAPHIC::IGraphicEngine* graphicEngine = windowsQFE.GetGraphicInterface();
 
@@ -76,7 +76,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 #ifdef USE_IMGUI
 			ImGui::Begin("game");
 			// 片方だけ読み込みに失敗した場合も、もう片方の描画は続ける。
-			if (sceneHandle == QFE::SCENE::SceneHandle::Invalid) {
+			if (sceneHandle == QFE::SCENE::SceneInstanceHandle::Invalid) {
 				ImGui::Text("Failed to load MainGameScene.scene");
 			}
 			ImGui::DragFloat3("translate", &offTransform.translate.x, 0.1f);
@@ -85,7 +85,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 			ImGui::End();
 
 			ImGui::Begin("title");
-			if (titleSceneHandle == QFE::SCENE::SceneHandle::Invalid) {
+			if (titleSceneHandle == QFE::SCENE::SceneInstanceHandle::Invalid) {
 				ImGui::Text("Failed to load TitleScene.scene");
 			}
 			ImGui::DragFloat3("translate", &titleOffTransform.translate.x, 0.1f);

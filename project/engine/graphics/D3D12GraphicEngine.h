@@ -69,6 +69,10 @@ namespace QFE::GRAPHIC {
 		D3D12GraphicEngine(D3D12GraphicEngine&&) = delete;
 		D3D12GraphicEngine& operator=(D3D12GraphicEngine&&) = delete;
 
+		// * D3D12専用関数 * //
+		/// @brief 初期化済みの描画基盤から GUI 用の情報とフォント用の SRV 枠を取得します。
+		[[nodiscard]] D3D12GuiRenderResources AllocateGuiRenderResources();
+
 		// * 呼び出し順と呼び出し回数が決まっている関数たち * //
 		/// @brief 共通の描画基盤を作り、シーン描画を使う場合は必要なリソースも初期化する。
 		void Initialize(const GraphicEngineConfig& config) override;
@@ -78,9 +82,6 @@ namespace QFE::GRAPHIC {
 		void PostDraw() override;
 		/// @brief 終了処理を行います.グラフィックエンジンの終了時に呼び出してください.
 		void Shutdown();
-
-		/// @brief 初期化済みの描画基盤から GUI 用の情報とフォント用の SRV 枠を取得します。
-		[[nodiscard]] D3D12GuiRenderResources AllocateGuiRenderResources();
 
 		// * 生成系関数 * //
 		/// @brief 描画先を設定します
@@ -95,9 +96,13 @@ namespace QFE::GRAPHIC {
 		MeshHandle RegisterIndexedMesh(const std::string& meshName,
 			const QFE::MATH::IndexedMeshData& meshData) override;
 		/// @brief レンダーターゲットのテクスチャを取得します。
-		/// @param renderTarget テクスチャを取得するレンダーターゲット。
-		/// @return レンダーターゲットに関連付けられたテクスチャのハンドル。
 		TextureHandle GetRenderTargetTexture(RenderTargetHandle renderTarget);
+
+		// * キャッシュ取得関数 * //
+		/// @brief 既にロードされているテクスチャを取得します
+		TextureHandle GetTexture(const std::string& name, bool cube) const override;
+		/// @brief 既にロードされているメッシュを取得します
+		MeshHandle GetMesh(const std::string& name) const override;
 
 		//* 描画用関数 *//
 		/// @brief これから先の描画指令がどこに対して行うかを決める関数,再度変更があるまで変更を保持します.設定されていない場合Swapchainに書きこまれます

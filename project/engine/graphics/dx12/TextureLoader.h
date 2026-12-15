@@ -4,6 +4,7 @@
  */
 
 #pragma once
+#include <filesystem>
 #include <string>
 #include <cstddef>
 #include <cstdint>
@@ -38,6 +39,7 @@ namespace QFE::GRAPHIC {
 		ImageData(ImageData&&) = default;
 		ImageData& operator=(ImageData&&) = default;
 
+		std::filesystem::path sourcePath; // 別フォルダの同名画像を検出するための登録元
 		DirectXResourceHandle resourceHandle = DirectXResourceHandle::Invalid;// 結びついているテクスチャリソースのハンドル
 		DirectX::ScratchImage scratchImage;
 	};
@@ -50,8 +52,9 @@ namespace QFE::GRAPHIC {
 		/** @brief 終了処理 */
 		void Finalize();
 
-		/// @brief 画像ファイルを読み込む、返り値はリソースハンドル
-		[[nodiscard]] DirectXResourceHandle LoadTexture(const std::string& filePath, bool* isCubeMap = nullptr);
+		/// @brief ファイル名と画像種別が一致した場合だけ登録済みハンドルを返す。
+		DirectXResourceHandle Find(const std::string& name, bool cube) const;
+		[[nodiscard]] DirectXResourceHandle LoadTexture(const std::filesystem::path& filePath, bool* isCubeMap = nullptr);
 		/// @brief PNG/JPEG 等の画像ファイルをメモリから読み込む
 		[[nodiscard]] DirectXResourceHandle LoadTextureFromMemory(
 			const std::string& key, const uint8_t* data, size_t size);
@@ -62,7 +65,7 @@ namespace QFE::GRAPHIC {
 
 	private:
 		/// @brief 画像ファイルを読み込んでDirectX::ScratchImageを作成する関数
-		DirectX::ScratchImage LoadScratchImageFromFile(const std::string& filePath);
+		DirectX::ScratchImage LoadScratchImageFromFile(const std::filesystem::path& filePath);
 		/// @brief metadataを元にテクスチャリソースを作成し、リソースハンドルを返す関数
 		DirectXResourceHandle CreateResourceFromMetadata(const DirectX::TexMetadata& metadata);
 		/// @brief テクスチャデータをGPUにアップロードする関数

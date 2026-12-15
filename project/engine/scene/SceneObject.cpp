@@ -7,11 +7,6 @@
 #include <vector>
 
 namespace {
-	// 日本語を含むパスも保存時と読み込み時で同じ UTF-8 として扱う。
-	std::filesystem::path ToScenePath(const std::string& path) {
-		return std::filesystem::path(std::u8string(path.begin(), path.end()));
-	}
-
 	const std::string kEntityKey = "entities";
 	const std::string kEntityIdKey = "id";
 	const std::string kComponentsKey = "components";
@@ -22,34 +17,9 @@ QFE::SCENE::SceneObject::SceneObject(
 	entityManager_(registry) {
 }
 
-void QFE::SCENE::SceneObject::Save(const std::string& filePath) const {
-	nlohmann::json sceneJson;
-	sceneJson.emplace(kEntityKey, nlohmann::json::array());
-
-	const std::vector<uint32_t> activeEntityIds = entityManager_.GetActiveEntityIds();
-	for (const uint32_t entityId : activeEntityIds) {
-		nlohmann::json entityJson;
-		entityJson.emplace(kEntityIdKey, entityId);
-		entityJson.emplace(kComponentsKey, entityManager_.SerializeEntityComponents(entityId));
-		sceneJson.at(kEntityKey).push_back(std::move(entityJson));
-	}
-	// JSON の変換に失敗したときに既存ファイルを空にしないよう、先に文字列化する。
-	const auto contents = sceneJson.dump(4);
-	std::ofstream file(ToScenePath(filePath));
-	file << contents;
-	file.close();
-	if (!file) {
-		QFE_LOG("Failed to save scene: " + filePath);
-	}
-}
-
-bool QFE::SCENE::SceneObject::Load(const std::string& filePath) {
-	std::ifstream file(ToScenePath(filePath));
-	if (!file) return false;
-
+bool QFE::SCENE::SceneObject::Deserialize(const nlohmann::json& sceneJson) {
 	// 構文エラーや形式の違いはロード失敗として呼び出し側に返す。
 	try {
-		const auto sceneJson = nlohmann::json::parse(file, nullptr, false);
 		if (!sceneJson.contains(kEntityKey) || !sceneJson.at(kEntityKey).is_array()) {
 			return false;
 		}
@@ -68,7 +38,24 @@ bool QFE::SCENE::SceneObject::Load(const std::string& filePath) {
 			}
 		}
 		return true;
-	} catch (const nlohmann::json::exception&) {
+	}
+	catch (const nlohmann::json::exception&) {
 		return false;
 	}
+}
+
+nlohmann::json QFE::SCENE::SceneObject::Serialize() const {
+	nlohmann::json sceneJson;
+	sceneJson.emplace(kEntityKey, nlohmann::json::array());
+
+	// エンティティ数と各エンティティのデータ化
+	const std::vector<uint32_t> activeEntityIds = entityManager_.GetActiveEntityIds();
+	for (const uint32_t entityId : activeEntityIds) {
+		nlohmann::json entityJson;
+		entityJson.emplace(kEntityIdKey, entityId);
+		entityJson.emplace(kComponentsKey, entityManager_.SerializeEntityComponents(entityId));
+		sceneJson.at(kEntityKey).push_back(std::move(entityJson));
+	}
+
+	return sceneJson;
 }

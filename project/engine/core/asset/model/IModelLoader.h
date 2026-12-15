@@ -1,4 +1,5 @@
 #pragma once
+#include <filesystem>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -25,23 +26,23 @@ namespace QFE::ASSET {
 		virtual void Initialize() = 0;
 
 		/// @brief 指定されたファイルパスからモデルデータを読み込む関数,キャッシュに存在する場合はキャッシュから返す,キャッシュに存在しない場合は新たに読み込む
-		virtual bool LoadModel(const std::string& filePath, ModelData& modelData) = 0;
+		virtual bool LoadModel(const std::filesystem::path& filePath, ModelData& modelData) = 0;
 		/// @brief 指定されたファイルパスからモデルデータを読み込む関数,キャッシュに存在する場合はキャッシュから返す
-		virtual ModelData& LoadModel(const std::string& filePath) = 0;
+		virtual ModelData& LoadModel(const std::filesystem::path& filePath) = 0;
 		/// @brief 指定されたファイルパスからスキニングモデルデータを読み込む関数,キャッシュに存在する場合はキャッシュから返す
-		virtual SkinningModelData& LoadSkinningModel(const std::string& filePath) = 0;
+		virtual SkinningModelData& LoadSkinningModel(const std::filesystem::path& filePath) = 0;
 		/// @brief 指定されたファイルパスからモデルデータを強制的に読み込む関数,キャッシュを無視して新たに読み込む,キャッシュに存在する場合は上書きする
-		virtual ModelData& ForceLoadModel(const std::string& filePath) = 0;
+		virtual ModelData& ForceLoadModel(const std::filesystem::path& filePath) = 0;
 
 		/// @brief キャッシュにモデルデータが存在するかどうかを確認する関数
-		virtual bool IsModelCached(const std::string& filePath) const = 0;
+		virtual bool IsModelCached(const std::filesystem::path& filePath) const = 0;
 		/// @brief GLB に含まれるクリップ名をファイル順で返す。名前が空なら生成名を返す。
-		virtual std::vector<std::string> GetGlbAnimationNames(const std::string& filePath) const = 0;
+		virtual std::vector<std::string> GetGlbAnimationNames(const std::filesystem::path& filePath) const = 0;
 		/// @brief GLB内の画像をファイル内の順序で返す。非圧縮画像は空データとして返す。
-		virtual std::vector<EmbeddedImageData> GetGlbEmbeddedImages(const std::string& filePath) const = 0;
-		virtual double GetGlbAnimationDuration(const std::string& filePath, const std::string& clipName) const = 0;
+		virtual std::vector<EmbeddedImageData> GetGlbEmbeddedImages(const std::filesystem::path& filePath) const = 0;
+		virtual double GetGlbAnimationDuration(const std::filesystem::path& filePath, const std::string& clipName) const = 0;
 		/// @brief 指定時刻のボーン/ノード変形を頂点へ適用する。空の名前は先頭クリップ。
-		virtual bool SampleGlbAnimation(const std::string& filePath, const std::string& clipName,
+		virtual bool SampleGlbAnimation(const std::filesystem::path& filePath, const std::string& clipName,
 			double timeSeconds, std::vector<MeshVertexData>& outVertices) const = 0;
 	};
 }

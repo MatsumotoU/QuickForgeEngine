@@ -67,12 +67,10 @@ namespace {
 		return true;
 	}
 	bool ValidateCopiedModel(const std::filesystem::path& path, std::string& error) {
-		const auto text = path.generic_u8string();
-		const std::string utf8(reinterpret_cast<const char*>(text.data()), text.size());
 		QFE::ASSET::AssimpModelLoader loader;
 		loader.Initialize();
 		QFE::ASSET::ModelData data;
-		if (!loader.LoadModel(utf8, data) || data.meshes.empty()) { error = "Could not load the imported model."; return false; }
+		if (!loader.LoadModel(path, data) || data.meshes.empty()) { error = "Could not load the imported model."; return false; }
 		for (const auto& mesh : data.meshes.GetInternalVector()) {
 			const auto& material = mesh.material;
 			if (material.textureName.empty() || !material.embeddedTextureData.empty()) continue;

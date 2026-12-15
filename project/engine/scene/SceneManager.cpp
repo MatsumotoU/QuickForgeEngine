@@ -1,4 +1,6 @@
 #include "SceneManager.h"
+#include "EngineDefines.h"
+#include "core/file/FileUtility.h"
 #include <utility>
 
 namespace QFE::SCENE {
@@ -6,33 +8,97 @@ namespace QFE::SCENE {
 		: registry_(registry) {
 	}
 
-	SceneHandle SceneManager::LoadScene(const std::string& filePath) {
-		// 削除や並べ替えを行わないため、配列の添字をそのままハンドルに使える。
-		if (scenes_.size() >= static_cast<uint32_t>(SceneHandle::Invalid)) {
-			return SceneHandle::Invalid;
+	SceneDataHandle SceneManager::ForceLoadScene(const std::filesystem::path& path) {
+		SceneDataHandle result = SceneDataHandle::Invalid;
+
+		// データを読み込む
+		nlohmann::json loadData;
+		if (!QFE::FILE::LoadFileToJson(path, loadData) ||
+			!loadData.contains("entities") || !loadData.at("entities").is_array()) {
+			return result;
 		}
-		auto scene = std::make_unique<SceneObject>(registry_);
-		if (!scene->Load(filePath)) {
-			return SceneHandle::Invalid;
+
+		// キャッシュを確認.強制的に更新
+		std::string key = path.filename().string();
+
+		if (sceneDataHandleMap_.contains(key)) {
+			sceneData_[static_cast<size_t>(sceneDataHandleMap_.at(key))] = loadData;
+			result = sceneDataHandleMap_.at(key);
+		} else {
+			result = static_cast<SceneDataHandle>(sceneData_.size());
+
+			// マップに登録
+			sceneDataHandleMap_[key] = result;
+			sceneData_.push_back(loadData);
 		}
-		const auto handle = static_cast<SceneHandle>(scenes_.size());
+
+		return result;
+	}
+
+	SceneDataHandle SceneManager::LoadScene(const std::filesystem::path& path) {
+		// キャッシュに存在していればキャッシュを返す
+		std::string key = path.filename().string();
+		if (sceneDataHandleMap_.contains(key)) {
+			return sceneDataHandleMap_.at(key);
+		}
+		// ロード
+		return ForceLoadScene(path);
+	}
+
+	SceneDataHandle SceneManager::GetSceneData(const std::string& sceneName) {
+		// キャッシュに存在していればキャッシュを返す
+		if (sceneDataHandleMap_.contains(sceneName)) {
+			return sceneDataHandleMap_.at(sceneName);
+		} else {
+			return SceneDataHandle::Invalid;
+		}
+	}
+
+	SceneInstanceHandle SceneManager::CreateScene(SceneDataHandle dataHandle) {
+		const uint32_t index = static_cast<uint32_t>(dataHandle);
+		// 範囲チェック
+		if (sceneData_.size() <= index) {
+			return SceneInstanceHandle::Invalid;
+		}
+
+		// シーンをデシリアライズ,できないなら割り当てない
+		std::unique_ptr<SceneObject> scene = std::make_unique<SceneObject>(registry_);
+		if (!scene->Deserialize(sceneData_.at(index))) {
+			return SceneInstanceHandle::Invalid;
+		}
+
+		// シーンハンドルを返す
+		const SceneInstanceHandle handle = static_cast<SceneInstanceHandle>(scenes_.size());
 		scenes_.push_back(std::move(scene));
 		return handle;
 	}
 
-	void SceneManager::SaveScene(SceneHandle handle, const std::string& filePath) {
-		if (auto* scene = GetScene(handle)) {
-			scene->Save(filePath);
+	void SceneManager::SaveScene(SceneInstanceHandle handle, const std::filesystem::path& path) {
+		const SceneObject* scene = GetScene(handle);
+		// 存在確認
+		if (scene == nullptr) {
+			return;
 		}
+		// セーブ
+		nlohmann::json data = scene->Serialize();
+		QFE::FILE::SaveJSONToFile(path, data);
 	}
 
-	SceneObject* SceneManager::GetScene(SceneHandle handle) {
-		const auto index = static_cast<uint32_t>(handle);
-		return index < scenes_.size() ? scenes_[index].get() : nullptr;
-	}
-
-	EntityManager* SceneManager::GetEntityManager(SceneHandle handle) {
+	SceneObject* SceneManager::GetScene(SceneInstanceHandle handle) {
 		const uint32_t index = static_cast<uint32_t>(handle);
-		return index < scenes_.size() ? scenes_[index]->GetEntityManagerPtr() : nullptr;
+		// 存在確認
+		if (scenes_.size() <= index) {
+			return nullptr;
+		}
+		return scenes_.at(index).get();
+	}
+
+	EntityManager* SceneManager::GetEntityManager(SceneInstanceHandle handle) {
+		SceneObject* scene = GetScene(handle);
+		// 存在確認
+		if (scene == nullptr) {
+			return nullptr;
+		}
+		return scene->GetEntityManagerPtr();
 	}
 }

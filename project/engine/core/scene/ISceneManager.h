@@ -2,6 +2,7 @@
 #include "data/SceneHandler.h"
 #include "core/ecs/entity/EntityManager.h"
 #include <string>
+#include <filesystem>
 
 namespace QFE::SCENE {
 	class SceneObject;
@@ -11,13 +12,26 @@ namespace QFE::SCENE {
 	public:
 		virtual ~ISceneManager() = default;
 
-		/// @brief 成功時は新しいハンドル、失敗時は Invalid を返す。
-		virtual SceneHandle LoadScene(const std::string& filePath) = 0;
-		/// @brief 無効なハンドルの場合はファイルに触れない。
-		virtual void SaveScene(SceneHandle handle, const std::string& filePath) = 0;
-		/// @brief 所有権はマネージャーに残る。未登録の値には nullptr を返す。
-		virtual SceneObject* GetScene(SceneHandle handle) = 0;
-		/// @brief シーンのエンティティマネージャを取得する
-		virtual EntityManager* GetEntityManager(SceneHandle handle) = 0;
+		// * シーンのデータ構成 * //
+		/// @brief ファイルを再読込し、登録済みなら同じデータハンドルを返す。失敗時は Invalid。
+		virtual SceneDataHandle ForceLoadScene(const std::filesystem::path& path) = 0;
+		/// @brief ファイル名で登録済みデータを検索し、未登録なら Invalid を返す。
+		virtual SceneDataHandle LoadScene(const std::filesystem::path& path) = 0;
+
+		// * データの取得 * //
+		/// @brief シーンのデータをキャッシュから読み込みます.無ければInvalid
+		virtual SceneDataHandle GetSceneData(const std::string& sceneName) = 0;
+
+		// * シーンインスタンスを生成する * //
+		/// @brief 指定データから独立したインスタンスを生成し、復元失敗時は Invalid を返す。
+		virtual SceneInstanceHandle CreateScene(SceneDataHandle dataHandle) = 0;
+
+		// * シーンインスタンスに対する操作 * //
+		/// @brief 無効なハンドルの場合はファイルに触れない.
+		virtual void SaveScene(SceneInstanceHandle instanceHandle, const std::filesystem::path& path) = 0;
+		/// @brief 所有権はマネージャーに残る.未登録の値には nullptr を返す.
+		virtual SceneObject* GetScene(SceneInstanceHandle instanceHandle) = 0;
+		/// @brief シーンのエンティティマネージャを取得する.
+		virtual EntityManager* GetEntityManager(SceneInstanceHandle instanceHandle) = 0;
 	};
 }

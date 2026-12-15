@@ -35,16 +35,18 @@ namespace QFE::GRAPHIC {
 
 		// * ロード関数たち * //
 		/// @brief テクスチャをファイルからGPUへアップロードする関数
-		/// @param isCubeMap 指定時はファイルの内容から判定したキューブマップかどうかを返す。
 		virtual TextureHandle LoadTextureFromFile(const std::filesystem::path& texturePath, bool* isCubeMap = nullptr) = 0;
 		/// @brief 頂点とインデックスを組にしたメッシュを GPU へ登録します。
-		/// @return 登録できない場合は MeshHandle::Invalid。
 		virtual MeshHandle RegisterIndexedMesh(const std::string& meshName,
 			const QFE::MATH::IndexedMeshData& meshData) = 0;
 		/// @brief レンダーターゲットのテクスチャを取得します。
-		/// @param renderTarget テクスチャを取得するレンダーターゲット。
-		/// @return レンダーターゲットに関連付けられたテクスチャのハンドル。
 		virtual TextureHandle GetRenderTargetTexture(RenderTargetHandle renderTarget) = 0;
+
+		// * キャッシュ取得関数 * //
+		/// @brief 既にロードされているテクスチャを取得します
+		virtual TextureHandle GetTexture(const std::string& name, bool cube) const = 0;
+		/// @brief 既にロードされているメッシュを取得します
+		virtual MeshHandle GetMesh(const std::string& name) const = 0;
 
 		//* 描画用関数 *//
 		/// @brief これから先の描画指令がどこに対して行うかを決める関数,再度変更があるまで変更を保持します.設定されていない場合Swapchainに書きこまれます

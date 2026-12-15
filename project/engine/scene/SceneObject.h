@@ -8,8 +8,8 @@ namespace QFE::SCENE {
 	class SceneObject final {
 	public:
 		explicit SceneObject(const QFE::StaticComponentRegistry& registry);
-		bool Load(const std::string& filePath);
-		void Save(const std::string& filePath) const;
+		bool Deserialize(const nlohmann::json& sceneJson);
+		nlohmann::json Serialize() const;
 		EntityManager& GetEntityManager() { return entityManager_; }
 		EntityManager* GetEntityManagerPtr() { return &entityManager_; }
 

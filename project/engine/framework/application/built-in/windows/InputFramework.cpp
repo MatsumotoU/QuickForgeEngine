@@ -59,7 +59,7 @@ namespace {
 	}
 }
 
-void QFE::FRAMEWORK::UpdateInputMovement(IQuickForgeEngine* engine, SCENE::SceneHandle targetScene, float deltaTime) {
+void QFE::FRAMEWORK::UpdateInputMovement(IQuickForgeEngine* engine, SCENE::SceneInstanceHandle targetScene, float deltaTime) {
 	if (!engine || !std::isfinite(deltaTime) || deltaTime <= 0.0f) return;
 	auto* input = engine->GetInputInterface();
 	auto* scenes = engine->GetSceneInterface();

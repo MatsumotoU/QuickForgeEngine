@@ -14,7 +14,7 @@
 namespace {
 	void DrawSceneInternal(
 		QFE::FRAMEWORK::IQuickForgeEngine* engine,
-		QFE::SCENE::SceneHandle targetScene,
+		QFE::SCENE::SceneInstanceHandle targetScene,
 		const QFE::MATH::CameraData* camera,
 		QFE::GRAPHIC::RenderTargetHandle renderTarget,
 		QFE::GRAPHIC::DepthStencilHandle depth) {
@@ -94,12 +94,12 @@ namespace {
 	}
 }
 
-void QFE::FRAMEWORK::DrawScene(IQuickForgeEngine* engine, SCENE::SceneHandle targetScene,
+void QFE::FRAMEWORK::DrawScene(IQuickForgeEngine* engine, SCENE::SceneInstanceHandle targetScene,
 	GRAPHIC::RenderTargetHandle renderTarget, GRAPHIC::DepthStencilHandle depth) {
 	DrawSceneInternal(engine, targetScene, nullptr, renderTarget, depth);
 }
 
-void QFE::FRAMEWORK::DrawScene(IQuickForgeEngine* engine, SCENE::SceneHandle targetScene,
+void QFE::FRAMEWORK::DrawScene(IQuickForgeEngine* engine, SCENE::SceneInstanceHandle targetScene,
 	const MATH::CameraData& camera, GRAPHIC::RenderTargetHandle renderTarget, GRAPHIC::DepthStencilHandle depth) {
 	DrawSceneInternal(engine, targetScene, &camera, renderTarget, depth);
 }

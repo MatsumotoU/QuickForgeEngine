@@ -41,11 +41,11 @@ namespace QFE::ASSET {
 		std::unique_ptr<Assimp::Importer> importer;
 		const aiScene* scene = nullptr;
 		std::vector<MeshInstance> instances;
-		std::unordered_map<std::string, const aiNode*> nodes;
+		std::unordered_map<std::filesystem::path, const aiNode*> nodes;
 	};
 }
 
-std::vector<EmbeddedImageData> AssimpModelLoader::GetGlbEmbeddedImages(const std::string& filePath) const {
+std::vector<EmbeddedImageData> AssimpModelLoader::GetGlbEmbeddedImages(const std::filesystem::path& filePath) const {
 	const auto found = animatedGlbCache.find(filePath);
 	if (found == animatedGlbCache.end() || !found->second->scene) return {};
 	const auto* scene = found->second->scene;
@@ -84,7 +84,7 @@ namespace {
 	}
 
 	void CopyGlbMaterial(const aiScene* scene, const aiMesh* mesh,
-		const std::string& filePath, ModelMaterialData& output, bool firstMesh) {
+		const std::filesystem::path& filePath, ModelMaterialData& output, bool firstMesh) {
 		if (mesh->mMaterialIndex >= scene->mNumMaterials) return;
 		const aiMaterial* material = scene->mMaterials[mesh->mMaterialIndex];
 		if (firstMesh) {
@@ -101,11 +101,11 @@ namespace {
 		const aiTexture* embedded = scene->GetEmbeddedTexture(texturePath.C_Str());
 		if (embedded && embedded->mHeight == 0) {
 			output.embeddedTextureIndex = EmbeddedTextureIndex(scene, embedded);
-			output.textureName = filePath + "#" + texturePath.C_Str();
+			output.textureName = Utf8Name(filePath) + "#" + texturePath.C_Str();
 			const auto* begin = reinterpret_cast<const uint8_t*>(embedded->pcData);
 			output.embeddedTextureData.assign(begin, begin + embedded->mWidth);
 		} else if (!embedded) {
-			output.textureName = Utf8Name((Utf8Path(filePath).parent_path() / Utf8Path(texturePath.C_Str())).lexically_normal());
+			output.textureName = Utf8Name((filePath.parent_path() / Utf8Path(texturePath.C_Str())).lexically_normal());
 		}
 	}
 
@@ -183,7 +183,7 @@ namespace {
 
 	void SampleAnimatedVertices(const AnimatedGlbScene& asset, const aiAnimation* clip,
 		double tick, std::vector<MeshVertexData>& output) {
-		std::unordered_map<std::string, const aiNodeAnim*> channels;
+		std::unordered_map<std::filesystem::path, const aiNodeAnim*> channels;
 		if (clip) for (unsigned int i = 0; i < clip->mNumChannels; ++i)
 			channels[clip->mChannels[i]->mNodeName.C_Str()] = clip->mChannels[i];
 		// 親から順にローカル変換を合成し、各ボーンが頂点に与える変換の計算に使う。
@@ -227,7 +227,7 @@ namespace {
 		}
 	}
 
-	bool LoadAnimatedGlbScene(const AnimatedGlbScene& asset, const std::string& filePath, ModelData& modelData) {
+	bool LoadAnimatedGlbScene(const AnimatedGlbScene& asset, const std::filesystem::path& filePath, ModelData& modelData) {
 		uint64_t vertexCount = 0, indexCount = 0;
 		for (const auto& instance : asset.instances) {
 			vertexCount += instance.mesh->mNumVertices;
@@ -260,7 +260,7 @@ namespace {
 		return true;
 	}
 
-	bool LoadStaticGlbScene(const aiScene* scene, const std::string& filePath, ModelData& modelData) {
+	bool LoadStaticGlbScene(const aiScene* scene, const std::filesystem::path& filePath, ModelData& modelData) {
 		uint64_t vertexCount = 0;
 		uint64_t indexCount = 0;
 		for (unsigned int meshIndex = 0; meshIndex < scene->mNumMeshes; ++meshIndex) {
@@ -322,12 +322,12 @@ namespace {
 			if (const aiTexture* embedded = scene->GetEmbeddedTexture(texturePath.C_Str());
 				embedded != nullptr && embedded->mHeight == 0) {
 				combined.material.embeddedTextureIndex = EmbeddedTextureIndex(scene, embedded);
-				combined.material.textureName = filePath + "#" + texturePath.C_Str();
+				combined.material.textureName = Utf8Name(filePath) + "#" + texturePath.C_Str();
 				const auto* begin = reinterpret_cast<const uint8_t*>(embedded->pcData);
 				combined.material.embeddedTextureData.assign(begin, begin + embedded->mWidth);
 			} else if (embedded == nullptr) {
 				combined.material.textureName = Utf8Name(
-					(Utf8Path(filePath).parent_path() / Utf8Path(texturePath.C_Str())).lexically_normal());
+					(filePath.parent_path() / Utf8Path(texturePath.C_Str())).lexically_normal());
 			}
 		}
 		if (scene->mNumMaterials > 1) {
@@ -347,7 +347,8 @@ void AssimpModelLoader::Initialize() {
 	QFE_LOG("AssimpModelLoader initialized, model cache cleared.");
 }
 
-bool QFE::ASSET::AssimpModelLoader::LoadModel(const std::string& filePath, ModelData& modelData) {
+// 読み込み元は path のまま保持し、Assimp へ渡す時点で UTF-8 に変換する。
+bool QFE::ASSET::AssimpModelLoader::LoadModel(const std::filesystem::path& filePath, ModelData& modelData) {
 	if (IsModelCached(filePath)) {
 		modelData = modelCache[filePath];
 		return true;
@@ -356,13 +357,13 @@ bool QFE::ASSET::AssimpModelLoader::LoadModel(const std::string& filePath, Model
 			modelCache[filePath] = modelData; // キャッシュに保存
 			return true;
 		} else {
-			QFE_LOG(std::format("Failed to load model: {}", filePath));
+			QFE_LOG(std::format("Failed to load model: {}", Utf8Name(filePath)));
 			return false;
 		}
 	}
 }
 
-ModelData& AssimpModelLoader::LoadModel(const std::string& filePath) {
+ModelData& AssimpModelLoader::LoadModel(const std::filesystem::path& filePath) {
 	// キャッシュにモデルデータが存在する場合はキャッシュから返す
 	if (IsModelCached(filePath)) {
 		return modelCache[filePath];
@@ -372,7 +373,7 @@ ModelData& AssimpModelLoader::LoadModel(const std::string& filePath) {
 	}
 }
 
-SkinningModelData& QFE::ASSET::AssimpModelLoader::LoadSkinningModel(const std::string& filePath) {
+SkinningModelData& QFE::ASSET::AssimpModelLoader::LoadSkinningModel(const std::filesystem::path& filePath) {
 	// キャッシュにスキニングモデルデータが存在する場合はキャッシュから返す
 	if (skinningModelCache.find(filePath) != skinningModelCache.end()) {
 		return skinningModelCache[filePath];
@@ -382,10 +383,10 @@ SkinningModelData& QFE::ASSET::AssimpModelLoader::LoadSkinningModel(const std::s
 	}
 }
 
-ModelData& AssimpModelLoader::ForceLoadModel(const std::string& filePath) {
+ModelData& AssimpModelLoader::ForceLoadModel(const std::filesystem::path& filePath) {
 	// キャッシュを無視した場合ログを出力する
 	if (IsModelCached(filePath)) {
-		QFE_LOG(std::format("Force loading model, but it is already cached: {}", filePath));
+		QFE_LOG(std::format("Force loading model, but it is already cached: {}", Utf8Name(filePath)));
 	}
 
 	// キャッシュを無視して新たにモデルデータを読み込む,キャッシュに存在する場合は上書きする
@@ -394,7 +395,7 @@ ModelData& AssimpModelLoader::ForceLoadModel(const std::string& filePath) {
 	return modelCache[filePath];
 }
 
-std::vector<std::string> AssimpModelLoader::GetGlbAnimationNames(const std::string& filePath) const {
+std::vector<std::string> AssimpModelLoader::GetGlbAnimationNames(const std::filesystem::path& filePath) const {
 	std::vector<std::string> names;
 	const auto found = animatedGlbCache.find(filePath);
 	if (found == animatedGlbCache.end()) return names;
@@ -403,7 +404,7 @@ std::vector<std::string> AssimpModelLoader::GetGlbAnimationNames(const std::stri
 	return names;
 }
 
-double AssimpModelLoader::GetGlbAnimationDuration(const std::string& filePath, const std::string& clipName) const {
+double AssimpModelLoader::GetGlbAnimationDuration(const std::filesystem::path& filePath, const std::string& clipName) const {
 	const auto found = animatedGlbCache.find(filePath);
 	if (found == animatedGlbCache.end()) return 0.0;
 	const aiScene* scene = found->second->scene;
@@ -416,7 +417,7 @@ double AssimpModelLoader::GetGlbAnimationDuration(const std::string& filePath, c
 	return 0.0;
 }
 
-bool AssimpModelLoader::SampleGlbAnimation(const std::string& filePath, const std::string& clipName,
+bool AssimpModelLoader::SampleGlbAnimation(const std::filesystem::path& filePath, const std::string& clipName,
 	double timeSeconds, std::vector<MeshVertexData>& outVertices) const {
 	const auto found = animatedGlbCache.find(filePath);
 	if (found == animatedGlbCache.end()) return false;
@@ -436,22 +437,22 @@ bool AssimpModelLoader::SampleGlbAnimation(const std::string& filePath, const st
 	return true;
 }
 
-bool AssimpModelLoader::IsModelCached(const std::string& filePath) const {
+bool AssimpModelLoader::IsModelCached(const std::filesystem::path& filePath) const {
 	// キャッシュにモデルデータが存在するかどうかを確認
 	if (modelCache.find(filePath) != modelCache.end()) {
-		QFE_LOG(std::format("Model found in cache: {}", filePath));
+		QFE_LOG(std::format("Model found in cache: {}", Utf8Name(filePath)));
 		return true;
 	} else {
-		QFE_LOG(std::format("Model not found in cache: {}", filePath));
+		QFE_LOG(std::format("Model not found in cache: {}", Utf8Name(filePath)));
 		return false;
 	}
 }
 
-bool AssimpModelLoader::LoadModelData(const std::string& filePath, ModelData& modelData) {
+bool AssimpModelLoader::LoadModelData(const std::filesystem::path& filePath, ModelData& modelData) {
 	auto importer = std::make_unique<Assimp::Importer>();
 	// ファイルの存在確認
 	if (!QFE::FILE::HasFile(filePath)) {
-		QFE_LOG(std::format("Model file not found: {}", filePath));
+		QFE_LOG(std::format("Model file not found: {}", Utf8Name(filePath)));
 		return false;
 	}
 
@@ -459,22 +460,22 @@ bool AssimpModelLoader::LoadModelData(const std::string& filePath, ModelData& mo
 	modelData.name = QFE::FILE::GetFileName(filePath);
 
 	// モデルの読み込み
-	std::string extension = Utf8Path(filePath).extension().string();
+	std::string extension = filePath.extension().string();
 	std::transform(extension.begin(), extension.end(), extension.begin(),
 		[](unsigned char value) { return static_cast<char>(std::tolower(value)); });
 	const bool isGlb = extension == ".glb";
 	const aiScene* scene = importer->ReadFile(
-		filePath,
+		Utf8Name(filePath),
 		isGlb
 			? (aiProcess_Triangulate | aiProcess_GenNormals |
 				aiProcess_MakeLeftHanded | aiProcess_FlipWindingOrder)
 			: (aiProcess_Triangulate | aiProcess_FlipUVs | aiProcess_GenNormals));
 	if (!scene || !scene->HasMeshes()) {
-		QFE_LOG(std::format("Failed to load model: {}", filePath));
+		QFE_LOG(std::format("Failed to load model: {}", Utf8Name(filePath)));
 		return false;
 	}
 
-	QFE_LOG(std::format("Model Load Success: {}", filePath));
+	QFE_LOG(std::format("Model Load Success: {}", Utf8Name(filePath)));
 	if (isGlb) {
 		// アニメーションでは再生時にノードの姿勢を計算するため、階層を残してシーンの所有者も保持する。
 		if (scene->HasAnimations()) {
@@ -549,7 +550,7 @@ bool AssimpModelLoader::LoadModelData(const std::string& filePath, ModelData& mo
 			aiString texPath;
 			if (material->GetTexture(aiTextureType_DIFFUSE, 0, &texPath) == AI_SUCCESS) {
 				// MTLの画像はモデルのディレクトリを基準に解決し、旧形式は従来のアセット基準で扱う。
-				const auto texturePath = (Utf8Path(filePath).parent_path() / Utf8Path(texPath.C_Str())).lexically_normal();
+				const auto texturePath = (filePath.parent_path() / Utf8Path(texPath.C_Str())).lexically_normal();
 				std::error_code error;
 				meshData.material.textureName = std::filesystem::is_regular_file(texturePath, error)
 					? Utf8Name(texturePath) : std::string(texPath.C_Str());
@@ -566,11 +567,11 @@ bool AssimpModelLoader::LoadModelData(const std::string& filePath, ModelData& mo
 	return true;
 }
 
-bool QFE::ASSET::AssimpModelLoader::LoadSkinningModelData(const std::string& filePath, SkinningModelData& skinningModelData) {
+bool QFE::ASSET::AssimpModelLoader::LoadSkinningModelData(const std::filesystem::path& filePath, SkinningModelData& skinningModelData) {
 	Assimp::Importer importer;
 	// ファイルの存在確認
 	if (!QFE::FILE::HasFile(filePath)) {
-		QFE_LOG(std::format("Model file not found: {}", filePath));
+		QFE_LOG(std::format("Model file not found: {}", Utf8Name(filePath)));
 		assert(false && "Model file not found");
 		return false;
 	}
@@ -580,7 +581,7 @@ bool QFE::ASSET::AssimpModelLoader::LoadSkinningModelData(const std::string& fil
 
 	// モデルの読み込み
 	const aiScene* scene = importer.ReadFile(
-		filePath,
+		Utf8Name(filePath),
 		aiProcess_Triangulate |
 		aiProcess_FlipUVs |
 		aiProcess_GenNormals
@@ -590,7 +591,7 @@ bool QFE::ASSET::AssimpModelLoader::LoadSkinningModelData(const std::string& fil
 		return false;
 	}
 
-	QFE_LOG(std::format("Model Load Success: {}", filePath));
+	QFE_LOG(std::format("Model Load Success: {}", Utf8Name(filePath)));
 
 	for (unsigned int meshIdx = 0; meshIdx < scene->mNumMeshes; ++meshIdx) {
 		const aiMesh* mesh = scene->mMeshes[meshIdx];

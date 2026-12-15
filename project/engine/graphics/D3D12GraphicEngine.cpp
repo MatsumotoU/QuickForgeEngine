@@ -333,7 +333,7 @@ DepthStencilHandle QFE::GRAPHIC::D3D12GraphicEngine::CreateDepthStencilBuffer(ui
 
 TextureHandle QFE::GRAPHIC::D3D12GraphicEngine::LoadTextureFromFile(const std::filesystem::path& texturePath, bool* isCubeMap) {
 	// ローダーが SRV の生成に使った判定を登録側にも返す。
-	return static_cast<TextureHandle>(textureLoader_->LoadTexture(texturePath.string(), isCubeMap));
+	return static_cast<TextureHandle>(textureLoader_->LoadTexture(texturePath, isCubeMap));
 }
 
 MeshHandle QFE::GRAPHIC::D3D12GraphicEngine::RegisterIndexedMesh(const std::string& meshName,
@@ -353,6 +353,14 @@ TextureHandle QFE::GRAPHIC::D3D12GraphicEngine::GetRenderTargetTexture(RenderTar
 		renderPass_->GetOffscreenBarrierShaderResourceHandle(renderTarget);
 	// 変換して伝える
 	return static_cast<TextureHandle>(resource);
+}
+
+TextureHandle QFE::GRAPHIC::D3D12GraphicEngine::GetTexture(const std::string& name, bool cube) const {
+	return static_cast<TextureHandle>(textureLoader_->Find(name, cube));
+}
+
+MeshHandle QFE::GRAPHIC::D3D12GraphicEngine::GetMesh(const std::string& name) const {
+	return meshRegister_->Find(name);
 }
 
 void QFE::GRAPHIC::D3D12GraphicEngine::SetRenderTarget(RenderTargetHandle target, DepthStencilHandle depth) {

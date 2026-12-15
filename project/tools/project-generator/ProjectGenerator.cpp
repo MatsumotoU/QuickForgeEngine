@@ -4819,7 +4819,7 @@ void QFE::APPLICATION::ProjectGenerator::SaveConfiguration(
 
 	const std::string configurationPathString =
 		QFE::ConvertString(configurationPath.wstring());
-	if (!QFE::FILE::SaveJSONToFile(configurationPathString, configuration)) {
+	if (!QFE::FILE::SaveJSONToFile(configurationPath, configuration)) {
 		premakeStatus_ = "Could not save ProjectGenerator configuration.";
 		return;
 	}

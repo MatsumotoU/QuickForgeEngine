@@ -1,3 +1,5 @@
+#include "EngineDefines.h"
+#include "string/MyString.h"
 #include <algorithm>
 #include <cctype>
 #include <numeric>
@@ -170,25 +172,20 @@ QFE::SCENE::ISceneManager* QFE::FRAMEWORK::WindowsQuickForgeEngine::GetSceneInte
 }
 
 const QFE::GRAPHIC::TextureHandle QFE::FRAMEWORK::WindowsQuickForgeEngine::GetImage(const std::string& imageName) const {
-	// シーン内の images/... も LoadAsset が登録したファイル名で検索する。
-	const auto name = imageName.substr(imageName.find_last_of("/\\") + 1);
-	const auto found = imageMap_.find(name);
-	return found == imageMap_.end() ? QFE::GRAPHIC::TextureHandle::Invalid : found->second;
+	// 名前の解決は登録元に任せる。
+	return graphicEngine_->GetTexture(imageName, false);
 }
 
-QFE::GRAPHIC::TextureHandle QFE::FRAMEWORK::WindowsQuickForgeEngine::GetSkyBoxImage(const std::string& imageName) const {
-	// SkyBoxComponent の相対パスも、登録時と同じファイル名に揃える。
-	const std::string::size_type separator = imageName.find_last_of("/\\");
-	const std::string name = separator == std::string::npos ? imageName : imageName.substr(separator + 1);
-	const std::unordered_map<std::string, QFE::GRAPHIC::TextureHandle>::const_iterator found = skyBoxImageMap_.find(name);
-	return found == skyBoxImageMap_.end() ? QFE::GRAPHIC::TextureHandle::Invalid : found->second;
+const QFE::GRAPHIC::TextureHandle QFE::FRAMEWORK::WindowsQuickForgeEngine::GetSkyBoxImage(const std::string& imageName) const {
+	return graphicEngine_->GetTexture(imageName, true);
 }
 
 const QFE::GRAPHIC::MeshHandle QFE::FRAMEWORK::WindowsQuickForgeEngine::GetMesh(const std::string& meshName) const {
-	if (meshMap_.contains(meshName)) {
-		return meshMap_.at(meshName);
-	}
-	return QFE::GRAPHIC::MeshHandle::Invalid;
+	return graphicEngine_->GetMesh(meshName);
+}
+
+const QFE::SCENE::SceneDataHandle QFE::FRAMEWORK::WindowsQuickForgeEngine::GetSceneData(const std::string& sceneName) const {
+	return sceneManager_->GetSceneData(sceneName);
 }
 
 void QFE::FRAMEWORK::WindowsQuickForgeEngine::LoadAsset(const std::filesystem::path& rootDirectory) {
@@ -199,7 +196,7 @@ void QFE::FRAMEWORK::WindowsQuickForgeEngine::LoadAsset(const std::filesystem::p
 		// 三角形の描画順に展開済みの頂点なので、連番で元の面の向きを保つ。
 		mesh.index.resize(mesh.vertex.size());
 		std::iota(mesh.index.begin(), mesh.index.end(), 0u);
-		meshMap_[name] = graphicEngine_->RegisterIndexedMesh(name, mesh);
+		graphicEngine_->RegisterIndexedMesh(name, mesh);
 	}
 
 	if (rootDirectory.empty()) return;
@@ -216,30 +213,37 @@ void QFE::FRAMEWORK::WindowsQuickForgeEngine::LoadAsset(const std::filesystem::p
 		// ファイルのパスを確保
 		const std::filesystem::path& path = entry.path();
 
-		// DDS には通常の2D画像もあるため、読み込み時に判定した種類で登録先を決める。
+		// 拡張子の大文字・小文字で登録対象が変わらないようにする。
 		std::string extension = path.extension().string();
 		std::transform(extension.begin(), extension.end(), extension.begin(),
 			[](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 		if (extension == ".png" || extension == ".dds") {
-			bool isCubeMap = false;
-			const QFE::GRAPHIC::TextureHandle texture = graphicEngine_->LoadTextureFromFile(path, &isCubeMap);
-			if (texture != QFE::GRAPHIC::TextureHandle::Invalid) {
-				(isCubeMap ? skyBoxImageMap_ : imageMap_)[path.filename().string()] = texture;
-			}
+			graphicEngine_->LoadTextureFromFile(path);
 			continue;
 		}
 
 		// モデルの読み込み
-		if (path.extension().string() == ".obj") {
-			const QFE::ASSET::ModelData& model = modelLoader_->LoadModel(path.string());
+		if (extension == ".obj") {
+			const QFE::ASSET::ModelData& model = modelLoader_->LoadModel(path);
 			// 単一メッシュはモデル名で、複数の場合だけ添え字付きの名前で取得できるようにする。
 			uint32_t index = 0;
 			for (const QFE::ASSET::MeshData& mesh : model.meshes) {
 				const std::string name = model.meshes.size() > 1
 					? model.name + "_" + std::to_string(index) : model.name;
-				meshMap_[name] = graphicEngine_->RegisterIndexedMesh(name, mesh.indexedMeshData);
+				// 自動探索で別のモデルが既存メッシュを差し替えないようにする。
+				if (graphicEngine_->GetMesh(name) != QFE::GRAPHIC::MeshHandle::Invalid) {
+					QFE_LOG("Duplicate mesh: " + name, QFE::LogLevel::Error);
+				} else {
+					graphicEngine_->RegisterIndexedMesh(name, mesh.indexedMeshData);
+				}
 				++index;
 			}
+		}
+
+		// シーンの読み込み
+		if (extension == ".scene") {
+			// シーンをキャッシュするだけ.これでアプリケーション側からファイル名だけでシーンを作れる
+			sceneManager_->ForceLoadScene(path);
 		}
 	}
 }

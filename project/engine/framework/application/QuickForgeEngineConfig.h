@@ -1,4 +1,5 @@
 #pragma once
+#include <filesystem>
 #include "core/graphic/GraphicEngineConfig.h"
 
 namespace QFE::FRAMEWORK{
@@ -12,7 +13,7 @@ namespace QFE::FRAMEWORK{
 		uint32_t wakeUpWindowHeight_;
 
 		// リソース
-		std::wstring resourceRootDirectoryPath_;
+		std::filesystem::path resourceRootDirectoryPath_;
 
 		// グラフィック機能のコンフィグ
 		QFE::GRAPHIC::GraphicEngineConfig graphicConfig_;
