@@ -1,0 +1,336 @@
+{
+    "entities": [
+        {
+            "ObjectInfoComponent": {
+                "name": "DashBoots",
+                "tags": [
+                    "Default"
+                ],
+                "uuid": "1d10f72e-1bb8-419f-8f07-d75700776791"
+            },
+            "TransformComponent": {
+                "transform": {
+                    "rotate": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "scale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    },
+                    "translate": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    }
+                }
+            },
+            "ItemComponent": {
+                "enabled": true,
+                "pickupRadius": 0.4,
+                "floorClearance": 0.2,
+                "healthOperation": "None",
+                "healthValue": 0,
+                "attackOperation": "None",
+                "attackValue": 0,
+                "pickupComponent": "DashComponent"
+            }
+        },
+        {
+            "ObjectInfoComponent": {
+                "name": "Foot",
+                "tags": [
+                    "Default"
+                ],
+                "uuid": "b19156b4-ddb3-4e3a-b8bd-c2f532e106f5"
+            },
+            "TransformComponent": {
+                "transform": {
+                    "translate": {
+                        "x": -0.15,
+                        "y": -0.1,
+                        "z": 0
+                    },
+                    "rotate": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "scale": {
+                        "x": 0.24,
+                        "y": 0.2,
+                        "z": 0.42
+                    }
+                }
+            },
+            "ModelRenderComponent": {
+                "modelName": "Primitive/Box",
+                "textureName": ""
+            },
+            "MaterialComponent": {
+                "albedoColor": {
+                    "x": 0.12,
+                    "y": 0.32,
+                    "z": 0.8,
+                    "w": 1
+                },
+                "metallic": 0,
+                "smoothness": 0.5
+            },
+            "ShaderComponent": {
+                "castShadow": true,
+                "receiveShadow": true
+            },
+            "ParentComponent": {
+                "parent": "1d10f72e-1bb8-419f-8f07-d75700776791"
+            }
+        },
+        {
+            "ObjectInfoComponent": {
+                "name": "Shaft",
+                "tags": [
+                    "Default"
+                ],
+                "uuid": "faba93f2-9fa0-4af9-8913-3a2ad3f72fdd"
+            },
+            "TransformComponent": {
+                "transform": {
+                    "translate": {
+                        "x": -0.15,
+                        "y": 0.08,
+                        "z": 0.09
+                    },
+                    "rotate": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "scale": {
+                        "x": 0.24,
+                        "y": 0.2,
+                        "z": 0.24
+                    }
+                }
+            },
+            "ModelRenderComponent": {
+                "modelName": "Primitive/Box",
+                "textureName": ""
+            },
+            "MaterialComponent": {
+                "albedoColor": {
+                    "x": 0.12,
+                    "y": 0.32,
+                    "z": 0.8,
+                    "w": 1
+                },
+                "metallic": 0,
+                "smoothness": 0.5
+            },
+            "ShaderComponent": {
+                "castShadow": true,
+                "receiveShadow": true
+            },
+            "ParentComponent": {
+                "parent": "1d10f72e-1bb8-419f-8f07-d75700776791"
+            }
+        },
+        {
+            "ObjectInfoComponent": {
+                "name": "Cuff",
+                "tags": [
+                    "Default"
+                ],
+                "uuid": "41fab474-dcbb-478e-8b86-d962449c5c54"
+            },
+            "TransformComponent": {
+                "transform": {
+                    "translate": {
+                        "x": -0.15,
+                        "y": 0.2,
+                        "z": 0.09
+                    },
+                    "rotate": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "scale": {
+                        "x": 0.27,
+                        "y": 0.08,
+                        "z": 0.27
+                    }
+                }
+            },
+            "ModelRenderComponent": {
+                "modelName": "Primitive/Box",
+                "textureName": ""
+            },
+            "MaterialComponent": {
+                "albedoColor": {
+                    "x": 1,
+                    "y": 0.7,
+                    "z": 0.1,
+                    "w": 1
+                },
+                "metallic": 0,
+                "smoothness": 0.5
+            },
+            "ShaderComponent": {
+                "castShadow": true,
+                "receiveShadow": true
+            },
+            "ParentComponent": {
+                "parent": "1d10f72e-1bb8-419f-8f07-d75700776791"
+            }
+        },
+        {
+            "ObjectInfoComponent": {
+                "name": "Foot",
+                "tags": [
+                    "Default"
+                ],
+                "uuid": "d14a443a-fd4d-4d2d-bde8-d6834e2cf937"
+            },
+            "TransformComponent": {
+                "transform": {
+                    "translate": {
+                        "x": 0.15,
+                        "y": -0.1,
+                        "z": 0
+                    },
+                    "rotate": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "scale": {
+                        "x": 0.24,
+                        "y": 0.2,
+                        "z": 0.42
+                    }
+                }
+            },
+            "ModelRenderComponent": {
+                "modelName": "Primitive/Box",
+                "textureName": ""
+            },
+            "MaterialComponent": {
+                "albedoColor": {
+                    "x": 0.12,
+                    "y": 0.32,
+                    "z": 0.8,
+                    "w": 1
+                },
+                "metallic": 0,
+                "smoothness": 0.5
+            },
+            "ShaderComponent": {
+                "castShadow": true,
+                "receiveShadow": true
+            },
+            "ParentComponent": {
+                "parent": "1d10f72e-1bb8-419f-8f07-d75700776791"
+            }
+        },
+        {
+            "ObjectInfoComponent": {
+                "name": "Shaft",
+                "tags": [
+                    "Default"
+                ],
+                "uuid": "248c006b-a545-4114-b207-208efe796142"
+            },
+            "TransformComponent": {
+                "transform": {
+                    "translate": {
+                        "x": 0.15,
+                        "y": 0.08,
+                        "z": 0.09
+                    },
+                    "rotate": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "scale": {
+                        "x": 0.24,
+                        "y": 0.2,
+                        "z": 0.24
+                    }
+                }
+            },
+            "ModelRenderComponent": {
+                "modelName": "Primitive/Box",
+                "textureName": ""
+            },
+            "MaterialComponent": {
+                "albedoColor": {
+                    "x": 0.12,
+                    "y": 0.32,
+                    "z": 0.8,
+                    "w": 1
+                },
+                "metallic": 0,
+                "smoothness": 0.5
+            },
+            "ShaderComponent": {
+                "castShadow": true,
+                "receiveShadow": true
+            },
+            "ParentComponent": {
+                "parent": "1d10f72e-1bb8-419f-8f07-d75700776791"
+            }
+        },
+        {
+            "ObjectInfoComponent": {
+                "name": "Cuff",
+                "tags": [
+                    "Default"
+                ],
+                "uuid": "4f703523-bc51-40fb-9648-746b14a6429e"
+            },
+            "TransformComponent": {
+                "transform": {
+                    "translate": {
+                        "x": 0.15,
+                        "y": 0.2,
+                        "z": 0.09
+                    },
+                    "rotate": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "scale": {
+                        "x": 0.27,
+                        "y": 0.08,
+                        "z": 0.27
+                    }
+                }
+            },
+            "ModelRenderComponent": {
+                "modelName": "Primitive/Box",
+                "textureName": ""
+            },
+            "MaterialComponent": {
+                "albedoColor": {
+                    "x": 1,
+                    "y": 0.7,
+                    "z": 0.1,
+                    "w": 1
+                },
+                "metallic": 0,
+                "smoothness": 0.5
+            },
+            "ShaderComponent": {
+                "castShadow": true,
+                "receiveShadow": true
+            },
+            "ParentComponent": {
+                "parent": "1d10f72e-1bb8-419f-8f07-d75700776791"
+            }
+        }
+    ]
+}

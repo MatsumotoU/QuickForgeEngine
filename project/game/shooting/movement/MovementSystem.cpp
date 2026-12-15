@@ -10,6 +10,7 @@
 #include "game/shooting/combat/RicochetCombatComponent.h"
 #include "game/shooting/movement/AutoScrollComponent.h"
 #include "game/shooting/movement/MoveLimitComponent.h"
+#include "game/shooting/movement/DashComponent.h"
 #include "game/shooting/movement/PlayerTrackingComponent.h"
 #include "game/shooting/shooting/ShootingPlayerComponent.h"
 #include "game/shooting/treasure/ItemComponent.h"
@@ -104,10 +105,16 @@ bool QFE::GAMESYSTEM::InputMovementSystem(
 
 	entityManager.Each<QFE::COMPONENTS::InputMovementComponent>(
 		[&](uint32_t entityId, QFE::COMPONENTS::InputMovementComponent& movement) {
+			auto* dash = entityManager.GetComponentPtr<QFE::STG::DashComponent>(entityId);
 			if (!movement.enabled || IsEncounterPlayerInputLocked(entityManager, entityId) ||
 				IsEncounterEnemyWaiting(entityManager, entityId) ||
 				(entityManager.HasComponent<QFE::STG::ShootingPlayerComponent>(entityId) &&
 					!entityManager.GetComponent<QFE::STG::ShootingPlayerComponent>(entityId).inputEnabled)) {
+				// 入室演出などをまたいで直前の入力や移動を再開させない。
+				if (dash) {
+					dash->remaining = 0.0f;
+					for (auto& timer : dash->tapRemaining) timer = 0.0f;
+				}
 				return;
 			}
 
@@ -119,6 +126,36 @@ bool QFE::GAMESYSTEM::InputMovementSystem(
 				return configured && QFE::FRAMEWORK::IsGameActionEnabled(*systems.sceneManager, action);
 			};
 			const auto pressed = [&](const std::string& action) { return allowed(action) && QFE::FRAMEWORK::GetActionPress(inputInterface, resources.inputActions, action); };
+			if (dash) {
+				// 押した瞬間だけを方向ごとに数え、長押しや左右の交互入力を除く。
+				const std::string* actions[] = { &movement.rightActionName, &movement.leftActionName,
+					&movement.forwardActionName, &movement.backwardActionName };
+				for (int i = 0; i < 4; ++i) {
+					auto& timer = dash->tapRemaining[i];
+					timer = (std::max)(0.0f, timer - deltaTime);
+					if (!allowed(*actions[i])) {
+						timer = 0.0f;
+						continue;
+					}
+					if (dash->remaining > 0.0f || !QFE::FRAMEWORK::GetActionTrigger(inputInterface, resources.inputActions, *actions[i])) continue;
+					if (timer <= 0.0f) {
+						timer = dash->tapWindow;
+						continue;
+					}
+					timer = 0.0f;
+					dash->direction = (i < 2 ? movement.horizontalAxis : movement.verticalAxis) * (i % 2 ? -1.0f : 1.0f);
+					dash->remaining = dash->duration;
+				}
+				// 追加移動も通常と同じ壁判定を通し、最終フレームは残り時間分だけ進める。
+				if (dash->remaining > 0.0f) {
+					const float step = (std::min)(deltaTime, dash->remaining);
+					dash->remaining -= step;
+					if (auto* transform = entityManager.GetComponentPtr<QFE::SCENE::TransformComponent>(entityId)) {
+						transform->transform.translate += MoveInputCollider(entityManager, entityId,
+							dash->direction * dash->speed * step, resources.collisionGroups);
+					}
+				}
+			}
 			if (pressed(movement.rightActionName)) {
 				horizontalInput += 1.0f;
 			}

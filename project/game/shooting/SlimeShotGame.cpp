@@ -20,6 +20,7 @@
 #include "game/shooting/menu/TitleMenuComponent.h"
 #include "game/shooting/movement/AutoScrollComponent.h"
 #include "game/shooting/movement/MoveLimitComponent.h"
+#include "game/shooting/movement/DashComponent.h"
 #include "game/shooting/movement/PlayerTrackingComponent.h"
 #include "game/shooting/shooting/BulletComponent.h"
 #include "game/shooting/shooting/BulletEmitterComponent.h"
@@ -65,6 +66,8 @@ bool QFE::GAME::SlimeShotGame::RegisterGameComponents(StaticComponentRegistry& r
 		registry.RegisterComponent<STG::EnemyBulletComponent>("EnemyBulletComponent", "Gameplay") &&
 		registry.RegisterComponent<STG::HealthComponent>("HealthComponent", "Gameplay") &&
 		registry.RegisterComponent<STG::MoveLimitComponent>("MoveLimitComponent", "Gameplay") &&
+		// アイテムの pickupComponent から型名で付与できるようにする。
+		registry.RegisterComponent<STG::DashComponent>("DashComponent", "Gameplay") &&
 		registry.RegisterComponent<STG::PlayerTrackingComponent>("PlayerTrackingComponent", "Gameplay") &&
 		registry.RegisterComponent<STG::AutoScrollComponent>("AutoScrollComponent", "Gameplay") &&
 		registry.RegisterComponent<STG::EnemyAIComponent>("EnemyAIComponent", "Gameplay") &&

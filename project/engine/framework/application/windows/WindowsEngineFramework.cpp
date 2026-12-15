@@ -179,8 +179,9 @@ namespace {
 		*material = MaterialGpuData{};
 		material->color = color;
 		QFE::MATH::EulerTransform transform{};
+		// Quad の画像上端（V=0）は +Y 側。下向きが +Y の画面では中心を保って上下を反転する。
+		transform.scale = { size.x, -size.y, 1.0f };
 		// 頂点は中心原点なので、アプリが指定する左上座標を中心に変換する。
-		transform.scale = { size.x, size.y, 1.0f };
 		transform.translate = { position.x + size.x * 0.5f, position.y + size.y * 0.5f, 0.0f };
 		QFE::GRAPHIC::UpdateObject3dWVPMatrix(&graphics, transformHandle,
 			QFE::MATH::Matrix4x4::MakeAffineMatrix(transform), projection);

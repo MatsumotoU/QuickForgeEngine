@@ -120,7 +120,22 @@ void QFE::GAMESYSTEM::TreasureSystem(FRAMEWORK::WindowsQuickForgeEngineSystems& 
 	std::unordered_map<uint32_t, float> spawnedTime;
 	for (uint32_t id : chests) {
 		auto* chest = entities.GetComponentPtr<STG::TreasureChestComponent>(id);
-		if (!chest || !chest->enabled || chest->opened || !entities.HasComponent<SCENE::TransformComponent>(id)) continue;
+		if (!chest || !chest->enabled || !entities.HasComponent<SCENE::TransformComponent>(id)) continue;
+		// 取得を待たず、フタが開ききった時点から画面下部に案内を出す。
+		const auto drawHint = [&]() {
+			if (chest->hintSecondsLeft <= 0.0f) return;
+			const float width = resources.windowWidth * 0.375f;
+			resources.screenDrawQueue.DrawImage({ (resources.windowWidth - width) * 0.5f,
+				resources.windowHeight * 0.84f - width / 12.0f }, { width, width / 6.0f },
+				{ 1.0f, 1.0f, 1.0f, 1.0f }, chest->openHintImage);
+		};
+		if (chest->opened) {
+			if (chest->hintSecondsLeft > 0.0f) {
+				chest->hintSecondsLeft -= dt;
+				drawHint();
+			}
+			continue;
+		}
 		if (!chest->opening) {
 			const Vector3 center = WorldPosition(entities, id);
 			const float distance = (std::max)(0.0f, chest->openDistance);
@@ -152,6 +167,10 @@ void QFE::GAMESYSTEM::TreasureSystem(FRAMEWORK::WindowsQuickForgeEngineSystems& 
 		// 生成で ECS のストレージが移動するため、必要な設定を先にコピーする。
 		const auto settings = *chest;
 		chest->opening = false; chest->opened = true;
+		if (!chest->openHintImage.empty()) {
+			chest->hintSecondsLeft = 3.0f;
+			drawHint();
+		}
 		const auto world = SCENE::GetWorldMatrix(entities, id);
 		const auto origin = MATH::Vector4::EulerTransform({ settings.spawnOffset.x, settings.spawnOffset.y, settings.spawnOffset.z, 1.0f }, world).xyz();
 		const auto velocity = MATH::Vector4::EulerTransform({ settings.launchVelocity.x, settings.launchVelocity.y, settings.launchVelocity.z, 0.0f }, world).xyz();

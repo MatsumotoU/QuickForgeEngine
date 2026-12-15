@@ -13,6 +13,9 @@ namespace QFE::STG {
 		float openDuration = 0.5f;
 		float lidOpenAngle = 1.57f; // X 軸まわりの増分（ラジアン）。
 		std::string itemAsset = "entities/HealthItem.entity";
+		// 操作案内が必要な宝箱だけ、開ききったときに表示する画像を指定する。
+		std::string openHintImage;
+		float hintSecondsLeft = 0.0f; // 実行中のみ保持する。
 		QFE::MATH::Vector3 spawnOffset{ 0.0f, 0.8f, 0.0f };
 		QFE::MATH::Vector3 launchVelocity{ 0.0f, 3.5f, -1.5f };
 		float gravity = 9.8f;
@@ -30,6 +33,7 @@ namespace QFE::STG {
 			QFE_REFLECT_MEMBER(openDuration)
 			QFE_REFLECT_MEMBER(lidOpenAngle)
 			QFE_REFLECT_MEMBER(itemAsset)
+			QFE_REFLECT_MEMBER(openHintImage)
 			QFE_REFLECT_MEMBER(spawnOffset)
 			QFE_REFLECT_MEMBER(launchVelocity)
 			QFE_REFLECT_MEMBER(gravity)

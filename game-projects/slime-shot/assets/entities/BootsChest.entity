@@ -1,0 +1,31 @@
+{
+    "entities": [
+        {
+            "ObjectInfoComponent": { "name": "TreasureChest", "tags": ["Default"], "uuid": "2d766b80-5fb7-497f-9665-363744761fc7" },
+            "TransformComponent": { "transform": { "translate": { "x": 0.0, "y": 0.0, "z": 0.0 }, "rotate": { "x": 0.0, "y": 0.0, "z": 0.0 }, "scale": { "x": 1.0, "y": 1.0, "z": 1.0 } } },
+            "AABBColliderComponent": { "halfExtents": { "x": 0.5, "y": 0.4, "z": 0.4 }, "collisionGroup": "All" },
+            "TreasureChestComponent": { "enabled": true, "lid": "b05e99c7-b1cb-4482-b8ab-ab8b4c8e596d", "openDistance": 2.0, "openDuration": 0.5, "lidOpenAngle": 1.57, "itemAsset": "entities/DashBoots.entity", "openHintImage": "images/dash-hint.png", "spawnOffset": { "x": 0.0, "y": 0.8, "z": 0.0 }, "launchVelocity": { "x": 0.0, "y": 3.5, "z": -1.5 }, "gravity": 9.8, "floorOffset": -0.5 }
+        },
+        {
+            "ObjectInfoComponent": { "name": "ChestBody", "tags": ["Default"], "uuid": "5c110d11-bcf3-4a75-96c8-492e00a5462f" },
+            "ParentComponent": { "parent": "2d766b80-5fb7-497f-9665-363744761fc7" },
+            "TransformComponent": { "transform": { "translate": { "x": 0.0, "y": -0.1, "z": 0.0 }, "rotate": { "x": 0.0, "y": 0.0, "z": 0.0 }, "scale": { "x": 1.0, "y": 0.8, "z": 0.8 } } },
+            "ModelRenderComponent": { "modelName": "Primitive/Box", "textureName": "" },
+            "MaterialComponent": { "albedoColor": { "x": 0.45, "y": 0.2, "z": 0.05, "w": 1.0 }, "metallic": 0.0, "smoothness": 0.25 },
+            "ShaderComponent": { "castShadow": true, "receiveShadow": true }
+        },
+        {
+            "ObjectInfoComponent": { "name": "ChestLidPivot", "tags": ["Default"], "uuid": "b05e99c7-b1cb-4482-b8ab-ab8b4c8e596d" },
+            "ParentComponent": { "parent": "2d766b80-5fb7-497f-9665-363744761fc7" },
+            "TransformComponent": { "transform": { "translate": { "x": 0.0, "y": 0.3, "z": 0.4 }, "rotate": { "x": 0.0, "y": 0.0, "z": 0.0 }, "scale": { "x": 1.0, "y": 1.0, "z": 1.0 } } }
+        },
+        {
+            "ObjectInfoComponent": { "name": "ChestLid", "tags": ["Default"], "uuid": "79d76168-3658-4fc0-abed-1c9bc44fc961" },
+            "ParentComponent": { "parent": "b05e99c7-b1cb-4482-b8ab-ab8b4c8e596d" },
+            "TransformComponent": { "transform": { "translate": { "x": 0.0, "y": 0.1, "z": -0.4 }, "rotate": { "x": 0.0, "y": 0.0, "z": 0.0 }, "scale": { "x": 1.05, "y": 0.2, "z": 0.85 } } },
+            "ModelRenderComponent": { "modelName": "Primitive/Box", "textureName": "" },
+            "MaterialComponent": { "albedoColor": { "x": 0.65, "y": 0.4, "z": 0.08, "w": 1.0 }, "metallic": 0.0, "smoothness": 0.3 },
+            "ShaderComponent": { "castShadow": true, "receiveShadow": true }
+        }
+    ]
+}
