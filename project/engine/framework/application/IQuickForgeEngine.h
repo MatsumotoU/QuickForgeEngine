@@ -2,6 +2,7 @@
 #include <string>
 
 #include "framework/application/QuickForgeEngineConfig.h"
+#include "core/timer/FPSCounter.h"
 #include "core/graphic/GraphicEngineHandlers.h"
 #include "core/ecs/component/StaticComponentRegistry.h"
 #include "core/graphic/IGraphicEngine.h"
@@ -33,12 +34,16 @@ namespace QFE::FRAMEWORK {
 		virtual void PostDraw() = 0;
 		virtual void EndFrame() = 0;
 
-		// 取得したインターフェースの所有権はエンジンに残る。
+		// インターフェースを取得する
 		virtual QFE::GRAPHIC::IGraphicEngine* GetGraphicInterface() = 0;
 		virtual QFE::INPUT::InputInterface* GetInputInterface() = 0;
 		virtual QFE::SCENE::ISceneManager* GetSceneInterface() = 0;
 
-		// 読み込み済みのアセットを名前で検索し,見つからない場合はInvalid.
+		/// @brief 1フレームの時間を取得します
+		virtual const float GetDeltaTime() const = 0;
+		/// @brief 平均のFPSを取得します
+		virtual const float GetAverageFps() const = 0;
+		// @brief 読み込み済みのアセットを名前で検索し,見つからない場合はInvalid.
 		virtual const QFE::GRAPHIC::TextureHandle GetImage(const std::string& imageName) const = 0;
 		/// @brief 空の描画に使うキューブマップを取得する.未登録ならInvalid.
 		virtual const QFE::GRAPHIC::TextureHandle GetSkyBoxImage(const std::string& imageName) const = 0;

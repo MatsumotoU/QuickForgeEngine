@@ -3,7 +3,6 @@
 #include <filesystem>
 
 #include "framework/application/windows/WindowsQuickForgeEngine.h"
-#include "core/timer/FPSCounter.h"
 #include "framework/application/built-in/InputFramework.h"
 #include "framework/application/built-in/RenderingFramework.h"
 #include "framework/application/built-in/SceneFramework.h"
@@ -54,14 +53,12 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 
 		QFE::GRAPHIC::DepthStencilHandle main = graphicEngine->CreateDepthStencilBuffer(config.wakeUpWindowWidth_, config.wakeUpWindowHeight_);
 
-		QFE::FPSCounter frameTimer;
-		frameTimer.Reset();
 		while (windowsQFE.ProcessWindowMessages()) {
-			frameTimer.FrameStart();
 			windowsQFE.StartFrame();
 
 			// タイトルと同時に描画していても、操作を受け付けるのはゲーム側だけ。
-			QFE::FRAMEWORK::UpdateInputMovement(&windowsQFE, sceneHandle, frameTimer.GetDeltaTime());
+			QFE::FRAMEWORK::UpdateInputMovement(&windowsQFE, sceneHandle);
+
 			windowsQFE.PreDraw();
 
 			QFE::FRAMEWORK::DrawScene(
@@ -74,6 +71,11 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 				titleDepth);
 
 #ifdef USE_IMGUI
+			ImGui::Begin("Info");
+			ImGui::Text("fps: %f", windowsQFE.GetAverageFps());
+			ImGui::End();
+
+
 			ImGui::Begin("game");
 			// 片方だけ読み込みに失敗した場合も、もう片方の描画は続ける。
 			if (sceneHandle == QFE::SCENE::SceneInstanceHandle::Invalid) {
@@ -119,7 +121,6 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 			windowsQFE.PostDraw();
 			// 入力の終了処理まで含めた経過時間を次の移動量に使う。
 			windowsQFE.EndFrame();
-			frameTimer.FrameEnd();
 		}
 
 		windowsQFE.Finalize();

@@ -59,13 +59,24 @@ namespace {
 	}
 }
 
-void QFE::FRAMEWORK::UpdateInputMovement(IQuickForgeEngine* engine, SCENE::SceneInstanceHandle targetScene, float deltaTime) {
-	if (!engine || !std::isfinite(deltaTime) || deltaTime <= 0.0f) return;
+void QFE::FRAMEWORK::UpdateInputMovement(IQuickForgeEngine* engine, SCENE::SceneInstanceHandle targetScene) {
+	if (!engine) { 
+		return;
+	}
 	auto* input = engine->GetInputInterface();
 	auto* scenes = engine->GetSceneInterface();
-	if (!input || !scenes) return;
+	if (!input || !scenes) { 
+		return;
+	}
 	auto* entities = scenes->GetEntityManager(targetScene);
-	if (!entities) return;
+	if (!entities) { 
+		return;
+	}
+
+	float deltaTime = engine->GetDeltaTime();
+	if (!std::isfinite(deltaTime) || deltaTime <= 0.0f) {
+		return;
+	}
 
 	entities->Each<COMPONENTS::InputMovementComponent, SCENE::TransformComponent>(
 		[&](uint32_t id, COMPONENTS::InputMovementComponent& movement, SCENE::TransformComponent& transform) {

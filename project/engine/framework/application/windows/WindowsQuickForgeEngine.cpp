@@ -89,6 +89,9 @@ void QFE::FRAMEWORK::WindowsQuickForgeEngine::SetUp(const QuickForgeEngineConfig
 	// 外部アセットの指定がない場合も組み込みプリミティブは利用できるようにする。
 	LoadAsset(config.resourceRootDirectoryPath_);
 
+	// FPSカウンターを初期化
+	fpsCounter_.Reset();
+
 	isActive_ = true;
 }
 
@@ -123,6 +126,9 @@ bool QFE::FRAMEWORK::WindowsQuickForgeEngine::ProcessWindowMessages() {
 
 void QFE::FRAMEWORK::WindowsQuickForgeEngine::StartFrame() {
 	CheckActiveEngine(isActive_);
+	// fpsを計測
+	fpsCounter_.FrameStart();
+
 	// inputを更新
 	if (input_) {
 		input_->Update();
@@ -153,7 +159,9 @@ void QFE::FRAMEWORK::WindowsQuickForgeEngine::PostDraw() {
 
 void QFE::FRAMEWORK::WindowsQuickForgeEngine::EndFrame() {
 	CheckActiveEngine(isActive_);
-
+	// fpsを計測
+	fpsCounter_.FrameEnd();
+	// inputを確認
 	if (input_) {
 		input_->EndFrame();
 	}
@@ -169,6 +177,14 @@ QFE::INPUT::InputInterface* QFE::FRAMEWORK::WindowsQuickForgeEngine::GetInputInt
 
 QFE::SCENE::ISceneManager* QFE::FRAMEWORK::WindowsQuickForgeEngine::GetSceneInterface() {
 	return sceneManager_.get();
+}
+
+const float QFE::FRAMEWORK::WindowsQuickForgeEngine::GetDeltaTime() const {
+	return fpsCounter_.GetDeltaTime();
+}
+
+const float QFE::FRAMEWORK::WindowsQuickForgeEngine::GetAverageFps() const {
+	return fpsCounter_.GetAverageFPS();
 }
 
 const QFE::GRAPHIC::TextureHandle QFE::FRAMEWORK::WindowsQuickForgeEngine::GetImage(const std::string& imageName) const {

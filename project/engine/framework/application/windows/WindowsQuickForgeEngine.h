@@ -29,6 +29,8 @@ namespace QFE::FRAMEWORK{
 		QFE::INPUT::InputInterface* GetInputInterface() override;
 		QFE::SCENE::ISceneManager* GetSceneInterface() override;
 
+		const float GetDeltaTime() const override;
+		const float GetAverageFps() const override;
 		const QFE::GRAPHIC::TextureHandle GetImage(const std::string& imageName) const override;
 		const QFE::GRAPHIC::TextureHandle GetSkyBoxImage(const std::string& imageName) const override;
 		const QFE::GRAPHIC::MeshHandle GetMesh(const std::string& meshName) const override;
@@ -43,6 +45,8 @@ namespace QFE::FRAMEWORK{
 		bool isActive_;// エンジンが動ける状態かどうか
 		HINSTANCE& hInstance_;
 		StaticComponentRegistry registry_;
+
+		QFE::FPSCounter fpsCounter_;
 		std::unique_ptr<QFE::WINDOW::IGameWindowManager> windowManager_;
 		std::unique_ptr<QFE::GRAPHIC::IGraphicEngine> graphicEngine_;
 		std::unique_ptr<QFE::GUI::IGuiManager> guiManager_;
