@@ -68,6 +68,8 @@ void QFE::FRAMEWORK::WindowsQuickForgeEngine::SetUp(const QuickForgeEngineConfig
 	guiDesc.cpuHandle = guiResources.fontSrv.cpuHandle_;
 	guiDesc.gpuHandle = guiResources.fontSrv.gpuHandle_;
 	guiDesc.hwnd = mainWindow;
+	guiDesc.getSrvGpuHandleFromRenderTargetHandleFunc = guiResources.getSrvGpuHandleFromRenderTargetHandleFunc;
+	guiDesc.getSrvGpuHandleFromTextureHandleFunc = guiResources.getSrvGpuHandleFromTextureHandleFunc;
 	std::unique_ptr<QFE::GUI::D3D12GuiManager> guiManager = std::make_unique<QFE::GUI::D3D12GuiManager>();
 	guiManager->Initialize(guiDesc);
 	guiManager_ = std::move(guiManager);
@@ -169,6 +171,10 @@ void QFE::FRAMEWORK::WindowsQuickForgeEngine::EndFrame() {
 
 QFE::GRAPHIC::IGraphicEngine* QFE::FRAMEWORK::WindowsQuickForgeEngine::GetGraphicInterface() {
 	return graphicEngine_.get();
+}
+
+QFE::GUI::IGuiManager* QFE::FRAMEWORK::WindowsQuickForgeEngine::GetGuiInterface() {
+	return guiManager_.get();
 }
 
 QFE::INPUT::InputInterface* QFE::FRAMEWORK::WindowsQuickForgeEngine::GetInputInterface() {

@@ -312,15 +312,35 @@ void D3D12GraphicEngine::Shutdown() {
 }
 
 D3D12GuiRenderResources QFE::GRAPHIC::D3D12GraphicEngine::AllocateGuiRenderResources() {
-	// PreDraw でセットする SRV ヒープに、ImGui がフォントを書き込むための枠を確保する。
-	return {
-		directXDevice_->GetDevice(),
-		commandManager_->GetCommandList(D3D12_COMMAND_LIST_TYPE_DIRECT),
-		renderPass_->GetSwapChainBufferCount(),
-		RenderPass::SwapChainRtvFormat,
-		descriptorHeapManager_->GetDescriptorHeap(DescriptorHeapType::SRV),
-		descriptorHeapManager_->CreateEmptyHeapHandle(DescriptorHeapType::SRV)
-	};
+	D3D12GuiRenderResources result;
+	// 基本情報入力
+	result.device = directXDevice_->GetDevice();
+	result.commandList = commandManager_->GetCommandList(D3D12_COMMAND_LIST_TYPE_DIRECT);
+	result.backBufferCount = renderPass_->GetSwapChainBufferCount();
+	result.rtvFormat = RenderPass::SwapChainRtvFormat;
+	result.srvHeap = descriptorHeapManager_->GetDescriptorHeap(DescriptorHeapType::SRV);
+	result.fontSrv = descriptorHeapManager_->CreateEmptyHeapHandle(DescriptorHeapType::SRV);
+
+	// Texture変換用関数を登録
+	result.getSrvGpuHandleFromTextureHandleFunc = [this](QFE::GRAPHIC::TextureHandle textureHandle) {
+		return resourceContainer_->GetDescriptorHandleGPU(
+			static_cast<DirectXResourceHandle>(textureHandle),
+			ViewTypeFlags::ShaderResourceView);
+		};
+
+	result.getSrvGpuHandleFromRenderTargetHandleFunc = [this](QFE::GRAPHIC::RenderTargetHandle renderTargetHandle) {
+		// スワップチェインにSRVは存在しないので却下
+		if (renderTargetHandle == QFE::GRAPHIC::RenderTargetHandle::SwapChain ||
+			renderTargetHandle == QFE::GRAPHIC::RenderTargetHandle::Invalid) {
+			return D3D12_GPU_DESCRIPTOR_HANDLE{};;
+		}
+		// レンダーパスから探して返す
+		return resourceContainer_->GetDescriptorHandleGPU(
+			renderPass_->GetOffscreenBarrierShaderResourceHandle(renderTargetHandle),
+			ViewTypeFlags::ShaderResourceView);
+		};
+
+	return result;
 }
 
 RenderTargetHandle QFE::GRAPHIC::D3D12GraphicEngine::CreateOffscreen(uint32_t width, uint32_t height) {

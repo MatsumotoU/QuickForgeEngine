@@ -56,6 +56,10 @@ namespace QFE::GRAPHIC {
 		DXGI_FORMAT rtvFormat;
 		ID3D12DescriptorHeap* srvHeap;
 		DescriptorHandles fontSrv;
+
+		// ImTexture生成用のGet関数
+		std::function<D3D12_GPU_DESCRIPTOR_HANDLE(QFE::GRAPHIC::TextureHandle)> getSrvGpuHandleFromTextureHandleFunc;
+		std::function < D3D12_GPU_DESCRIPTOR_HANDLE(QFE::GRAPHIC::RenderTargetHandle)> getSrvGpuHandleFromRenderTargetHandleFunc;
 	};
 
 	/// @brief DirectX12を使用したグラフィック機能の提供窓口

@@ -26,6 +26,7 @@ namespace QFE::FRAMEWORK{
 		void EndFrame() override;
 
 		QFE::GRAPHIC::IGraphicEngine* GetGraphicInterface() override;
+		QFE::GUI::IGuiManager* GetGuiInterface() override;
 		QFE::INPUT::InputInterface* GetInputInterface() override;
 		QFE::SCENE::ISceneManager* GetSceneInterface() override;
 

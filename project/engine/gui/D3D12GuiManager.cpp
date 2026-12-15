@@ -38,6 +38,10 @@ void D3D12GuiManager::Initialize(const D3D12GuiManagerInitDesc& desc) {
 		QFE_REPORT_SYSTEM_ERROR("ImGui_ImplWin32_Init Failed", SystemError::Abort);
 	}
 
+	// グラフィックエンジンのポインタが死ぬまで変換できる関数を保持
+	getSrvGpuHandleFromTextureHandleFunc_ = desc.getSrvGpuHandleFromTextureHandleFunc;
+	getSrvGpuHandleFromRenderTargetHandleFunc_ = desc.getSrvGpuHandleFromRenderTargetHandleFunc;
+
 	QFE_LOG("D3D12GuiManager initialized successfully.");
 }
 
@@ -69,4 +73,12 @@ void D3D12GuiManager::Shutdown() {
 	ImGui::DestroyContext();
 
 	QFE_LOG("D3D12GuiManager shutdown successfully.");
+}
+
+ImTextureID QFE::GUI::D3D12GuiManager::GetTextureID(QFE::GRAPHIC::TextureHandle textureHandle) {
+	return static_cast<ImTextureID>(getSrvGpuHandleFromTextureHandleFunc_(textureHandle).ptr);
+}
+
+ImTextureID QFE::GUI::D3D12GuiManager::GetTextureID(QFE::GRAPHIC::RenderTargetHandle renderTargetHandle) {
+	return static_cast<ImTextureID>(getSrvGpuHandleFromRenderTargetHandleFunc_(renderTargetHandle).ptr);
 }

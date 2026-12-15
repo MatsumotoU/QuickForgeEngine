@@ -15,7 +15,7 @@
 namespace QFE::FRAMEWORK {
 	class QuickForgeEngineConfig;
 
-	/// @brief アプリケーションと組み込み処理が、OS 固有の実装に依存せずエンジンを利用するための窓口。
+	/// @brief アプリケーションと組み込み処理がOS固有の実装に依存せずエンジンを利用するための窓口.各機能の寿命管理,実行順を担保する
 	class IQuickForgeEngine {
 	public:
 		virtual ~IQuickForgeEngine() = default;
@@ -36,6 +36,7 @@ namespace QFE::FRAMEWORK {
 
 		// インターフェースを取得する
 		virtual QFE::GRAPHIC::IGraphicEngine* GetGraphicInterface() = 0;
+		virtual QFE::GUI::IGuiManager* GetGuiInterface() = 0;
 		virtual QFE::INPUT::InputInterface* GetInputInterface() = 0;
 		virtual QFE::SCENE::ISceneManager* GetSceneInterface() = 0;
 

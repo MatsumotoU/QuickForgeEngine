@@ -8,6 +8,7 @@
 #include "framework/application/built-in/SceneFramework.h"
 
 #ifdef USE_IMGUI
+#include "framework/application/built-in/ImGuiUtilityFramework.h"
 #include <imgui.h>
 #endif
 
@@ -73,6 +74,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 #ifdef USE_IMGUI
 			ImGui::Begin("Info");
 			ImGui::Text("fps: %f", windowsQFE.GetAverageFps());
+			QFE::FRAMEWORK::DrawImGuiImage(windowsQFE, offscreen, 128, 72);
 			ImGui::End();
 
 

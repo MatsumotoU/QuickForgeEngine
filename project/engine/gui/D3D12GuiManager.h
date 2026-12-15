@@ -16,6 +16,10 @@ namespace QFE::GUI {
 		D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle = {}; // SRVのCPUハンドル
 		D3D12_GPU_DESCRIPTOR_HANDLE gpuHandle = {}; // SRVのGPUハンドル
 		HWND hwnd = nullptr; // ウィンドウハンドル
+
+		// ImTexture生成用のGet関数
+		std::function<D3D12_GPU_DESCRIPTOR_HANDLE(QFE::GRAPHIC::TextureHandle)> getSrvGpuHandleFromTextureHandleFunc;
+		std::function < D3D12_GPU_DESCRIPTOR_HANDLE(QFE::GRAPHIC::RenderTargetHandle)> getSrvGpuHandleFromRenderTargetHandleFunc;
 	};
 
 	/// @brief ImGuiを使用したGUIマネージャー
@@ -35,7 +39,16 @@ namespace QFE::GUI {
 		/// @brief 終了処理
 		void Shutdown() override;
 
+		// * テクスチャIDを取得する * //
+		/// @brief ImGuiで使える形にテクスチャハンドルから生成
+		ImTextureID GetTextureID(QFE::GRAPHIC::TextureHandle textureHandle) override;
+		/// @brief ImGuiで使える形に描画先ハンドルから生成
+		ImTextureID GetTextureID(QFE::GRAPHIC::RenderTargetHandle renderTargetHandle) override;
+
 	private:
 		ID3D12GraphicsCommandList* commandList_; // D3D12コマンドリスト
+
+		std::function<D3D12_GPU_DESCRIPTOR_HANDLE(QFE::GRAPHIC::TextureHandle)> getSrvGpuHandleFromTextureHandleFunc_;
+		std::function < D3D12_GPU_DESCRIPTOR_HANDLE(QFE::GRAPHIC::RenderTargetHandle)> getSrvGpuHandleFromRenderTargetHandleFunc_;
 	};
 }
