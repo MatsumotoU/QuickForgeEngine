@@ -81,9 +81,8 @@ namespace QFE::INPUT {
 			return it->second;
 		}
 
-#ifdef QFE_OPTIMIZE_OFF
+		// ログの有効条件は QFE_LOG に集約する。
 		QFE_LOG("GetKeys: No keys found for action '" + name + "'", LogLevel::Error);
-#endif // QFE::INPUT_OPTIMIZE_OFF
 		return emptyVector;
 	}
 

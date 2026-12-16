@@ -12,13 +12,8 @@
 
 namespace QFE::GRAPHIC {
 
-	DirectXDevice::DirectXDevice() {
-#ifdef QFE_OPTIMIZE_OFF
-		disableError_ = false;
-		disableWarning_ = false;
-#endif // QFE_OPTIMIZE_OFF
-
-	}
+	// 最適化した構成でも初期化時のログが両フラグを参照する。
+	DirectXDevice::DirectXDevice() : disableError_(false), disableWarning_(false) {}
 
 	DirectXDevice::~DirectXDevice() {
 		QFE_LOG("-----DirectXDevice:Shutdown-----\n");
@@ -132,26 +127,26 @@ namespace QFE::GRAPHIC {
 
 		// エラー落ち処理
 #ifdef QFE_OPTIMIZE_OFF
-		QFE_LOG("---EnebleBreakOnSeverity---");
+		QFE_LOG("---EnableBreakOnSeverity---");
 		ID3D12InfoQueue* infoQueue = nullptr;
 		if (SUCCEEDED(device_->QueryInterface(IID_PPV_ARGS(&infoQueue)))) {
 
 			// ヤバエラー落ち
 			infoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_CORRUPTION, true);
-			QFE_LOG("EnebleBreakOnSeverity_CORRUPTION");
+			QFE_LOG("EnableBreakOnSeverity_CORRUPTION");
 			// エラー落ち
 			if (disableError_) {
 				QFE_LOG("!!! DisableBreakOnSeverity_ERROR !!!");
 			} else {
 				infoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_ERROR, true);
-				QFE_LOG("EnebleBreakOnSeverity_ERROR");
+				QFE_LOG("EnableBreakOnSeverity_ERROR");
 			}
 			// 警告
 			if (disableWarning_) {
 				QFE_LOG("!!! DisableBreakOnSeverity_WARNING !!!");
 			} else {
 				infoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_WARNING, true);
-				QFE_LOG("EnebleBreakOnSeverity_WARNING");
+				QFE_LOG("EnableBreakOnSeverity_WARNING");
 			}
 
 			// エラー抑制

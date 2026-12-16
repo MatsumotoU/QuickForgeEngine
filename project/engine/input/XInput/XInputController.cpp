@@ -23,7 +23,8 @@ namespace QFE::INPUT {
 			if (dwResult == ERROR_SUCCESS) {
 				if (!gamepadStates[i].isConnected) {
 					gamepadStates[i].isConnected = true;
-#ifdef QFE_OPTIMIZE_OFF
+// ログ専用の情報収集は出力時だけ行う。
+#if defined(USE_LOG) || defined(QFE_OPTIMIZE_OFF)
 					QFE_LOG(std::format("Connected Controller! packetNumber: {}", gamepadStates[i].state.dwPacketNumber));
 
 					// 機能情報を取得
@@ -44,7 +45,7 @@ namespace QFE::INPUT {
 					} else {
 						QFE_LOG("Failed to get battery information.");
 					}
-#endif // QFE::INPUT_OPTIMIZE_OFF
+#endif
 				}
 			} else {
 				gamepadStates[i].isConnected = false;

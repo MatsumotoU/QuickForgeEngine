@@ -37,7 +37,8 @@ void TextureLoader::Initialize(TextureLoaderInitializeInfo info) {
 }
 /// @brief 終了処理
 void TextureLoader::Finalize() {
-#ifdef QFE_OPTIMIZE_OFF
+// ログ専用の情報収集は出力時だけ行う。
+#if defined(USE_LOG) || defined(QFE_OPTIMIZE_OFF)
 	QFE_LOG("TextureLoader: Finalize, releasing all textures");
 	for (const auto& [name, data] : textureDataMap_) {
 		QFE_LOG(std::format("TextureLoader: Releasing texture '{}', handle {}", name, static_cast<uint32_t>(data.resourceHandle)));
@@ -160,8 +161,9 @@ DirectX::ScratchImage QFE::GRAPHIC::TextureLoader::LoadScratchImageFromFile(cons
 	}
 	assert(SUCCEEDED(hr));
 
-#ifdef QFE_OPTIMIZE_OFF
-	// 読み込んだテクスチャのメタデータをログに出力する（最適化オフのときのみ）
+// ログ専用の情報収集は出力時だけ行う。
+#if defined(USE_LOG) || defined(QFE_OPTIMIZE_OFF)
+	// 読み込んだテクスチャのメタデータをログに出力する
 	const DirectX::TexMetadata& metadata = image.GetMetadata();
 	QFE_LOG(std::format("TextureLoader: Loaded texture from '{}'", ConvertString(filePath.wstring())));
 	QFE_LOG(ConvertString(std::format(L"TextureLoader: width={},height={},arraySize={}", metadata.width, metadata.height, metadata.arraySize)));

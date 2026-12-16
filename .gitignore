@@ -26,6 +26,8 @@ project/**/*.tlog
 project/**/*.lastbuildstate
 project/**/*.idb
 project/**/*.txt
+# ターゲットごとの定義はソースと一緒に管理する
+!project/**/CMakeLists.txt
 !project/externals/assimp/upstream/**/*.txt
 project/premake5.exe
 project/premake.zip

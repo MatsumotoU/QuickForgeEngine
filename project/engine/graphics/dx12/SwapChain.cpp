@@ -82,9 +82,8 @@ void SwapChain::Present() {
 }
 
 void SwapChain::AssignDescriptorHandles(D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle, uint32_t index) {
-#ifdef QFE_OPTIMIZE_OFF
-	DebugLog(std::format("Add DescriptorHandles to SwapChain: {}", index));
-#endif // QFE_OPTIMIZE_OFF
+	// ログの有効条件は QFE_LOG に集約する。
+	QFE_LOG(std::format("Add DescriptorHandles to SwapChain: {}", index));
 	assert(index < backBuffers_.size() && "Index out of range in AssignDescriptorHandles.");
 
 	DescriptorHandles handles;
@@ -93,9 +92,8 @@ void SwapChain::AssignDescriptorHandles(D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle, u
 }
 
 bool SwapChain::CheckBackBufferViews() const {
-#ifdef QFE_OPTIMIZE_OFF
-	DebugLog(std::format("Buffer: {} View: {}", backBuffers_.size(), backBufferViews_.size()));
-#endif // QFE_OPTIMIZE_OFF
+	// ログの有効条件は QFE_LOG に集約する。
+	QFE_LOG(std::format("Buffer: {} View: {}", backBuffers_.size(), backBufferViews_.size()));
 	// 郢晁・繝｣郢ｧ・ｯ郢晁・繝｣郢晁ｼ斐＜邵ｺ邉ｻullptr邵ｺ・ｧ邵ｺ・ｪ邵ｺ繝ｻﾂｰ驕抵ｽｺ髫ｱ繝ｻ
 	for (const auto& buffer : backBuffers_) {
 		if (buffer == nullptr) {

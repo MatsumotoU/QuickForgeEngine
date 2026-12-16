@@ -3,9 +3,8 @@
 
 QFE::ThreadPool::ThreadPool() {
 	size_t threadCount = std::thread::hardware_concurrency();
-#ifdef QFE_OPTIMIZE_OFF
+	// ログの有効条件は QFE_LOG に集約する。
 	QFE_LOG("Hardware Concurrency: " + std::to_string(threadCount));
-#endif // QFE_OPTIMIZE_OFF
 
 	if (threadCount > 1) {
 		threadCount -= 1; // メインスレッドを残す
