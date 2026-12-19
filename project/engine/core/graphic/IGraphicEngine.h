@@ -72,5 +72,10 @@ namespace QFE::GRAPHIC {
 			TextureHandle texture, const QFE::MATH::EulerTransform& transform,
 			const QFE::MATH::Vector4& color, const QFE::MATH::EulerTransform& uvTransform,
 			bool isPerspective = false) = 0;
+		/// @brief ある視点からの深度値を書きます
+		virtual void DrawDepth3D(
+			const DepthStencilHandle depth, const MeshHandle mesh,
+			const QFE::MATH::EulerTransform& objTransform,
+			const QFE::MATH::CameraData& cameraData) = 0;
 	};
 }

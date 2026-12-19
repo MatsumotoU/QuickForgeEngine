@@ -54,6 +54,8 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 
 		QFE::GRAPHIC::DepthStencilHandle main = graphicEngine->CreateDepthStencilBuffer(config.wakeUpWindowWidth_, config.wakeUpWindowHeight_);
 
+		QFE::GRAPHIC::DepthStencilHandle testDepth = graphicEngine->CreateDepthStencilBuffer(config.wakeUpWindowWidth_, config.wakeUpWindowHeight_);
+
 		while (windowsQFE.ProcessWindowMessages()) {
 			windowsQFE.StartFrame();
 
@@ -119,6 +121,8 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 				mesh, titleOffTransform, { 1.0f,1.0f,1.0f,1.0f },
 				graphicEngine->GetRenderTargetTexture(titleOffscreen),
 				QFE::MATH::EulerTransform::MakeIdentity());
+
+			graphicEngine->DrawDepth3D(testDepth, mesh, offTransform, cameraData);
 
 			windowsQFE.PostDraw();
 			// 入力の終了処理まで含めた経過時間を次の移動量に使う。

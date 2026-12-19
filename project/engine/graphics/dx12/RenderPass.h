@@ -65,6 +65,8 @@ namespace QFE::GRAPHIC {
 		void SetRenderTarget(
 			ID3D12GraphicsCommandList* commandList, DepthStencilHandle depthStencilHandle,
 			RenderTargetHandle renderTargetHandle = RenderTargetHandle::SwapChain);
+		/// @brief 深度値だけを設定します
+		void SetDepthStencilOnly(ID3D12GraphicsCommandList* commandList, DepthStencilHandle depthStencilHandle);
 
 		/// @brief スワップチェーンのバックバッファの数を取得します。
 		UINT GetSwapChainBufferCount() const;
@@ -78,6 +80,10 @@ namespace QFE::GRAPHIC {
 		DirectXResourceHandle GetRenderTargetResourceHandle(RenderTargetHandle renderTargetHandle) const;
 		/// @brief RenderTargetHandleからDirectXResourceHandleをShaderで読み取れる形にして返します。
 		DirectXResourceHandle GetOffscreenBarrierShaderResourceHandle(RenderTargetHandle renderTargetHandle) const;
+		/// @brief DepthStencilHandleからDirectXResourceHandleを取得します。
+		DirectXResourceHandle GetDepthStencilResourceHandle(DepthStencilHandle depthStencilHandle) const;
+		/// @brief DepthStencilHandleからDirectXResourceHandleをShaderで読み取れる形にして返します。
+		DirectXResourceHandle GetDepthStencilBarrierShaderResourceHandle(DepthStencilHandle depthStencilHandle) const;
 
 	private:
 		/// @brief オフスクリーンをすべて描画可能にしてクリアします

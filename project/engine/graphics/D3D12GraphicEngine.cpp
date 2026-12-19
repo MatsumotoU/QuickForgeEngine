@@ -420,3 +420,12 @@ void QFE::GRAPHIC::D3D12GraphicEngine::DrawSprite2D(
 
 	renderCommandExecuter_->DrawMesh2D(texture, transform, color, uvTransform, isPerspective);
 }
+
+
+void QFE::GRAPHIC::D3D12GraphicEngine::DrawDepth3D(
+	const DepthStencilHandle depth, const MeshHandle mesh,
+	const QFE::MATH::EulerTransform& objTransform,
+	const QFE::MATH::CameraData& cameraData) {
+
+	renderCommandExecuter_->DrawDepth3D(depth, mesh, objTransform, cameraData);
+}

@@ -52,6 +52,11 @@ namespace QFE::GRAPHIC {
 		void DrawMesh2D(TextureHandle texture,const QFE::MATH::EulerTransform& transform,
 			const QFE::MATH::Vector4& color, const QFE::MATH::EulerTransform& uvTransform,
 			bool isPerspective = false);
+		/// @brief ある視点からの深度値
+		void DrawDepth3D(
+			const DepthStencilHandle depth, const MeshHandle mesh,
+			const QFE::MATH::EulerTransform& objTransform,
+			const QFE::MATH::CameraData& viewPointData);
 
 	private:
 		// 使う機能の保持
@@ -83,6 +88,10 @@ namespace QFE::GRAPHIC {
 
 		// スプライト用のメッシュ
 		MeshHandle spriteBasicMesh_ = MeshHandle::Invalid;
+
+		// 深度かいた後の復活用
+		RenderTargetHandle currentRenderTargetHandle_ = RenderTargetHandle::Invalid;
+		DepthStencilHandle currentDepthStencilHandle_ = DepthStencilHandle::Invalid;
 
 	};
 }

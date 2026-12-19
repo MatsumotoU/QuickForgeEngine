@@ -133,6 +133,16 @@ void QFE::GRAPHIC::RenderPass::SetRenderTarget(
 	}
 }
 
+void RenderPass::SetDepthStencilOnly(ID3D12GraphicsCommandList* commandList, DepthStencilHandle depthStencilHandle) {
+	// 深度値バッファを取得
+	const D3D12_CPU_DESCRIPTOR_HANDLE* depthHandle = nullptr;
+	if (depthStencilHandle != DepthStencilHandle::Invalid) {
+		depthHandle = initializeInfo_.getResourceDsvFunc(depthStencilBuffers_.at(static_cast<size_t>(depthStencilHandle)));
+	}
+
+	commandList->OMSetRenderTargets(0, nullptr, FALSE, depthHandle);
+}
+
 void RenderPass::SetRenderTargets(
 	ID3D12GraphicsCommandList* commandList,
 	const std::vector<RenderTargetHandle>& renderTargetHandles,
@@ -210,6 +220,24 @@ DirectXResourceHandle QFE::GRAPHIC::RenderPass::GetOffscreenBarrierShaderResourc
 	}	
 	// オフスクリーンのリソースを返す
 	DirectXResourceHandle resourceHandle = GetRenderTargetResourceHandle(renderTargetHandle);
+	// オフスクリーンのバリアを読み込み用に変更するバリアを発行
+	initializeInfo_.transitionFunc(resourceHandle, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+	return resourceHandle;
+}
+
+DirectXResourceHandle QFE::GRAPHIC::RenderPass::GetDepthStencilResourceHandle(DepthStencilHandle depthStencilHandle) const {
+	// 深度値リソースを返す
+	if (static_cast<size_t>(depthStencilHandle) - 1 < depthStencilBuffers_.size()) {
+		return depthStencilBuffers_[static_cast<size_t>(depthStencilHandle)];
+	} else {
+		QFE_REPORT_SYSTEM_ERROR("Invalid RenderTargetHandle in RenderPass::GetRenderTargetResourceHandle", SystemError::Abort);
+		return DirectXResourceHandle::Invalid;
+	}
+}
+
+DirectXResourceHandle QFE::GRAPHIC::RenderPass::GetDepthStencilBarrierShaderResourceHandle(DepthStencilHandle depthStencilHandle) const {
+	// 深度値リソースを返す
+	DirectXResourceHandle resourceHandle = GetDepthStencilResourceHandle(depthStencilHandle);
 	// オフスクリーンのバリアを読み込み用に変更するバリアを発行
 	initializeInfo_.transitionFunc(resourceHandle, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 	return resourceHandle;

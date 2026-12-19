@@ -111,6 +111,9 @@ void QFE::GRAPHIC::RenderCommandExecuter::SetRenderTarget(RenderTargetHandle ren
 		depthStencil,
 		renderTarget);
 	hasDepth_ = depthStencil != DepthStencilHandle::Invalid;
+
+	currentDepthStencilHandle_ = depthStencil;
+	currentRenderTargetHandle_ = renderTarget;
 }
 
 void QFE::GRAPHIC::RenderCommandExecuter::DrawSkyBox() {
@@ -267,7 +270,7 @@ void QFE::GRAPHIC::RenderCommandExecuter::DrawMesh3D(
 
 void QFE::GRAPHIC::RenderCommandExecuter::DrawMesh2D(
 	TextureHandle texture, const QFE::MATH::EulerTransform& transform,
-	const QFE::MATH::Vector4& color, const QFE::MATH::EulerTransform& uvTransform, 
+	const QFE::MATH::Vector4& color, const QFE::MATH::EulerTransform& uvTransform,
 	bool isPerspective) {
 
 	// 初期化時に登録した単位サイズの板を共有し、表示サイズは transform で指定する。
@@ -333,4 +336,73 @@ void QFE::GRAPHIC::RenderCommandExecuter::DrawMesh2D(
 	commandList->SetGraphicsRootConstantBufferView(materialSlot, resourceContainer_->GetGpuVirtualAddress(materialBuffer));
 	commandList->SetGraphicsRootDescriptorTable(textureSlot, textureSrv);
 	commandList->DrawIndexedInstanced(buffers->indexCount, 1, 0, 0, 0);
+}
+
+void QFE::GRAPHIC::RenderCommandExecuter::DrawDepth3D(
+	const DepthStencilHandle depth, const MeshHandle mesh,
+	const QFE::MATH::EulerTransform& objTransform,
+	const QFE::MATH::CameraData& viewPointData) {
+
+	// メッシュのバッファが取れなかったら終了
+	const MeshGpuBuffers* buffers = meshRegister_ ? meshRegister_->Get(mesh) : nullptr;
+	if (buffers == nullptr || buffers->indexCount == 0) {
+		return;
+	}
+
+	// SV_TARGET0 のみを出力する Object3D を使い、バインド先はシェーダーの変数名で取得する。
+	const PSOHandle pso = graphicPipelineManager_->GetBuiltInPSOHandle(
+		BuiltInShaderPair::ShadowMap, BlendMode::kBlendModeNormal,
+		RasterizerType::Default, hasDepth_ ? DepthStencilDescType::Default : DepthStencilDescType::None);
+	const UINT objectTransformIndex = graphicPipelineManager_->GetRootParameterIndex(pso, "objectTransform");
+	const UINT viewPointMatrixIndex = graphicPipelineManager_->GetRootParameterIndex(pso, "lightViewProjection");
+	if (objectTransformIndex == UINT32_MAX || viewPointMatrixIndex == UINT32_MAX) {
+		return;
+	}
+
+	// 投影
+	QFE::MATH::Matrix4x4 viewProjection = QFE::MATH::Matrix4x4::MakeIdentity4x4();
+	// ビュー行列を作る
+	QFE::MATH::Matrix4x4 view = QFE::MATH::Matrix4x4::MakeAffineMatrix(viewPointData.transform).Inverse();
+	// ワールド空間のモデルは投影方式にかかわらずカメラの視点とクリップ範囲を使う。
+	const QFE::MATH::Matrix4x4 perspective = QFE::MATH::Matrix4x4::MakePerspectiveFovMatrix(
+		viewPointData.fov, viewPointData.aspect(), viewPointData.nearClip, viewPointData.farClip);
+	viewProjection = QFE::MATH::Matrix4x4::Multiply(view, perspective);
+
+	// 場所
+	ObjectTransformGpuData transformData{};
+	transformData.World = QFE::MATH::Matrix4x4::MakeAffineMatrix(objTransform);
+	transformData.WVP = QFE::MATH::Matrix4x4::Multiply(transformData.World, viewProjection);
+
+	// 視点データ
+	LightViewProjectionMatrices lightData{};
+	lightData.lightViewProjection = viewProjection;
+
+	// 場所、マテリアル、ライト、カメラすべてインスタンスごとに割り当てる.カメラとライトは使いまわして他のシーン描画などで干渉させないためにこうしてる
+	const DirectXResourceHandle transformBuffer = resourceAllocator_->AllocateConstantBuffer(sizeof(transformData), "Object3DTransform");
+	*resourceContainer_->GetMappedData<ObjectTransformGpuData>(transformBuffer) = transformData;
+	const DirectXResourceHandle viewPointBuffer = resourceAllocator_->AllocateConstantBuffer(sizeof(lightData), "ViewPointData");
+	*resourceContainer_->GetMappedData<LightViewProjectionMatrices>(viewPointBuffer) = lightData;
+
+	// メッシュのViewも貰う
+	const D3D12_VERTEX_BUFFER_VIEW vertexView = resourceContainer_->GetVertexBufferView(buffers->vertices);
+	const D3D12_INDEX_BUFFER_VIEW indexView = resourceContainer_->GetIndexBufferView(buffers->indices);
+
+	renderPass_->SetDepthStencilOnly(
+		commandManager_->GetCommandList(D3D12_COMMAND_LIST_TYPE_DIRECT), depth);
+
+	// 描画先は SetRenderTarget で設定済みなので、モデルに必要な描画状態を積む。
+	ID3D12GraphicsCommandList* commandList = commandManager_->GetCommandList(D3D12_COMMAND_LIST_TYPE_DIRECT);
+	commandList->RSSetViewports(1, &viewport_);
+	commandList->RSSetScissorRects(1, &scissorRect_);
+	commandList->SetPipelineState(graphicPipelineManager_->GetPipelineState(pso));
+	commandList->SetGraphicsRootSignature(graphicPipelineManager_->GetRootSignature(pso));
+	commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+	commandList->IASetVertexBuffers(0, 1, &vertexView);
+	commandList->IASetIndexBuffer(&indexView);
+	commandList->SetGraphicsRootConstantBufferView(objectTransformIndex, resourceContainer_->GetGpuVirtualAddress(transformBuffer));
+	commandList->SetGraphicsRootConstantBufferView(viewPointMatrixIndex, resourceContainer_->GetGpuVirtualAddress(viewPointBuffer));
+	commandList->DrawIndexedInstanced(buffers->indexCount, 1, 0, 0, 0);
+
+	// 以前のターゲットに戻す
+	SetRenderTarget(currentRenderTargetHandle_, currentDepthStencilHandle_);
 }

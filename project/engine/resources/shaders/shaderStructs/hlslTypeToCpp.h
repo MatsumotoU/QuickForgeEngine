@@ -20,6 +20,16 @@ using float32_t3x3 = QFE::MATH::Matrix3x3;
 using float32_t2x2 = QFE::MATH::Matrix2x2;
 #endif
 
+struct LightViewProjectionMatrices {
+#ifdef __cplusplus
+	LightViewProjectionMatrices()
+		: lightViewProjection(QFE::MATH::Matrix4x4::MakeIdentity4x4()) {
+	}
+#endif
+
+	float32_t4x4 lightViewProjection;
+};
+
 struct LineDrawParameters {
 	float32_t4x4 worldMatrix;
 	float32_t4 color;

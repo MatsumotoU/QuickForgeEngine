@@ -132,6 +132,11 @@ namespace QFE::GRAPHIC {
 			TextureHandle texture, const QFE::MATH::EulerTransform& transform, 
 			const QFE::MATH::Vector4& color, const QFE::MATH::EulerTransform& uvTransform,
 			bool isPerspective = false) override;
+		/// @brief ある視点からの深度値を書きます
+		void DrawDepth3D(
+			const DepthStencilHandle depth, const MeshHandle mesh,
+			const QFE::MATH::EulerTransform& objTransform,
+			const QFE::MATH::CameraData& cameraData) override;
 
 	private:
 		// シーン描画で使うリソースの構築は、共通の描画基盤を用意した後に行う。
