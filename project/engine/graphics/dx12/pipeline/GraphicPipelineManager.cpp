@@ -24,6 +24,7 @@ using namespace QFE::GRAPHIC;
 namespace {
 	const std::string kVSFilePath = "engine/resources/shaders/vs/";
 	const std::string kPSFilePath = "engine/resources/shaders/ps/";
+	const std::string kNoneShaderPairKey = "NoneShader";
 }
 
 QFE::GRAPHIC::GraphicPipelineManager::GraphicPipelineManager() = default;
@@ -68,13 +69,17 @@ ShaderPairHandle QFE::GRAPHIC::GraphicPipelineManager::GenerateShaderPair(const 
 		return static_cast<ShaderPairHandle>(shaderPairNameToKeyMap_[element.vsFileName + element.psFileName]);
 	}
 
-	// バイナリの一覧(ファイル名をキーとして格納)
-	std::map<std::string, IDxcBlob*> vsBlobMap;
-	std::map<std::string, IDxcBlob*> psBlobMap;
-
-	// シェーダーをコンパイル
-	vsBlobMap[element.vsFileName] = initializeInfo_.compileFunc(ConvertString(element.vsDirName + element.vsFileName), L"vs_6_0");
-	psBlobMap[element.psFileName] = initializeInfo_.compileFunc(ConvertString(element.psDirName + element.psFileName), L"ps_6_0");
+	// シェーダーのコンパイル
+	// VS
+	IDxcBlob* vsBlob = initializeInfo_.compileFunc(
+		std::wstring(kVSFilePath.begin(), kVSFilePath.end()) + 
+		std::wstring(element.vsFileName.begin(),
+			element.vsFileName.end()), L"vs_6_0");
+	// PSは名前が空白であればバイナリはnullptr
+	IDxcBlob* psBlob = nullptr;
+	if (!element.psFileName.empty()) {
+		psBlob = initializeInfo_.compileFunc(std::wstring(kPSFilePath.begin(), kPSFilePath.end()) + std::wstring(element.psFileName.begin(), element.psFileName.end()), L"ps_6_0");
+	}
 
 	// シェーダーのリフレクションを行うための関数群
 	ShaderPairFunctions funcs;
@@ -86,7 +91,7 @@ ShaderPairHandle QFE::GRAPHIC::GraphicPipelineManager::GenerateShaderPair(const 
 
 	// シェーダーペアの生成
 	shaderPairs_[shaderPairKeyCounter_] = std::make_unique<ShaderPair>();
-	shaderPairs_[shaderPairKeyCounter_]->Create(vsBlobMap[element.vsFileName], psBlobMap[element.psFileName], funcs);
+	shaderPairs_[shaderPairKeyCounter_]->Create(vsBlob, psBlob, funcs);
 
 	// シェーダーペアの名前とキーをマップに登録
 	shaderPairNameToKeyMap_[element.vsFileName + element.psFileName] = shaderPairKeyCounter_;
@@ -94,7 +99,7 @@ ShaderPairHandle QFE::GRAPHIC::GraphicPipelineManager::GenerateShaderPair(const 
 }
 
 PSOHandle QFE::GRAPHIC::GraphicPipelineManager::GeneratePipelineStateObject(
-	ShaderPairHandle shaderHandle, ID3D12Device* device,
+	ID3D12Device* device, ShaderPairHandle shaderHandle,
 	D3D12_PRIMITIVE_TOPOLOGY_TYPE topologyType, const D3D12_RASTERIZER_DESC& rasterizerDesc,
 	const D3D12_BLEND_DESC& blendDesc, const D3D12_DEPTH_STENCIL_DESC& depthStencilDesc,
 	DXGI_FORMAT renderTargetFormat) {
@@ -127,23 +132,14 @@ PSOHandle GraphicPipelineManager::GeneratePipelineStateObject(
 	RasterizerType rasterizerType, DepthStencilDescType depthStencilDescType,
 	DXGI_FORMAT renderTargetFormat, D3D12_PRIMITIVE_TOPOLOGY_TYPE topologyType) {
 
-	PipelineStateObjectElement element{};
-	element.shaderPairHandle = static_cast<uint32_t>(shaderHandle);
-	element.rootParameter = shaderPairs_[static_cast<uint32_t>(shaderHandle)]->GetRootSignatureDesc();
-	element.inputLayoutDesc = shaderPairs_[static_cast<uint32_t>(shaderHandle)]->GetInputLayoutDesc();
-	element.psBlob = shaderPairs_[static_cast<uint32_t>(shaderHandle)]->GetPSBlob();
-	element.vsBlob = shaderPairs_[static_cast<uint32_t>(shaderHandle)]->GetVSBlob();
-	element.topologyType = topologyType;
-	element.rasterizerDesc = rasterizerState_->GetRasterizerDesc(rasterizerType);
-	element.blendDesc = blendStates_->GetBlendDesc(blendMode);
-	element.depthStencilDesc = depthStencilDescTemplate_->GetDesc(depthStencilDescType);
-	element.numRenderTarget = shaderPairs_[static_cast<uint32_t>(shaderHandle)]->GetRenderTargetCount();
-	element.renderTargetFormat = renderTargetFormat;
-
-	// PSOの生成
-	pipelineStateObjects_[pipelineStateObjectKeyCounter_] = std::make_unique<PipelineStateObject>();
-	pipelineStateObjects_[pipelineStateObjectKeyCounter_]->CreatePipelineStateObject(element, device);
-	return static_cast<PSOHandle>(pipelineStateObjectKeyCounter_++);
+	return GeneratePipelineStateObject(
+		device,
+		shaderHandle,
+		topologyType,
+		rasterizerState_->GetRasterizerDesc(rasterizerType),
+		blendStates_->GetBlendDesc(blendMode),
+		depthStencilDescTemplate_->GetDesc(depthStencilDescType),
+		renderTargetFormat);
 }
 
 PipelineStateObject* GraphicPipelineManager::GetPipelineStateObject(PSOHandle psoHandle) const {
@@ -299,7 +295,7 @@ void QFE::GRAPHIC::GraphicPipelineManager::GenerateBuiltInPSO(ID3D12Device* devi
 						depth.DepthFunc = D3D12_COMPARISON_FUNC_EQUAL;
 					}
 					BuiltInPSOs_.At(infoArray) = GeneratePipelineStateObject(
-						shaderPairHandle, device, D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE,
+						device, shaderPairHandle, D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE,
 						rasterizerDesc, blendDesc, depth);
 
 					QFE_LOG(std::format("BuiltIn PSO generated. ShaderPairHandle: {}, BlendMode: {}, RasterizerType: {}, DepthStencilDescType: {}",

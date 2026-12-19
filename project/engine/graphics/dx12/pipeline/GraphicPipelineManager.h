@@ -64,7 +64,7 @@ namespace QFE::GRAPHIC {
 		/// @brief パイプラインステートオブジェクトを生成します
 		/// 各設定は参照で受け取り、新規作成時にだけ生成用の構造体へコピーする。
 		PSOHandle GeneratePipelineStateObject(
-			ShaderPairHandle shaderHandle, ID3D12Device* device,
+			ID3D12Device* device, ShaderPairHandle shaderHandle,
 			D3D12_PRIMITIVE_TOPOLOGY_TYPE topologyType, const D3D12_RASTERIZER_DESC& rasterizerDesc,
 			const D3D12_BLEND_DESC& blendDesc, const D3D12_DEPTH_STENCIL_DESC& depthStencilDesc,
 			DXGI_FORMAT renderTargetFormat = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB);

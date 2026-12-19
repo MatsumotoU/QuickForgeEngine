@@ -11,7 +11,6 @@ struct ShadowVertex {
 };
 
 ShadowVertex main(float4 position : POSITION0, float2 texcoord : TEXCOORD0) {
-    // 通常描画と同じワールド行列と頂点バッファで、アニメーション中の形も影に反映する。
     ShadowVertex output;
     output.position = mul(mul(position, objectTransform.World), lightViewProjection);
     output.texcoord = texcoord;
