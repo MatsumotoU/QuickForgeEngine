@@ -17,18 +17,22 @@ void QFE::GRAPHIC::PipelineStateObject::CreatePipelineStateObject(
 	// 引数のチェック
 	if (element.rootParameter == nullptr) {
 		QFE_REPORT_SYSTEM_ERROR(std::string("RootParameter is null"), SystemError::Abort);
+		return;
 	}
 	if (element.inputLayoutDesc == nullptr) {
 		QFE_REPORT_SYSTEM_ERROR(std::string("InputLayoutDesc is null"), SystemError::Abort);
+		return;
 	}
 	if (element.psBlob == nullptr) {
-		QFE_REPORT_SYSTEM_ERROR(std::string("PixelShaderBlob is null"), SystemError::Abort);
+		QFE_LOG("PixcelShader is null GraphicPSO");
 	}
 	if (element.vsBlob == nullptr) {
 		QFE_REPORT_SYSTEM_ERROR(std::string("VertexShaderBlob is null"), SystemError::Abort);
+		return;
 	}
 	if (device == nullptr) {
 		QFE_REPORT_SYSTEM_ERROR(std::string("Device is null"), SystemError::Abort);
+		return;
 	}
 
 	shaderPairHandle_ = element.shaderPairHandle;
@@ -68,8 +72,10 @@ void QFE::GRAPHIC::PipelineStateObject::CreatePipelineStateObject(
 	graphicsPipelineStateDesc.InputLayout = *element.inputLayoutDesc;
 	graphicsPipelineStateDesc.VS = { element.vsBlob->GetBufferPointer(),
 	element.vsBlob->GetBufferSize() };
-	graphicsPipelineStateDesc.PS = { element.psBlob->GetBufferPointer(),
-	element.psBlob->GetBufferSize() };
+	if (element.psBlob != nullptr) {
+		graphicsPipelineStateDesc.PS = { element.psBlob->GetBufferPointer(),
+			element.psBlob->GetBufferSize() };
+	}
 	graphicsPipelineStateDesc.BlendState = element.blendDesc;
 	graphicsPipelineStateDesc.RasterizerState = element.rasterizerDesc;
 	// 書き込むRTVの情報

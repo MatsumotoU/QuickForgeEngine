@@ -9,7 +9,7 @@ void QFE::GRAPHIC::ShaderPair::Create(
 	IDxcBlob* vsBlob, IDxcBlob* psBlob, const ShaderPairFunctions& funcs) {
 
 	// シェーダーバイナリが有効かどうかを確認
-	if (vsBlob == nullptr || psBlob == nullptr) {
+	if (vsBlob == nullptr) {
 		QFE_LOG("Invalid shader blob provided.");
 		return;
 	}
@@ -35,13 +35,18 @@ void QFE::GRAPHIC::ShaderPair::Create(
 		rootParameter_.CreateRootParameter(element, D3D12_SHADER_VISIBILITY_VERTEX);
 	}
 	// シェーダーのリフレクションを使用して、ピクセルシェーダーからRootParameterを生成する
-	std::vector<RootParameterElement> psRootParameterElements = funcs.getRootParameterFunc(psBlob);
-	for (const auto& element : psRootParameterElements) {
-		rootParameter_.CreateRootParameter(element, D3D12_SHADER_VISIBILITY_PIXEL);
+	if (psBlob != nullptr) {
+		std::vector<RootParameterElement> psRootParameterElements = funcs.getRootParameterFunc(psBlob);
+		for (const auto& element : psRootParameterElements) {
+			rootParameter_.CreateRootParameter(element, D3D12_SHADER_VISIBILITY_PIXEL);
+		}
 	}
 
 	// レンダーターゲットの数を取得
-	renderTargetCount_ = funcs.getRenderTargetCountFunc(psBlob);
+	renderTargetCount_ = 0;
+	if (psBlob != nullptr) {
+		renderTargetCount_ = funcs.getRenderTargetCountFunc(psBlob);
+	}
 	
 	// 静的サンプラーの割り当て
 	rootParameter_.AssignStaticSampler(funcs.getStaticSamplerFunc(), funcs.getStaticSamplerSizeFunc());

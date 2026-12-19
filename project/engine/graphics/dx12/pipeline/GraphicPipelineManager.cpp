@@ -13,7 +13,6 @@
 #include "pso/BlendStateTemplate.h"
 #include "pso/DepthStencilDescTemplate.h"
 
-
 #include "EngineDefines.h"
 
 using namespace QFE::GRAPHIC;
@@ -262,6 +261,14 @@ void GraphicPipelineManager::GenerateBuiltInShaderPairs() {
 	builtInPairHandles_[BuiltInShaderPair::Skybox] = GenerateShaderPair(element);
 	QFE_LOG(std::format("BuiltIn ShaderPair generated. ShaderPairHandle: {}, VS: {}, PS: {}",
 		static_cast<uint32_t>(builtInPairHandles_[BuiltInShaderPair::Skybox]),
+		element.vsFileName, element.psFileName));
+
+	// ShadowMap
+	element.vsFileName = "ShadowMap.VS.hlsl";
+	element.psFileName.clear();
+	builtInPairHandles_[BuiltInShaderPair::ShadowMap] = GenerateShaderPair(element);
+	QFE_LOG(std::format("BuiltIn ShaderPair generated. ShaderPairHandle: {}, VS: {}, PS: {}",
+		static_cast<uint32_t>(builtInPairHandles_[BuiltInShaderPair::ShadowMap]),
 		element.vsFileName, element.psFileName));
 }
 

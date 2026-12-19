@@ -50,6 +50,7 @@ namespace QFE::GRAPHIC {
 		Particle,
 		Primitive,
 		Skybox,
+		ShadowMap,
 	};
 
 	/// @brief シェーダーペアを生成するための情報をまとめた構造体
