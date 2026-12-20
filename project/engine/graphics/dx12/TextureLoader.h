@@ -54,6 +54,9 @@ namespace QFE::GRAPHIC {
 
 		/// @brief ファイル名と画像種別が一致した場合だけ登録済みハンドルを返す。
 		DirectXResourceHandle Find(const std::string& name, bool cube) const;
+		/// @brief Find で参照可能なファイル名を指定の画像種別に絞って名前順に返す
+		std::vector<std::string> GetRegisteredNames(bool cube) const;
+		/// @brief 同じ登録元の画像は既存ハンドルを再利用する
 		[[nodiscard]] DirectXResourceHandle LoadTexture(const std::filesystem::path& filePath, bool* isCubeMap = nullptr);
 		/// @brief PNG/JPEG 等の画像ファイルをメモリから読み込む
 		[[nodiscard]] DirectXResourceHandle LoadTextureFromMemory(

@@ -8,6 +8,13 @@ namespace QFE::SCENE {
 		: registry_(registry) {
 	}
 
+	SceneDataHandle SceneManager::CreateEmptySceneData() {
+		// ファイルから読み込んだシーンと同じ形式で CreateScene に渡せるようにする
+		const auto result = static_cast<SceneDataHandle>(sceneData_.size());
+		sceneData_.push_back(nlohmann::json{ {"entities", nlohmann::json::array()} });
+		return result;
+	}
+
 	SceneDataHandle SceneManager::ForceLoadScene(const std::filesystem::path& path) {
 		SceneDataHandle result = SceneDataHandle::Invalid;
 
@@ -71,6 +78,29 @@ namespace QFE::SCENE {
 		const SceneInstanceHandle handle = static_cast<SceneInstanceHandle>(scenes_.size());
 		scenes_.push_back(std::move(scene));
 		return handle;
+	}
+
+	void SceneManager::ResetSceneInstance(SceneInstanceHandle instanceHandle) {
+		SceneObject* scene = GetScene(instanceHandle);
+		// 存在確認
+		if (scene == nullptr) {
+			return;
+		}
+		// シーンをリセット
+		scene->Reset();
+	}
+
+	void SceneManager::ResetSceneInstance(SceneInstanceHandle instanceHandle, SceneDataHandle dataHandle) {
+		SceneObject* scene = GetScene(instanceHandle);
+		// 存在確認
+		if (scene == nullptr) {
+			return;
+		}
+		// Deserialize は復元前に初期化する 失敗途中のエンティティも残さない
+		const auto index = static_cast<size_t>(dataHandle);
+		if (index >= sceneData_.size() || !scene->Deserialize(sceneData_.at(index))) {
+			scene->Reset();
+		}
 	}
 
 	void SceneManager::SaveScene(SceneInstanceHandle handle, const std::filesystem::path& path) {

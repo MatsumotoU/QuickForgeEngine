@@ -7,11 +7,11 @@
 #include "framework/assets/AssetsCoreFramework.h"
 #include "components/TransformHierarchy.h"
 #include "game/shooting/room/RoomSystem.h"
-#include "game/shooting/shooting/BulletComponent.h"
-#include "game/shooting/shooting/BulletEmitterComponent.h"
-#include "game/shooting/shooting/InputBulletEmitterTriggerComponent.h"
-#include "game/shooting/shooting/PeriodicBulletEmitterTriggerComponent.h"
-#include "game/shooting/shooting/ShootingPlayerComponent.h"
+#include "game/shooting/components/shooting/BulletComponent.h"
+#include "game/shooting/components/shooting/BulletEmitterComponent.h"
+#include "game/shooting/components/shooting/InputBulletEmitterTriggerComponent.h"
+#include "game/shooting/components/shooting/PeriodicBulletEmitterTriggerComponent.h"
+#include "game/shooting/components/shooting/ShootingPlayerComponent.h"
 
 #include <algorithm>
 #include <cmath>

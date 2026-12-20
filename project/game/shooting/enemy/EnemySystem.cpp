@@ -5,12 +5,12 @@
 #include "components/AllComponent.h"
 #include "components/TransformHierarchy.h"
 #include "game/shooting/room/RoomSystem.h"
-#include "game/shooting/combat/StatusComponent.h"
-#include "game/shooting/enemy/EnemyAIComponent.h"
-#include "game/shooting/enemy/EntitySpawnerComponent.h"
-#include "game/shooting/enemy/SpawnTriggerComponent.h"
-#include "game/shooting/shooting/BulletComponent.h"
-#include "game/shooting/shooting/ShootingPlayerComponent.h"
+#include "game/shooting/components/combat/StatusComponent.h"
+#include "game/shooting/components/enemy/EnemyAIComponent.h"
+#include "game/shooting/components/enemy/EntitySpawnerComponent.h"
+#include "game/shooting/components/enemy/SpawnTriggerComponent.h"
+#include "game/shooting/components/shooting/BulletComponent.h"
+#include "game/shooting/components/shooting/ShootingPlayerComponent.h"
 
 #include <algorithm>
 #include <vector>

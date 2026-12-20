@@ -1,5 +1,6 @@
 #pragma once
 #include <string>
+#include <vector>
 
 #include "framework/application/QuickForgeEngineConfig.h"
 #include "core/timer/FPSCounter.h"
@@ -20,26 +21,21 @@ namespace QFE::FRAMEWORK {
 	public:
 		virtual ~IQuickForgeEngine() = default;
 
+		// * 呼び出し順や呼び出す回数が決まっている関数 * //
 		/// @brief 渡された設定でエンジンを初期化する。
 		virtual void SetUp(const QuickForgeEngineConfig& config) = 0;
 		/// @brief シーンの初期化に使うコンポーネント定義を SetUp 前に登録する。
 		virtual void RegistComponentRegistry(const StaticComponentRegistry& registry) = 0;
 		virtual void Finalize() = 0;
-
 		/// @brief ウィンドウの終了を受け付けたら false を返す。
 		virtual bool ProcessWindowMessages() = 0;
 		virtual void StartFrame() = 0;
-		// 描画命令は PreDraw と PostDraw の間に発行する。
+		/// @brief 描画命令は PreDraw と PostDraw の間に発行する。
 		virtual void PreDraw() = 0;
 		virtual void PostDraw() = 0;
 		virtual void EndFrame() = 0;
 
-		// インターフェースを取得する
-		virtual QFE::GRAPHIC::IGraphicEngine* GetGraphicInterface() = 0;
-		virtual QFE::GUI::IGuiManager* GetGuiInterface() = 0;
-		virtual QFE::INPUT::InputInterface* GetInputInterface() = 0;
-		virtual QFE::SCENE::ISceneManager* GetSceneInterface() = 0;
-
+		// * 取得系関数 * //
 		/// @brief 1フレームの時間を取得します
 		virtual const float GetDeltaTime() const = 0;
 		/// @brief 平均のFPSを取得します
@@ -52,5 +48,22 @@ namespace QFE::FRAMEWORK {
 		virtual const QFE::GRAPHIC::MeshHandle GetMesh(const std::string& meshName) const = 0;
 		/// @brief シーンデータを取得する
 		virtual const QFE::SCENE::SceneDataHandle GetSceneData(const std::string& sceneName) const = 0;
+		/// @brief GetImage で取得できる通常画像のファイル名を名前順に返す
+		virtual std::vector<std::string> GetImageAssetsFileNames() const = 0;
+		/// @brief GetMesh で取得できる組み込み形状と分割後のメッシュの登録名を名前順に返す
+		virtual std::vector<std::string> GetMeshAssetsFileNames() const = 0;
+		/// @brief GetSkyBoxImage で取得できるキューブマップのファイル名を名前順に返す
+		virtual std::vector<std::string> GetSkyBoxImageAssetsFileNames() const = 0;
+
+		// * ロード関数 * //
+		/// @brief あるディレクトリの下にあるすべてのアセットをキャッシュ更新読み込みします
+		virtual void ForceLoadAssets(const std::filesystem::path& rootPath) = 0;
+
+		// * 各インターフェースデバッグ用 * //
+		// インターフェースを取得する
+		virtual QFE::GRAPHIC::IGraphicEngine* GetGraphicInterface() = 0;
+		virtual QFE::GUI::IGuiManager* GetGuiInterface() = 0;
+		virtual QFE::INPUT::InputInterface* GetInputInterface() = 0;
+		virtual QFE::SCENE::ISceneManager* GetSceneInterface() = 0;
 	};
 }

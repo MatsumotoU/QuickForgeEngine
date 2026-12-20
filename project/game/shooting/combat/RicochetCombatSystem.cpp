@@ -4,10 +4,10 @@
 
 #include "components/AllComponent.h"
 #include "components/TransformHierarchy.h"
-#include "game/shooting/combat/DamageMotionComponent.h"
-#include "game/shooting/combat/RicochetCombatComponent.h"
-#include "game/shooting/combat/StatusComponent.h"
-#include "game/shooting/room/RoomComponent.h"
+#include "game/shooting/components/combat/DamageMotionComponent.h"
+#include "game/shooting/components/combat/RicochetCombatComponent.h"
+#include "game/shooting/components/combat/StatusComponent.h"
+#include "game/shooting/components/room/RoomComponent.h"
 #include "framework/scene/SceneCoreFramework.h"
 #include "ecs/entity/EntityManager.h"
 

@@ -49,11 +49,8 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 
 		// 深度値を生成
 		QFE::GRAPHIC::DepthStencilHandle depth = graphicEngine->CreateDepthStencilBuffer(config.wakeUpWindowWidth_, config.wakeUpWindowHeight_);
-
 		QFE::GRAPHIC::DepthStencilHandle titleDepth = graphicEngine->CreateDepthStencilBuffer(config.wakeUpWindowWidth_, config.wakeUpWindowHeight_);
-
 		QFE::GRAPHIC::DepthStencilHandle main = graphicEngine->CreateDepthStencilBuffer(config.wakeUpWindowWidth_, config.wakeUpWindowHeight_);
-
 		QFE::GRAPHIC::DepthStencilHandle testDepth = graphicEngine->CreateDepthStencilBuffer(config.wakeUpWindowWidth_, config.wakeUpWindowHeight_);
 
 		while (windowsQFE.ProcessWindowMessages()) {

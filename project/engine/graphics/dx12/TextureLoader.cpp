@@ -57,6 +57,19 @@ DirectXResourceHandle TextureLoader::Find(const std::string& name, bool cube) co
 	return it->second.resourceHandle;
 }
 
+std::vector<std::string> TextureLoader::GetRegisteredNames(bool cube) const {
+	std::vector<std::string> names;
+	names.reserve(textureDataMap_.size());
+	for (const auto& [name, data] : textureDataMap_) {
+		// ダミー画像とメモリ由来の内部キーはファイル名で検索できない
+		if (!data.sourcePath.empty() && data.scratchImage.GetMetadata().IsCubemap() == cube) {
+			names.push_back(name);
+		}
+	}
+	std::sort(names.begin(), names.end());
+	return names;
+}
+
 DirectXResourceHandle TextureLoader::LoadTexture(const std::filesystem::path& filePath, bool* isCubeMap) {
 	const auto fileName = QFE::FILE::GetFileName(filePath);
 	if (const auto it = textureDataMap_.find(fileName); it != textureDataMap_.end()) {

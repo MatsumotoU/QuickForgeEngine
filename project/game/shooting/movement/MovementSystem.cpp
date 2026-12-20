@@ -7,12 +7,12 @@
 #include "components/TransformHierarchy.h"
 #include "game/shooting/collision/CollisionShapes.h"
 #include "game/shooting/room/RoomSystem.h"
-#include "game/shooting/combat/RicochetCombatComponent.h"
-#include "game/shooting/movement/AutoScrollComponent.h"
-#include "game/shooting/movement/MoveLimitComponent.h"
-#include "game/shooting/movement/PlayerTrackingComponent.h"
-#include "game/shooting/shooting/ShootingPlayerComponent.h"
-#include "game/shooting/treasure/ItemComponent.h"
+#include "game/shooting/components/combat/RicochetCombatComponent.h"
+#include "game/shooting/components/movement/AutoScrollComponent.h"
+#include "game/shooting/components/movement/MoveLimitComponent.h"
+#include "game/shooting/components/movement/PlayerTrackingComponent.h"
+#include "game/shooting/components/shooting/ShootingPlayerComponent.h"
+#include "game/shooting/components/treasure/ItemComponent.h"
 
 #include <algorithm>
 #include <cmath>

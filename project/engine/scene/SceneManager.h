@@ -14,6 +14,8 @@ namespace QFE::SCENE {
 		SceneManager(const StaticComponentRegistry&&) = delete;
 
 		// * シーンのデータ構成 * //
+		/// @brief 空のシーンデータを生成します
+		SceneDataHandle CreateEmptySceneData() override;
 		/// @brief 成功時はキャッシュを更新してシーンを生成します,失敗時は Invalid を返す.
 		SceneDataHandle ForceLoadScene(const std::filesystem::path& path) override;
 		/// @brief 成功時は新しいハンドル,失敗時は Invalid を返す.
@@ -28,6 +30,10 @@ namespace QFE::SCENE {
 		SceneInstanceHandle CreateScene(SceneDataHandle dataHandle) override;
 
 		// * シーンインスタンスに対する操作 * //
+		/// @brief あるシーンインスタンスを空のシーンにします
+		void ResetSceneInstance(SceneInstanceHandle instanceHandle) override;
+		/// @brief あるシーンインスタンスをあるデータで初期化します.データが不正の場合、空のシーンになる
+		void ResetSceneInstance(SceneInstanceHandle instanceHandle, SceneDataHandle dataHandle) override;
 		/// @brief 無効なハンドルの場合はファイルに触れない.
 		void SaveScene(SceneInstanceHandle handle, const std::filesystem::path& path) override;
 		/// @brief シーンを取得

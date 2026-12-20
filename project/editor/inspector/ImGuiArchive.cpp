@@ -1,31 +1,25 @@
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include "ImGuiArchive.h"
-#include "ComponentInspectorRegistry.h"
-#include "ecs/entity/EntityManager.h"
+#ifdef USE_IMGUI
+#include "components/DirectionalLightComponent.h"
 #include "components/ObjectInfoComponent.h"
+#include "components/ModelRenderComponent.h"
 #include "components/SplineControlPoint.h"
 #include "components/TransformHierarchy.h"
-#include "framework/assets/AssetsCoreFramework.h"
-#include "framework/scene/SceneCoreFramework.h"
-#include "framework/input/InputFrameWork.h"
-#include "components/ModelRenderComponent.h"
-#include "components/SpriteRenderComponent.h"
-#include "components/ParticleEmitterComponent.h"
-#include "components/SkyBoxComponent.h"
 #include "components/EventComponent.h"
-#include "components/CollisionGroupSettings.h"
 #include "components/CollisionTriggerComponent.h"
 #include "components/MovieComponent.h"
-#include "game/shooting/room/RoomComponent.h"
-#include "ecs/component/EntityUuid.h"
 #include "components/SceneSpawnComponent.h"
-
-#include <filesystem>
+#include "game/shooting/components/room/RoomComponent.h"
+#include "game/shooting/components/shooting/BulletEmitterComponent.h"
+#include "game/shooting/components/shooting/InputBulletEmitterTriggerComponent.h"
+#include "game/shooting/components/shooting/PeriodicBulletEmitterTriggerComponent.h"
 #include <string_view>
-#include <utility>
-
 namespace {
 	const float kDragSpeed = 0.1f;
-	// @brief フィールド名をラベルに変換する関数
+	/// @brief フィールド名をラベルに変換する関数
 	std::string MakeLabel(const std::string& name) {
 		std::string label;
 		label.reserve(name.size() + 4);
@@ -43,7 +37,7 @@ namespace {
 		}
 		return label;
 	}
-	// @brief フィールド名に "color" が含まれているかを判定する関数
+	/// @brief 色の編集欄を自動選択する
 	bool IsColorField(const std::string& name) {
 		std::string lowerName = name;
 		std::transform(lowerName.begin(), lowerName.end(), lowerName.begin(),
@@ -51,60 +45,11 @@ namespace {
 		return lowerName.find("color") != std::string::npos;
 	}
 
-	std::vector<std::string> FindResourceFiles(const std::vector<std::string>& extensions, bool removeExtension) {
-		std::vector<std::string> results;
-		if (extensions.empty()) return results;
-		std::error_code error;
-		const std::filesystem::path resourceRoot = QFE::FRAMEWORK::ASSETS::GetProjectAssets();
-		if (!std::filesystem::exists(resourceRoot, error)) {
-			return results;
-		}
-
-		for (std::filesystem::recursive_directory_iterator iterator(
-			resourceRoot,
-			std::filesystem::directory_options::skip_permission_denied,
-			error), end;
-			iterator != end;
-			iterator.increment(error)) {
-			if (error) {
-				error.clear();
-				continue;
-			}
-			if (!iterator->is_regular_file(error)) {
-				continue;
-			}
-
-			std::string extension = iterator->path().extension().string();
-			std::transform(extension.begin(), extension.end(), extension.begin(),
-				[](unsigned char character) { return static_cast<char>(std::tolower(character)); });
-			if (std::find(extensions.begin(), extensions.end(), extension) == extensions.end()) {
-				continue;
-			}
-
-			std::filesystem::path relativePath =
-				std::filesystem::relative(iterator->path(), resourceRoot, error);
-			if (error) {
-				error.clear();
-				continue;
-			}
-			if (removeExtension) {
-				relativePath.replace_extension();
-			}
-			const auto text = relativePath.generic_u8string();
-			results.emplace_back(reinterpret_cast<const char*>(text.data()), text.size());
-		}
-
-		std::sort(results.begin(), results.end());
-		results.erase(std::unique(results.begin(), results.end()), results.end());
-		return results;
-	}
-
+	/// @brief 未解決の参照も値を維持して表示する
 	void DrawResourceCombo(
 		const std::string& label,
 		std::string& value,
-		const std::vector<std::string>& builtInOptions,
-		const std::vector<std::string>& extensions,
-		bool removeExtension,
+		const std::vector<std::string>& options,
 		const char* emptyLabel = nullptr) {
 		const char* preview = value.empty() && emptyLabel != nullptr ? emptyLabel : value.c_str();
 		if (!ImGui::BeginCombo(label.c_str(), preview)) {
@@ -113,9 +58,6 @@ namespace {
 		if (emptyLabel != nullptr && ImGui::Selectable(emptyLabel, value.empty())) {
 			value.clear();
 		}
-		std::vector<std::string> options = builtInOptions;
-		std::vector<std::string> resourceFiles = FindResourceFiles(extensions, removeExtension);
-		options.insert(options.end(), resourceFiles.begin(), resourceFiles.end());
 		for (const std::string& option : options) {
 			const bool selected = value == option;
 			if (ImGui::Selectable(option.c_str(), selected)) {
@@ -128,24 +70,11 @@ namespace {
 		ImGui::EndCombo();
 	}
 
-	void DrawSceneAssetCombo(const std::string& label, std::string& value) {
-		const bool valid = !QFE::FRAMEWORK::ResolveSceneSpawnAsset(value).empty();
-		const std::string preview = valid ? value : "Unfilled";
-		if (!ImGui::BeginCombo(label.c_str(), preview.c_str())) return;
-		if (ImGui::Selectable("Unfilled", value.empty())) value.clear();
-		// 実在する scenes 内のアセットに限定し、失われた参照は勝手に置き換えない。
-		for (const auto& asset : FindResourceFiles({ ".scene", ".json" }, false)) {
-			constexpr std::string_view prefix = "scenes/";
-			if (!asset.starts_with(prefix)) continue;
-			const std::string relativePath = asset.substr(prefix.size());
-			if (QFE::FRAMEWORK::ResolveSceneSpawnAsset(relativePath).empty()) continue;
-			const bool selected = valid && value == relativePath;
-			if (ImGui::Selectable(relativePath.c_str(), selected)) value = relativePath;
-			if (selected) ImGui::SetItemDefaultFocus();
-		}
-		ImGui::EndCombo();
+	/// @brief シーン設定に相対名を保存する
+	void DrawSceneAssetCombo(const std::string& label, std::string& value, const std::vector<std::string>& scenes) {
+		DrawResourceCombo(label, value, scenes, "Unfilled");
 	}
-
+	/// @brief イベントの値を型に合わせて編集する
 	void DrawJsonValue(const char* label, nlohmann::json& value) {
 		if (value.is_boolean()) {
 			bool edited = value.get<bool>();
@@ -174,6 +103,7 @@ namespace {
 		}
 	}
 
+	/// @brief 新規トラックの既定値を用意する
 	nlohmann::json MakeDefaultEventTrack() {
 		return {
 			{ "targetUuid", "" },
@@ -187,6 +117,7 @@ namespace {
 		};
 	}
 
+	/// @brief 参照可能な対象を永続 ID で選択する
 	void DrawEventTargetUuidCombo(
 		std::string& targetUuid,
 		QFE::EntityManager* entityManager,
@@ -257,7 +188,7 @@ namespace {
 				ImGui::SetItemDefaultFocus();
 			}
 		}
-		// まだシーンに存在しない生成予定オブジェクトもタイムラインから選べる。
+		// まだシーンに存在しない生成予定オブジェクトもタイムラインから選べる
 		if (const auto* movie = entityManager->GetComponentPtr<QFE::SCENE::MovieComponent>(movieEntityId)) {
 			if (movie->movieCommands.is_array()) for (const auto& command : movie->movieCommands) {
 				if (!command.is_object() || command.value("type", std::string{}) != "Spawn") continue;
@@ -270,6 +201,7 @@ namespace {
 		ImGui::EndCombo();
 	}
 
+	/// @brief イベント対象が持つ型を列挙する
 	void DrawEventComponentCombo(
 		std::string& component,
 		const std::string& targetUuid,
@@ -317,6 +249,7 @@ namespace {
 		ImGui::EndCombo();
 	}
 
+	/// @brief 自身を示す空の参照も解決する
 	bool ResolveEventTargetEntityId(
 		QFE::EntityManager* entityManager,
 		const std::string& targetUuid,
@@ -332,6 +265,7 @@ namespace {
 		return QFE::SCENE::TryGetEntityIdByUuid(*entityManager, targetUuid, targetEntityId);
 	}
 
+	/// @brief ネストした編集対象のパスを列挙する
 	void CollectEventPropertyPaths(
 		const nlohmann::json& value,
 		const std::string& parentPath,
@@ -374,6 +308,7 @@ namespace {
 		return nullptr;
 	}
 
+	/// @brief 対象フィールドの現在値を取得する
 	bool TryGetEventPropertyValue(
 		const std::string& targetUuid,
 		const std::string& component,
@@ -399,6 +334,7 @@ namespace {
 		return true;
 	}
 
+	/// @brief イベント値の型を対象に合わせる
 	nlohmann::json CoerceEventValueToMemberType(
 		const nlohmann::json& keyframeValue,
 		const nlohmann::json& memberValue) {
@@ -443,6 +379,7 @@ namespace {
 		return "Unknown";
 	}
 
+	/// @brief 対象のプロパティを選択する
 	void DrawEventPropertyPathCombo(
 		std::string& propertyPath,
 		const std::string& targetUuid,
@@ -492,6 +429,7 @@ namespace {
 		ImGui::EndCombo();
 	}
 
+	/// @brief キーフレームを含むイベントトラックを編集する
 	void DrawEventTracks(
 		nlohmann::json& tracks,
 		QFE::EntityManager* entityManager,
@@ -514,7 +452,7 @@ namespace {
 				track["component"] = component;
 				DrawEventPropertyPathCombo(property, targetUuid, component, entityManager, entityId);
 				track["property"] = property;
-				// 生成対象の選択と生成要求は別なので、イベント設定時に違いを示す。
+				// 生成対象の選択と生成要求は別なので イベント設定時に違いを示す
 				if (component == "SceneSpawnComponent" && property == "spawnAll") {
 					ImGui::TextWrapped("Spawn All selects every scene. To spawn, set Request to true in a track.");
 				} else if (component == "SceneSpawnComponent" && property == "request") {
@@ -582,6 +520,7 @@ namespace {
 		if (ImGui::Button("Add Track")) tracks.push_back(MakeDefaultEventTrack());
 	}
 
+	/// @brief 新規衝突処理の既定値を用意する
 	nlohmann::json MakeDefaultCollisionAction() {
 		return {
 			{ "timing", "Enter" },
@@ -592,6 +531,7 @@ namespace {
 		};
 	}
 
+	/// @brief 選択肢を JSON の文字列に反映する
 	void DrawStringCombo(const char* label, nlohmann::json& object, const char* key,
 		const std::initializer_list<const char*>& options, const char* defaultValue) {
 		std::string value = object.value(key, std::string(defaultValue));
@@ -604,12 +544,13 @@ namespace {
 		ImGui::EndCombo();
 	}
 
+	/// @brief 登録済みの型から対象を選択する
 	void DrawComponentTypeCombo(const char* label, QFE::EntityManager* entityManager,
 		std::string& component, bool optional = false) {
 		const char* preview = component.empty() ? (optional ? "None" : "Select Component") : component.c_str();
 		if (!ImGui::BeginCombo(label, preview)) return;
 
-		// 取得効果のような任意設定では、コンボから設定を解除できるようにする。
+		// 取得効果のような任意設定では コンボから設定を解除できるようにする
 		if (optional && ImGui::Selectable("None", component.empty())) component.clear();
 		if (entityManager != nullptr) {
 			std::vector<std::string> componentTypes = entityManager->GetAllComponentTypeNames();
@@ -623,8 +564,27 @@ namespace {
 		ImGui::EndCombo();
 	}
 
+	/// @brief 体力変更の計算元を選択する
+	void DrawHealthAction(nlohmann::json& action) {
+		std::string source = action.value("amountSource", std::string("Fixed"));
+		const char* preview = source == "OtherAttackPower" ? "Other's attack power" : "Fixed";
+		if (ImGui::BeginCombo("Amount Source", preview)) {
+			if (ImGui::Selectable("Fixed", source == "Fixed")) action["amountSource"] = "Fixed";
+			if (ImGui::Selectable("Other's attack power", source == "OtherAttackPower")) action["amountSource"] = "OtherAttackPower";
+			ImGui::EndCombo();
+		}
+		if (action.value("amountSource", std::string("Fixed")) == "Fixed") {
+			uint32_t amount = action.value("amount", uint32_t{ 1 });
+			if (!action.contains("amount")) action["amount"] = amount;
+			if (ImGui::InputScalar("Amount", ImGuiDataType_U32, &amount)) action["amount"] = amount;
+		} else {
+			ImGui::TextDisabled("Uses the status of the other object in the collision.");
+		}
+	}
+
+	/// @brief 衝突時の動作を編集する
 	void DrawCollisionActions(QFE::EntityManager* entityManager, uint32_t entityId, nlohmann::json& actions,
-		const QFE::EDITOR::ComponentInspectorRegistry* registry) {
+		const std::vector<std::string>& entityFiles) {
 		if (!actions.is_array()) actions = nlohmann::json::array();
 		ImGui::TextUnformatted("Collision Actions");
 		int actionToRemove = -1;
@@ -639,10 +599,8 @@ namespace {
 				if (ImGui::BeginCombo("Action Type", selectedType.c_str())) {
 					for (const char* option : { "PlayTrack", "ToggleTrack", "Destroy", "Spawn", "SceneSpawn", "Parameter" })
 						if (ImGui::Selectable(option, selectedType == option)) action["type"] = option;
-					if (registry) for (const auto& [name, inspector] : registry->GetCollisionActions()) {
-						(void)inspector;
-						if (ImGui::Selectable(name.c_str(), selectedType == name)) action["type"] = name;
-					}
+					for (const char* option : { "IncreaseHealth", "DecreaseHealth" })
+						if (ImGui::Selectable(option, selectedType == option)) action["type"] = option;
 					ImGui::EndCombo();
 				}
 				const std::string type = action.value("type", std::string("Parameter"));
@@ -654,8 +612,8 @@ namespace {
 					action["targetUuid"] = targetUuid;
 				}
 
-				if (registry && registry->DrawCollisionAction(type, action)) {
-					// ゲームが登録した処理の設定は、そのゲームのエディター側で描画する。
+				if (type == "IncreaseHealth" || type == "DecreaseHealth") {
+					DrawHealthAction(action);
 				} else if (type == "Parameter") {
 					std::string property = action.value("property", std::string{});
 					const std::string previousComponent = action.value("component", std::string{});
@@ -668,7 +626,7 @@ namespace {
 					if (resolved && target == "EntityReference")
 						resolved = QFE::SCENE::TryGetEntityIdByUuid(*entityManager, action.value("targetUuid", std::string{}), exampleId);
 					if (entityManager && target == "Other") {
-						// 相手は接触まで未確定なので、同じ種類のコンポーネントを持つオブジェクトから項目を取得する。
+						// 相手は接触まで未確定なので 同じ種類のコンポーネントを持つオブジェクトから項目を取得する
 						for (const uint32_t id : entityManager->GetActiveEntityIds()) {
 							if (entityManager->GetComponentRaw(id, component.c_str())) { exampleId = id; resolved = true; break; }
 						}
@@ -734,7 +692,7 @@ namespace {
 				} else if (type == "Spawn") {
 					std::string path = action.value("entityPath", std::string{});
 					if (ImGui::BeginCombo("Entity Prefab", path.empty() ? "Select Entity" : path.c_str())) {
-						for (const auto& candidate : FindResourceFiles({ ".entity" }, false)) {
+						for (const auto& candidate : entityFiles) {
 							if (ImGui::Selectable(candidate.c_str(), path == candidate)) action["entityPath"] = candidate;
 						}
 						ImGui::EndCombo();
@@ -751,7 +709,8 @@ namespace {
 		if (ImGui::Button("Add Action")) actions.push_back(MakeDefaultCollisionAction());
 	}
 
-	void DrawMovieCommands(nlohmann::json& commands, QFE::EntityManager* entities, uint32_t movieEntityId) {
+	/// @brief ムービーの命令と参照を編集する
+	void DrawMovieCommands(nlohmann::json& commands, QFE::EntityManager* entities, uint32_t movieEntityId, const std::vector<std::string>& entityFiles) {
 		if (!commands.is_array()) commands = nlohmann::json::array();
 		int remove = -1;
 		for (size_t i = 0; i < commands.size(); ++i) {
@@ -775,7 +734,7 @@ namespace {
 						command["spawnUuid"] = QFE::GenerateEntityUuid();
 					std::string path = command.value("entityPath", std::string{});
 					if (ImGui::BeginCombo("Entity", path.empty() ? "Select Entity" : path.c_str())) {
-						for (const auto& option : FindResourceFiles({ ".entity" }, false))
+						for (const auto& option : entityFiles)
 							if (ImGui::Selectable(option.c_str(), path == option)) command["entityPath"] = option;
 						ImGui::EndCombo();
 					}
@@ -792,13 +751,233 @@ namespace {
 		if (remove >= 0) commands.erase(commands.begin() + remove);
 		if (ImGui::Button("Add Movie Command")) commands.push_back({ { "time", 0.0f }, { "type", "Spawn" }, { "spawnUuid", QFE::GenerateEntityUuid() } });
 	}
+	/// @brief 発射パターンを名前で選択する
+	void DrawEmitterPatternCombo(
+		const char* label,
+		uint32_t& patternIndex,
+		QFE::EntityManager& entityManager,
+		uint32_t entityId) {
+		const auto* emitter =
+			entityManager.GetComponentPtr<QFE::STG::BulletEmitterComponent>(entityId);
+		if (emitter == nullptr) {
+			ImGui::DragScalar(label, ImGuiDataType_U32, &patternIndex, 1.0f);
+			return;
+		}
+
+		std::string preview = "Missing Pattern " + std::to_string(patternIndex + 1);
+		if (patternIndex < emitter->patterns.size()) {
+			const std::string& patternName = emitter->patterns[patternIndex].name;
+			preview = patternName.empty()
+				? "Pattern " + std::to_string(patternIndex + 1)
+				: patternName;
+		}
+		if (!ImGui::BeginCombo(label, preview.c_str())) {
+			return;
+		}
+		for (std::size_t index = 0; index < emitter->patterns.size(); ++index) {
+			const std::string& patternName = emitter->patterns[index].name;
+			const std::string option =
+				(patternName.empty() ? "Pattern " + std::to_string(index + 1) : patternName) +
+				" (" + std::to_string(index + 1) + ")";
+			const bool selected = patternIndex == index;
+			if (ImGui::Selectable(option.c_str(), selected)) {
+				patternIndex = static_cast<uint32_t>(index);
+			}
+			if (selected) {
+				ImGui::SetItemDefaultFocus();
+			}
+		}
+		if (emitter->patterns.empty()) {
+			ImGui::TextDisabled("No patterns registered");
+		}
+		ImGui::EndCombo();
+	}
+
+	/// @brief パターン削除後もトリガーの参照を保つ
+	void RemapEmitterPatternReferences(
+		QFE::EntityManager& entityManager,
+		uint32_t entityId,
+		uint32_t removedIndex,
+		uint32_t remainingPatternCount) {
+		const auto remap = [removedIndex, remainingPatternCount](uint32_t& patternIndex) {
+			if (remainingPatternCount == 0) {
+				patternIndex = 0;
+			} else if (patternIndex == removedIndex) {
+				patternIndex = removedIndex < remainingPatternCount
+					? removedIndex
+					: remainingPatternCount - 1;
+			} else if (patternIndex > removedIndex) {
+				--patternIndex;
+			}
+		};
+
+		if (auto* inputTriggers =
+			entityManager.GetComponentPtr<QFE::STG::InputBulletEmitterTriggerComponent>(entityId)) {
+			for (auto& trigger : inputTriggers->triggers) {
+				remap(trigger.patternIndex);
+			}
+		}
+		if (auto* periodicTriggers =
+			entityManager.GetComponentPtr<QFE::STG::PeriodicBulletEmitterTriggerComponent>(entityId)) {
+			for (auto& trigger : periodicTriggers->triggers) {
+				remap(trigger.patternIndex);
+			}
+		}
+	}
+
+	/// @brief 発射パターンを編集する
+	void DrawBulletEmitterInspector(QFE::EntityManager& entityManager, uint32_t entityId) {
+		auto& component = entityManager.GetComponent<QFE::STG::BulletEmitterComponent>(entityId);
+		int patternToRemove = -1;
+		for (std::size_t index = 0; index < component.patterns.size(); ++index) {
+			ImGui::PushID(static_cast<int>(index));
+			auto& pattern = component.patterns[index];
+			const std::string header = pattern.name.empty()
+				? "Pattern " + std::to_string(index + 1)
+				: pattern.name;
+			const bool expanded = ImGui::TreeNode(header.c_str());
+			ImGui::SameLine();
+			if (ImGui::SmallButton("Remove")) {
+				patternToRemove = static_cast<int>(index);
+			}
+			if (expanded) {
+				ImGui::InputText("Name", &pattern.name);
+				ImGui::InputText("Bullet Prefab", &pattern.emitBulletName);
+				ImGui::DragFloat3("Position Offset", &pattern.emitPos.x, kDragSpeed);
+				ImGui::DragFloat3("Base Direction", &pattern.emitDir.x, kDragSpeed);
+				ImGui::DragFloat("Radius", &pattern.emitRadius, kDragSpeed, 0.0f);
+				ImGui::DragScalar("Bullet Count", ImGuiDataType_U32, &pattern.emitCount, 1.0f);
+				ImGui::DragFloat("Polar Angle Step", &pattern.bulletAngleX, kDragSpeed);
+				ImGui::DragFloat("Azimuth Angle Step", &pattern.bulletAngleY, kDragSpeed);
+				ImGui::TreePop();
+			}
+			ImGui::PopID();
+		}
+		if (patternToRemove >= 0) {
+			component.patterns.erase(component.patterns.begin() + patternToRemove);
+			RemapEmitterPatternReferences(
+				entityManager,
+				entityId,
+				static_cast<uint32_t>(patternToRemove),
+				static_cast<uint32_t>(component.patterns.size()));
+		}
+		if (ImGui::Button("Add Pattern")) {
+			QFE::STG::BulletEmitterPattern pattern{};
+			if (!component.patterns.empty()) {
+				pattern = component.patterns.back();
+			}
+			pattern.name = "Pattern " + std::to_string(component.patterns.size() + 1);
+			component.patterns.push_back(std::move(pattern));
+		}
+		ImGui::Checkbox("Emit Request", &component.emitRequest);
+	}
+
+	/// @brief 入力と発射パターンの対応を編集する
+	void DrawInputTriggerInspector(QFE::EntityManager& entityManager, uint32_t entityId,
+		const std::vector<std::string>& actions) {
+		auto& component =
+			entityManager.GetComponent<QFE::STG::InputBulletEmitterTriggerComponent>(entityId);
+		int triggerToRemove = -1;
+		for (std::size_t index = 0; index < component.triggers.size(); ++index) {
+			ImGui::PushID(static_cast<int>(index));
+			auto& trigger = component.triggers[index];
+			const std::string header = "Input Trigger " + std::to_string(index + 1);
+			const bool expanded = ImGui::TreeNode(header.c_str());
+			ImGui::SameLine();
+			if (ImGui::SmallButton("Remove")) {
+				triggerToRemove = static_cast<int>(index);
+			}
+			if (expanded) {
+				ImGui::Checkbox("Enabled", &trigger.enabled);
+				if (actions.empty()) ImGui::InputText("Input Action", &trigger.inputActionName);
+				else if (ImGui::BeginCombo("Input Action", trigger.inputActionName.empty() ? "None" : trigger.inputActionName.c_str())) {
+					if (ImGui::Selectable("None", trigger.inputActionName.empty())) trigger.inputActionName.clear();
+					for (const auto& action : actions)
+						if (ImGui::Selectable(action.c_str(), trigger.inputActionName == action)) trigger.inputActionName = action;
+					ImGui::EndCombo();
+				}
+				ImGui::DragScalar("Mouse Button", ImGuiDataType_S32, &trigger.mouseButton, 1.0f);
+				ImGui::DragScalar(
+					"Gamepad Button Mask", ImGuiDataType_U32, &trigger.gamePadButton, 1.0f);
+
+				const char* triggerModeNames[] = { "Press (repeat)", "Trigger", "Release" };
+				const char* triggerModePreview = trigger.triggerMode < 3
+					? triggerModeNames[trigger.triggerMode]
+					: "Unknown";
+				if (ImGui::BeginCombo("Trigger Mode", triggerModePreview)) {
+					for (uint32_t mode = 0; mode < 3; ++mode) {
+						const bool selected = trigger.triggerMode == mode;
+						if (ImGui::Selectable(triggerModeNames[mode], selected)) {
+							trigger.triggerMode = mode;
+						}
+						if (selected) {
+							ImGui::SetItemDefaultFocus();
+						}
+					}
+					ImGui::EndCombo();
+				}
+				ImGui::DragFloat(
+					"Repeat Interval", &trigger.repeatInterval, kDragSpeed, 0.0f);
+				DrawEmitterPatternCombo(
+					"Emitter Pattern", trigger.patternIndex, entityManager, entityId);
+				ImGui::TreePop();
+			}
+			ImGui::PopID();
+		}
+		if (triggerToRemove >= 0) {
+			component.triggers.erase(component.triggers.begin() + triggerToRemove);
+		}
+		if (ImGui::Button("Add Input Trigger")) {
+			component.triggers.emplace_back();
+		}
+	}
+
+	/// @brief 周期と発射パターンの対応を編集する
+	void DrawPeriodicTriggerInspector(QFE::EntityManager& entityManager, uint32_t entityId) {
+		auto& component =
+			entityManager.GetComponent<QFE::STG::PeriodicBulletEmitterTriggerComponent>(entityId);
+		int triggerToRemove = -1;
+		for (std::size_t index = 0; index < component.triggers.size(); ++index) {
+			ImGui::PushID(static_cast<int>(index));
+			auto& trigger = component.triggers[index];
+			const std::string header = "Periodic Trigger " + std::to_string(index + 1);
+			const bool expanded = ImGui::TreeNode(header.c_str());
+			ImGui::SameLine();
+			if (ImGui::SmallButton("Remove")) {
+				triggerToRemove = static_cast<int>(index);
+			}
+			if (expanded) {
+				ImGui::Checkbox("Enabled", &trigger.enabled);
+				ImGui::Checkbox("Emit On Start", &trigger.emitOnStart);
+				ImGui::DragFloat("Interval", &trigger.interval, kDragSpeed, 0.0f);
+				DrawEmitterPatternCombo(
+					"Emitter Pattern", trigger.patternIndex, entityManager, entityId);
+				ImGui::TreePop();
+			}
+			ImGui::PopID();
+		}
+		if (triggerToRemove >= 0) {
+			component.triggers.erase(component.triggers.begin() + triggerToRemove);
+		}
+		if (ImGui::Button("Add Periodic Trigger")) {
+			component.triggers.emplace_back();
+		}
+	}
 }
 
-QFE::EDITOR::ImGuiArchive::ImGuiArchive(EntityManager* entityManager, uint32_t entityId, ASSET::ModelLoader* modelLoader,
-	const std::vector<std::string>* gameTags, const ComponentInspectorRegistry* componentInspectorRegistry,
-	const std::vector<QFE::FRAMEWORK::GameInputAction>* gameInputActions, const QFE::SCENE::CollisionGroupSettings* collisionGroups) :
-	entityManager_(entityManager), entityId_(entityId), modelLoader_(modelLoader), gameTags_(gameTags),
-	componentInspectorRegistry_(componentInspectorRegistry), gameInputActions_(gameInputActions), collisionGroups_(collisionGroups) {
+void QFE::EDITOR::ImGuiArchive::DrawComponent(const std::string& name) {
+	SetComponentType(name);
+	if (name == "BulletEmitterComponent") DrawBulletEmitterInspector(*entityManager_, entityId_);
+	else if (name == "InputBulletEmitterTriggerComponent") DrawInputTriggerInspector(*entityManager_, entityId_, options_.actions);
+	else if (name == "PeriodicBulletEmitterTriggerComponent") DrawPeriodicTriggerInspector(*entityManager_, entityId_);
+	else if (name == "DirectionalLightComponent") {
+		auto& light = entityManager_->GetComponent<SCENE::DirectionalLightComponent>(entityId_);
+		Process("direction", light.direction);
+		if (ImGui::IsItemDeactivatedAfterEdit()) light.direction = SCENE::DirectionalLightComponent::NormalizeDirection(light.direction);
+		Process("intensity", light.intensity);
+	} else {
+		entityManager_->ReflectionComponentByName(entityId_, name, *this);
+	}
 }
 
 void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, bool& value) {
@@ -849,7 +1028,7 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, uint32_t& value
 }
 
 void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, std::string& value) {
-	// 保存する部屋の種類を、戦闘側が扱う三つの値に限定する。
+	// 保存する部屋の種類を 戦闘側が扱う三つの値に限定する
 	if (componentType_ == "RoomComponent" && name == "roomType") {
 		if (ImGui::BeginCombo("Room Type", value.c_str())) {
 			for (const char* option : { "Empty", "Enemy", "Boss" })
@@ -860,7 +1039,7 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, std::string& va
 	}
 	if ((componentType_ == "TreasureChestComponent" && name == "itemAsset") ||
 		(componentType_ == "SceneEntitySpawnerComponent" && name == "entityAsset")) {
-		DrawResourceCombo(MakeLabel(name), value, {}, { ".entity" }, false, "None");
+		DrawResourceCombo(MakeLabel(name), value, options_.entities, "None");
 		return;
 	}
 	if (componentType_ == "ItemComponent" && name == "pickupComponent") {
@@ -875,67 +1054,60 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, std::string& va
 		}
 		return;
 	}
-	if (collisionGroups_ && (name == "collisionGroup" || (componentType_ == "RicochetCombatComponent" && name == "ballCollisionGroup"))) {
+	if (!options_.groups.empty() && (name == "collisionGroup" || (componentType_ == "RicochetCombatComponent" && name == "ballCollisionGroup"))) {
 		const char* preview = value.empty() ? "Legacy (choose a group)" : value.c_str();
 		if (ImGui::BeginCombo(MakeLabel(name).c_str(), preview)) {
-			for (const auto& group : collisionGroups_->groups) if (ImGui::Selectable(group.c_str(), value == group)) value = group;
+			for (const auto& group : options_.groups) if (ImGui::Selectable(group.c_str(), value == group)) value = group;
 			ImGui::EndCombo();
 		}
 		return;
 	}
-	if (gameInputActions_ && (componentType_ == "MovieComponent" || componentType_ == "TitleMenuComponent" || componentType_ == "PauseMenuComponent") && name.ends_with("ActionName")) {
+	if (!options_.actions.empty() && (componentType_ == "MovieComponent" || componentType_ == "TitleMenuComponent" || componentType_ == "PauseMenuComponent") && name.ends_with("ActionName")) {
 		if (ImGui::BeginCombo(MakeLabel(name).c_str(), value.empty() ? "None" : value.c_str())) {
 			if (ImGui::Selectable("None", value.empty())) value.clear();
-			for (const auto& action : *gameInputActions_) if (ImGui::Selectable(action.name.c_str(), value == action.name)) value = action.name;
+			for (const auto& action : options_.actions) if (ImGui::Selectable(action.c_str(), value == action)) value = action;
 			ImGui::EndCombo();
 		}
 		return;
 	}
 	if (componentType_ == "MovieComponent" && name == "nextScene") {
-		DrawSceneAssetCombo(MakeLabel(name), value);
+		DrawSceneAssetCombo(MakeLabel(name), value, options_.scenes);
 		return;
 	}
-	if (gameInputActions_ && componentType_ == "InputMovementComponent" &&
+	if (!options_.actions.empty() && componentType_ == "InputMovementComponent" &&
 		(name == "rightActionName" || name == "leftActionName" || name == "forwardActionName" || name == "backwardActionName")) {
 		if (ImGui::BeginCombo(MakeLabel(name).c_str(), value.empty() ? "None" : value.c_str())) {
 			if (ImGui::Selectable("None", value.empty())) value.clear();
-			for (const auto& action : *gameInputActions_) if (ImGui::Selectable(action.name.c_str(), value == action.name)) value = action.name;
+			for (const auto& action : options_.actions) if (ImGui::Selectable(action.c_str(), value == action)) value = action;
 			ImGui::EndCombo();
 		}
 		return;
 	}
 	if (componentType_ == "SceneControlComponent" && name == "scenePath") {
-		DrawSceneAssetCombo(MakeLabel(name), value);
+		DrawSceneAssetCombo(MakeLabel(name), value, options_.scenes);
 		return;
 	}
 	if (name == "modelName") {
-		auto options = QFE::FRAMEWORK::ASSETS::GetPrimitiveMeshNames();
-		const auto files = FindResourceFiles({ ".obj", ".glb" }, false);
-		options.insert(options.end(), files.begin(), files.end());
-		DrawResourceCombo(MakeLabel(name), value, options, {}, false);
+		DrawResourceCombo(MakeLabel(name), value, options_.models);
 		return;
 	}
 	if (name == "textureName") {
-		const bool skyBox = componentType_ == "SkyBoxComponent";
-		DrawResourceCombo(MakeLabel(name), value, {},
-			skyBox ? std::vector<std::string>{ ".dds" } : std::vector<std::string>{ ".png", ".jpg", ".jpeg", ".tga", ".bmp", ".tif", ".tiff" },
-			false, skyBox ? nullptr : "Auto (Embedded / White1x1)");
+		const bool sky = componentType_ == "SkyBoxComponent";
+		DrawResourceCombo(MakeLabel(name), value, sky ? options_.skies : options_.images, sky ? nullptr : "Auto (Embedded / White1x1)");
 		return;
 	}
 	if (name == "glbAnimationName") {
-		std::vector<std::string> options;
-		if (modelLoader_ && entityManager_ && entityManager_->HasComponent<QFE::SCENE::ModelRenderComponent>(entityId_)) {
-			const auto& model = entityManager_->GetComponent<QFE::SCENE::ModelRenderComponent>(entityId_);
-			std::string error;
-			options = QFE::FRAMEWORK::ASSETS::GetModelAnimationNames(
-				*modelLoader_, model.modelName, QFE::FRAMEWORK::ASSETS::GetProjectAssets(), error);
+		if (const auto* model = entityManager_->GetComponentPtr<SCENE::ModelRenderComponent>(entityId_)) {
+			const auto& key = model->modelName;
+			const auto clips = options_.modelClips.find(key.substr(key.find_last_of("/\\") + 1));
+			if (clips != options_.modelClips.end()) {
+				DrawResourceCombo(MakeLabel(name), value, clips->second, "Auto (First Clip)");
+				return;
+			}
 		}
-		DrawResourceCombo(MakeLabel(name), value, options, {}, false, "Auto (First Clip)");
-		return;
 	}
 	if (name == "clipName") {
-		DrawResourceCombo(
-			MakeLabel(name), value, {}, { ".anim" }, true, "None");
+		DrawResourceCombo(MakeLabel(name), value, options_.clips, "None");
 		return;
 	}
 
@@ -945,13 +1117,13 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, std::string& va
 }
 
 void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, std::vector<std::string>& value) {
-	if (componentType_ == "CollisionTriggerComponent" && name == "acceptedGroups" && collisionGroups_) {
+	if (componentType_ == "CollisionTriggerComponent" && name == "acceptedGroups" && !options_.groups.empty()) {
 		ImGui::TextUnformatted("Accepted Groups (empty = all)");
 		ImGui::PushID("acceptedGroups");
-		for (const auto& group : collisionGroups_->groups) {
+		for (const auto& group : options_.groups) {
 			bool enabled = std::find(value.begin(), value.end(), group) != value.end();
 			if (ImGui::Checkbox(group.c_str(), &enabled)) {
-				// 名前による絞り込みへ切り替える際は、見えない旧マスク条件を残さない。
+				// 名前による絞り込みへ切り替える際は 見えない旧マスク条件を残さない
 				if (entityManager_) if (auto* trigger = entityManager_->GetComponentPtr<QFE::SCENE::CollisionTriggerComponent>(entityId_)) trigger->acceptedMask = 0;
 				if (enabled) value.push_back(group);
 				else std::erase(value, group);
@@ -960,21 +1132,21 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, std::vector<std
 		ImGui::PopID();
 		return;
 	}
-	if (gameInputActions_ && componentType_ == "InputControlComponent" && name == "actions") {
+	if (!options_.actions.empty() && componentType_ == "InputControlComponent" && name == "actions") {
 		std::string preview;
 		for (const auto& action : value) { if (!preview.empty()) preview += ", "; preview += action; }
 		if (preview.empty()) preview = "None";
 		if (ImGui::BeginCombo("Actions", preview.c_str())) {
-			for (const auto& action : *gameInputActions_) {
-				const bool selected = std::find(value.begin(), value.end(), action.name) != value.end();
-				if (ImGui::Selectable(action.name.c_str(), selected, ImGuiSelectableFlags_DontClosePopups)) {
-					if (selected) value.erase(std::remove(value.begin(), value.end(), action.name), value.end());
-					else value.push_back(action.name);
+			for (const auto& action : options_.actions) {
+				const bool selected = std::find(value.begin(), value.end(), action) != value.end();
+				if (ImGui::Selectable(action.c_str(), selected, ImGuiSelectableFlags_DontClosePopups)) {
+					if (selected) value.erase(std::remove(value.begin(), value.end(), action), value.end());
+					else value.push_back(action);
 				}
 			}
-			// 設定から削除済みの名前も勝手に消さず、明示的に解除できるようにする。
+			// 設定から削除済みの名前も勝手に消さず 明示的に解除できるようにする
 			for (size_t i = 0; i < value.size();) {
-				const bool exists = std::any_of(gameInputActions_->begin(), gameInputActions_->end(), [&](const auto& item) { return item.name == value[i]; });
+				const bool exists = std::any_of(options_.actions.begin(), options_.actions.end(), [&](const auto& item) { return item == value[i]; });
 				if (exists) { ++i; continue; }
 				const std::string label = value[i] + " (Missing)";
 				if (ImGui::Selectable(label.c_str(), true, ImGuiSelectableFlags_DontClosePopups)) value.erase(value.begin() + static_cast<std::ptrdiff_t>(i));
@@ -984,7 +1156,7 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, std::vector<std
 		}
 		return;
 	}
-	if (gameTags_ && ((componentType_ == "ObjectInfoComponent" && name == "tags") ||
+	if (!options_.tags.empty() && ((componentType_ == "ObjectInfoComponent" && name == "tags") ||
 		(componentType_ == "CollisionTriggerComponent" && name == "acceptedTags"))) {
 		std::string preview;
 		for (const auto& tag : value) {
@@ -993,16 +1165,16 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, std::vector<std
 		}
 		if (preview.empty()) preview = componentType_ == "CollisionTriggerComponent" ? "Any tag" : "None";
 		if (ImGui::BeginCombo(MakeLabel(name).c_str(), preview.c_str())) {
-			for (const auto& tag : *gameTags_) {
+			for (const auto& tag : options_.tags) {
 				const bool selected = std::find(value.begin(), value.end(), tag) != value.end();
 				if (ImGui::Selectable(tag.c_str(), selected, ImGuiSelectableFlags_DontClosePopups)) {
 					if (selected) value.erase(std::remove(value.begin(), value.end(), tag), value.end());
 					else value.push_back(tag);
 				}
 			}
-			// 一覧から削除されたタグは勝手に消さず、ここから解除できるようにする。
+			// 一覧から削除されたタグは勝手に消さず ここから解除できるようにする
 			for (size_t i = 0; i < value.size();) {
-				if (std::find(gameTags_->begin(), gameTags_->end(), value[i]) != gameTags_->end()) { ++i; continue; }
+				if (std::find(options_.tags.begin(), options_.tags.end(), value[i]) != options_.tags.end()) { ++i; continue; }
 				const std::string label = value[i] + " (Missing)";
 				if (ImGui::Selectable(label.c_str(), true, ImGuiSelectableFlags_DontClosePopups))
 					value.erase(value.begin() + static_cast<std::ptrdiff_t>(i));
@@ -1018,7 +1190,7 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, std::vector<std
 		size_t removeIndex = value.size();
 		for (size_t index = 0; index < value.size(); ++index) {
 			ImGui::PushID(static_cast<int>(index));
-			DrawSceneAssetCombo("Scene " + std::to_string(index), value[index]);
+			DrawSceneAssetCombo("Scene " + std::to_string(index), value[index], options_.scenes);
 			ImGui::SameLine();
 			if (ImGui::SmallButton("Remove")) removeIndex = index;
 			ImGui::PopID();
@@ -1055,7 +1227,7 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, MATH::Vector2& 
 }
 
 void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, MATH::Vector3& value) {
-	// 部屋の範囲は、中心から各辺までの距離を入力する。
+	// 部屋の範囲は 中心から各辺までの距離を入力する
 	if (componentType_ == "RoomComponent" && name == "halfExtents") {
 		ImGui::DragFloat3("Room Half Extents", &value.x, kDragSpeed);
 		return;
@@ -1243,7 +1415,7 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, MATH::Bit32& va
 }
 
 void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, EntityReference& value) {
-	// ボス部屋の再生先は、同じシーンにあるムービーのみに絞る。
+	// ボス部屋の再生先は 同じシーンにあるムービーのみに絞る
 	const bool isRoomMovie = componentType_ == "RoomComponent" && name == "clearMovie";
 	if (isRoomMovie && entityManager_) {
 		const auto* room = entityManager_->GetComponentPtr<QFE::STG::RoomComponent>(entityId_);
@@ -1275,7 +1447,7 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, EntityReference
 	if (ImGui::Selectable(emptyLabel, value.IsEmpty())) {
 		value.Clear();
 	}
-	// 宝箱用の .entity を単独で編集中でも、配置先のシーンにある UUID を指定できる。
+	// 宝箱用の .entity を単独で編集中でも 配置先のシーンにある UUID を指定できる
 	if (isPickupTarget) ImGui::InputText("Target UUID", &value.uuid);
 
 	if (entityManager_ != nullptr) {
@@ -1311,7 +1483,7 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, EntityReference
 
 void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, nlohmann::json& value) {
 	if (componentType_ == "MovieComponent" && name == "movieCommands") {
-		DrawMovieCommands(value, entityManager_, entityId_);
+		DrawMovieCommands(value, entityManager_, entityId_, options_.entities);
 		return;
 	}
 	if (name == "tracks") {
@@ -1319,8 +1491,9 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, nlohmann::json&
 		return;
 	}
 	if (name == "actions") {
-		DrawCollisionActions(entityManager_, entityId_, value, componentInspectorRegistry_);
+		DrawCollisionActions(entityManager_, entityId_, value, options_.entities);
 		return;
 	}
 	DrawJsonValue(MakeLabel(name).c_str(), value);
 }
+#endif

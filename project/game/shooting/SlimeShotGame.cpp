@@ -3,39 +3,20 @@
 #include "game/shooting/treasure/TreasureSystem.h"
 #include "game/shooting/enemy/EnemySystem.h"
 #include "game/shooting/combat/RicochetCombatSystem.h"
-#include "game/shooting/room/RoomComponent.h"
 #include "game/shooting/room/RoomSystem.h"
 #include "game/shooting/movement/MovementSystem.h"
 #include "game/shooting/shooting/BulletSystem.h"
 #include "game/shooting/collision/CollisionSystem.h"
 #include "game/shooting/menu/MenuSystem.h"
-#include "game/shooting/combat/DamageMotionComponent.h"
-#include "game/shooting/combat/HealthComponent.h"
-#include "game/shooting/combat/RicochetCombatComponent.h"
-#include "game/shooting/combat/StatusComponent.h"
-#include "game/shooting/enemy/EnemyAIComponent.h"
-#include "game/shooting/enemy/EnemyAttackComponent.h"
-#include "game/shooting/enemy/EntitySpawnerComponent.h"
-#include "game/shooting/enemy/SpawnTriggerComponent.h"
-#include "game/shooting/menu/PauseMenuComponent.h"
-#include "game/shooting/menu/TitleMenuComponent.h"
-#include "game/shooting/movement/AutoScrollComponent.h"
-#include "game/shooting/movement/MoveLimitComponent.h"
-#include "game/shooting/movement/PlayerTrackingComponent.h"
-#include "game/shooting/shooting/BulletComponent.h"
-#include "game/shooting/shooting/BulletEmitterComponent.h"
-#include "game/shooting/shooting/InputBulletEmitterTriggerComponent.h"
-#include "game/shooting/shooting/PeriodicBulletEmitterTriggerComponent.h"
-#include "game/shooting/shooting/ShootingPlayerComponent.h"
-#include "game/shooting/treasure/ItemComponent.h"
-#include "game/shooting/treasure/TreasureChestComponent.h"
+#include "game/shooting/components/combat/StatusComponent.h"
+#include "game/shooting/components/enemy/EnemyAttackComponent.h"
 
 #include "framework/application/WindowsEngineFramework.h"
 #include "framework/scene/SceneCoreFramework.h"
 #include "components/MovieComponent.h"
 #include "components/ObjectInfoComponent.h"
 #include "components/TransformComponent.h"
-#include "ecs/component/StaticComponentRegistry.h"
+#include "game/shooting/components/ShootingComponentRegistration.h"
 #include "ecs/entity/EntityManager.h"
 
 #include <algorithm>
@@ -47,32 +28,7 @@ QFE::GAME::SlimeShotGame::SlimeShotGame(FRAMEWORK::WindowsQuickForgeEngineSystem
 }
 
 bool QFE::GAME::SlimeShotGame::RegisterGameComponents(StaticComponentRegistry& registry) {
-	// 保存済みのシーンを読み込めるように登録名を維持し、失敗時は以降の登録を止める。
-	return
-		registry.Regist<STG::TitleMenuComponent>() &&
-		registry.Regist<STG::PauseMenuComponent>() &&
-		registry.Regist<STG::TreasureChestComponent>() &&
-		registry.Regist<STG::ItemComponent>() &&
-		registry.Regist<STG::BulletEmitterComponent>() &&
-		registry.Regist<STG::InputBulletEmitterTriggerComponent>() &&
-		registry.Regist<STG::PeriodicBulletEmitterTriggerComponent>() &&
-		registry.Regist<STG::ShootingPlayerComponent>() &&
-		registry.Regist<STG::BulletComponent>() &&
-		registry.Regist<STG::RicochetCombatComponent>() &&
-		registry.Regist<STG::RicochetBallComponent>() &&
-		registry.Regist<STG::RicochetLandingMarkerComponent>() &&
-		registry.Regist<STG::DamageMotionComponent>() &&
-		registry.Regist<STG::EnemyAttackComponent>() &&
-		registry.Regist<STG::EnemyBulletComponent>() &&
-		registry.Regist<STG::HealthComponent>() &&
-		registry.Regist<STG::MoveLimitComponent>() &&
-		registry.Regist<STG::PlayerTrackingComponent>() &&
-		registry.Regist<STG::AutoScrollComponent>() &&
-		registry.Regist<STG::EnemyAIComponent>() &&
-		registry.Regist<STG::StatusComponent>() &&
-		registry.Regist<STG::RoomComponent>() &&
-		registry.Regist<STG::EntitySpawnerComponent>() &&
-		registry.Regist<STG::SpawnTriggerComponent>();
+	return QFE::STG::RegisterShootingComponents(registry);
 }
 
 void QFE::GAME::SlimeShotGame::UpdateGame(float deltaTime) {

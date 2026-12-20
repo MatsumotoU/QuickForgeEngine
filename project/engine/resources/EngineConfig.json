@@ -2,7 +2,7 @@
     "AssetDir": "resources/",
     "ComputeShaderDir": "engine/resources/shaders/cs/",
     "DirectionalLightMaxNum": 16,
-    "EditorWindowName": "ShootingGameEditor",
+    "EditorWindowName": "SceneDataEditor",
     "MeshMaxNum": 512,
     "ModelDir": "resources/",
     "ParticleMaxNum": 65536,

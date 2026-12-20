@@ -9,9 +9,9 @@
 #include "game/shooting/collision/CollisionShapes.h"
 #include "game/shooting/combat/RicochetCombatSystem.h"
 #include "game/shooting/room/RoomSystem.h"
-#include "game/shooting/combat/RicochetCombatComponent.h"
-#include "game/shooting/combat/StatusComponent.h"
-#include "game/shooting/enemy/EnemyAttackComponent.h"
+#include "game/shooting/components/combat/RicochetCombatComponent.h"
+#include "game/shooting/components/combat/StatusComponent.h"
+#include "game/shooting/components/enemy/EnemyAttackComponent.h"
 
 #include <algorithm>
 #include <cmath>

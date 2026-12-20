@@ -25,23 +25,27 @@ namespace QFE::FRAMEWORK{
 		void PostDraw() override;
 		void EndFrame() override;
 
-		QFE::GRAPHIC::IGraphicEngine* GetGraphicInterface() override;
-		QFE::GUI::IGuiManager* GetGuiInterface() override;
-		QFE::INPUT::InputInterface* GetInputInterface() override;
-		QFE::SCENE::ISceneManager* GetSceneInterface() override;
-
 		const float GetDeltaTime() const override;
 		const float GetAverageFps() const override;
 		const QFE::GRAPHIC::TextureHandle GetImage(const std::string& imageName) const override;
 		const QFE::GRAPHIC::TextureHandle GetSkyBoxImage(const std::string& imageName) const override;
 		const QFE::GRAPHIC::MeshHandle GetMesh(const std::string& meshName) const override;
 		const QFE::SCENE::SceneDataHandle GetSceneData(const std::string& sceneName) const override;
+		/// @brief 通常画像の検索名を取得する
+		std::vector<std::string> GetImageAssetsFileNames() const override;
+		/// @brief メッシュの検索名を取得する
+		std::vector<std::string> GetMeshAssetsFileNames() const override;
+		/// @brief スカイボックス用画像の検索名を取得する
+		std::vector<std::string> GetSkyBoxImageAssetsFileNames() const override;
+
+		void ForceLoadAssets(const std::filesystem::path& rootPath) override;
+
+		QFE::GRAPHIC::IGraphicEngine* GetGraphicInterface() override;
+		QFE::GUI::IGuiManager* GetGuiInterface() override;
+		QFE::INPUT::InputInterface* GetInputInterface() override;
+		QFE::SCENE::ISceneManager* GetSceneInterface() override;
 
 	private:
-		/// @brief 組み込みプリミティブを登録し、指定先の画像・モデル・シーンを読み込みます。
-		/// @param rootDirectory 空の場合は組み込みプリミティブのみ登録します。
-		void LoadAsset(const std::filesystem::path& rootDirectory);
-
 		// エンジンの機能たち
 		bool isActive_;// エンジンが動ける状態かどうか
 		HINSTANCE& hInstance_;

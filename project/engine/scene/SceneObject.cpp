@@ -12,6 +12,10 @@ namespace {
 	const std::string kComponentsKey = "components";
 }
 
+void QFE::SCENE::SceneObject::Reset() {
+	entityManager_.ResetEntity();
+}
+
 QFE::SCENE::SceneObject::SceneObject(
 	const QFE::StaticComponentRegistry& registry) :
 	entityManager_(registry) {

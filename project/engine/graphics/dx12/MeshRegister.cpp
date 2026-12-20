@@ -16,7 +16,7 @@ void MeshRegister::Initialize(ID3D12Device& device, DirectXResourceContainer& re
 	capacity_ = capacity;
 }
 
-MeshHandle MeshRegister::RegisterIndexedMesh(const std::string& name, const QFE::MATH::IndexedMeshData& meshData) {
+MeshHandle MeshRegister::RegisterIndexedMesh(const std::string& name, const QFE::MATH::IndexedMeshData& meshData, bool internal) {
 	// Core の配列をコピーせずに参照し、GPU に送るバイト数を取得する。
 	const std::span<const MeshVertexData> vertices = meshData.vertex;
 	const std::span<const uint32_t> indices = meshData.index;
@@ -62,7 +62,7 @@ MeshHandle MeshRegister::RegisterIndexedMesh(const std::string& name, const QFE:
 
 	// 古い描画依頼が別のメッシュを指さないよう、解除済みのキーは再利用しない。
 	const auto handle = static_cast<MeshHandle>(nextHandle_++);
-	entries_.Insert(static_cast<uint32_t>(handle), Entry{ name, next, {} });
+	entries_.Insert(static_cast<uint32_t>(handle), Entry{ name, next, {}, internal });
 	names_.emplace(name, handle);
 	return handle;
 }
@@ -70,6 +70,18 @@ MeshHandle MeshRegister::RegisterIndexedMesh(const std::string& name, const QFE:
 MeshHandle MeshRegister::Find(const std::string& name) const {
 	const auto it = names_.find(name);
 	return it == names_.end() ? MeshHandle::Invalid : it->second;
+}
+
+std::vector<std::string> MeshRegister::GetRegisteredNames() const {
+	std::vector<std::string> names;
+	names.reserve(names_.size());
+	// 解放待ちのバッファを含む entries_ ではなく 検索可能な名前を基準にする
+	for (const auto& [name, handle] : names_) {
+		const auto* entry = entries_.Get(static_cast<uint32_t>(handle));
+		if (entry && !entry->internal) names.push_back(name);
+	}
+	std::sort(names.begin(), names.end());
+	return names;
 }
 
 const MeshGpuBuffers* MeshRegister::Get(MeshHandle handle) const {

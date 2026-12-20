@@ -10,8 +10,8 @@
 #include "components/SpriteRenderComponent.h"
 #include "ecs/entity/EntityManager.h"
 #include "core/logger/MyDebugLog.h"
-#include "game/shooting/menu/PauseMenuComponent.h"
-#include "game/shooting/menu/TitleMenuComponent.h"
+#include "game/shooting/components/menu/PauseMenuComponent.h"
+#include "game/shooting/components/menu/TitleMenuComponent.h"
 
 #include <algorithm>
 #include <cmath>

@@ -1,60 +1,73 @@
 #pragma once
 
-#include "ecs/component/Archive.h"
+#include "framework/application/IQuickForgeEngine.h"
+#include "InspectorOptions.h"
 
 #include <algorithm>
 #include <cctype>
 #include <imgui/imgui.h>
 #include <imgui_stdlib.h>
 
-namespace QFE {
-	class EntityManager;
-}
-namespace QFE::ASSET { class ModelLoader; }
-namespace QFE::FRAMEWORK { struct GameInputAction; }
-namespace QFE::SCENE { struct CollisionGroupSettings; }
-
 namespace QFE::EDITOR {
-	class ComponentInspectorRegistry;
-	/// @brief Archive のリフレクション情報から ImGui の編集UIを生成する。
+	/// @brief Archive のリフレクション情報から ImGui の編集UIを生成する
 	class ImGuiArchive final : public Archive {
 	public:
 		using Archive::Process;
 
-		ImGuiArchive(EntityManager* entityManager, uint32_t entityId, ASSET::ModelLoader* modelLoader,
-			const std::vector<std::string>* gameTags, const ComponentInspectorRegistry* componentInspectorRegistry,
-			const std::vector<QFE::FRAMEWORK::GameInputAction>* gameInputActions,
-			const QFE::SCENE::CollisionGroupSettings* collisionGroups);
-		/// @brief 編集中のコンポーネント名を設定する。
+		/// @brief シーンの公開インターフェースから取得した編集対象と候補を借りる
+		ImGuiArchive(EntityManager& entities, uint32_t id, const InspectorOptions& options)
+			: entityManager_(&entities), entityId_(id), options_(options) {}
+		/// @brief 専用 UI を持つコンポーネントを優先して編集する
+		void DrawComponent(const std::string& name);
+		/// @brief 編集中のコンポーネント名を設定する
 		void SetComponentType(const std::string& name) { componentType_ = name; }
 
+		/// @brief 保存データの読み込み時だけ行う変換を避ける
 		bool IsLoading() const override {
 			return false;
 		}
+		/// @brief 現在の構造体で定義されたフィールドをすべて扱う
 		bool HasField(const std::string&) const override {
 			return true;
 		}
 
+		/// @brief bool の編集欄を描画する
 		void Process(const std::string& name, bool& value) override;
+		/// @brief float の編集欄を描画する
 		void Process(const std::string& name, float& value) override;
+		/// @brief int32_t の編集欄を描画する
 		void Process(const std::string& name, int32_t& value) override;
+		/// @brief uint32_t の編集欄を描画する
 		void Process(const std::string& name, uint32_t& value) override;
+		/// @brief std::string の編集欄を描画する
 		void Process(const std::string& name, std::string& value) override;
+		/// @brief std::vector<std::string> の編集欄を描画する
 		void Process(const std::string& name, std::vector<std::string>& value) override;
 
+		/// @brief MATH::Vector2 の編集欄を描画する
 		void Process(const std::string& name, MATH::Vector2& value) override;
+		/// @brief MATH::Vector3 の編集欄を描画する
 		void Process(const std::string& name, MATH::Vector3& value) override;
+		/// @brief MATH::Vector4 の編集欄を描画する
 		void Process(const std::string& name, MATH::Vector4& value) override;
 
+		/// @brief MATH::EulerTransform の編集欄を描画する
 		void Process(const std::string& name, MATH::EulerTransform& value) override;
+		/// @brief std::vector<MATH::EulerTransform> の編集欄を描画する
 		void Process(const std::string& name, std::vector<MATH::EulerTransform>& value) override;
+		/// @brief std::vector<SCENE::SplineControlPoint> の編集欄を描画する
 		void Process(const std::string& name, std::vector<SCENE::SplineControlPoint>& value) override;
+		/// @brief MATH::Matrix4x4 の編集欄を描画する
 		void Process(const std::string& name, MATH::Matrix4x4& value) override;
+		/// @brief MATH::Bit32 の編集欄を描画する
 		void Process(const std::string& name, MATH::Bit32& value) override;
+		/// @brief EntityReference の編集欄を描画する
 		void Process(const std::string& name, EntityReference& value) override;
+		/// @brief nlohmann::json の編集欄を描画する
 		void Process(const std::string& name, nlohmann::json& value) override;
 
 	private:
+		/// @brief 構造体配列の追加と削除を反映する
 		void ProcessReflectedArray(
 			const std::string& name,
 			const std::string& itemTypeName,
@@ -65,11 +78,7 @@ namespace QFE::EDITOR {
 
 		EntityManager* entityManager_;
 		uint32_t entityId_;
-		ASSET::ModelLoader* modelLoader_;
-		const std::vector<std::string>* gameTags_;
-		const ComponentInspectorRegistry* componentInspectorRegistry_;
-		const std::vector<QFE::FRAMEWORK::GameInputAction>* gameInputActions_;
-		const QFE::SCENE::CollisionGroupSettings* collisionGroups_;
+		const InspectorOptions& options_;
 		std::string componentType_;
 	};
 }

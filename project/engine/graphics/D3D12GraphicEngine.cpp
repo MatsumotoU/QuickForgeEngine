@@ -383,6 +383,15 @@ MeshHandle QFE::GRAPHIC::D3D12GraphicEngine::GetMesh(const std::string& name) co
 	return meshRegister_->Find(name);
 }
 
+std::vector<std::string> QFE::GRAPHIC::D3D12GraphicEngine::GetRegisteredTextureNames(bool cube) const {
+	// 登録前や終了後は列挙できるアセットがない
+	return textureLoader_ ? textureLoader_->GetRegisteredNames(cube) : std::vector<std::string>{};
+}
+
+std::vector<std::string> QFE::GRAPHIC::D3D12GraphicEngine::GetRegisteredMeshNames() const {
+	return meshRegister_ ? meshRegister_->GetRegisteredNames() : std::vector<std::string>{};
+}
+
 void QFE::GRAPHIC::D3D12GraphicEngine::SetRenderTarget(RenderTargetHandle target, DepthStencilHandle depth) {
 	// 背景描画の深度テストを実際の描画先に合わせる。
 	renderCommandExecuter_->SetRenderTarget(target, depth);

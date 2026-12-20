@@ -1,13 +1,13 @@
 #pragma once
 
-#include "math/MathInclude.h"
-#include <algorithm>
+#include "framework/application/IQuickForgeEngine.h"
 #include <cmath>
 
 namespace QFE::EDITOR {
+	/// @brief ギズモとペイントで共有する配置面
 	enum class GridPlane { XZ, XY, YZ };
 
-	/// 配置面と、原点から法線方向へ何マス移すかをシーンビューで共有する。
+	/// @brief 原点から配置面までの距離をマス数で保持する
 	struct GridPlacement {
 		bool enabled = false;
 		GridPlane plane = GridPlane::XZ;
@@ -15,10 +15,12 @@ namespace QFE::EDITOR {
 		int layer = 0;
 	};
 
+	/// @brief 負の座標でも原点を基準に丸める
 	inline float SnapGridCoordinate(float value, float spacing) {
 		return std::round(value / spacing) * spacing;
 	}
 
+	/// @brief 最寄りの格子点を求める
 	inline MATH::Vector3 SnapGridPosition(MATH::Vector3 position, float spacing) {
 		position.x = SnapGridCoordinate(position.x, spacing);
 		position.y = SnapGridCoordinate(position.y, spacing);
@@ -26,9 +28,9 @@ namespace QFE::EDITOR {
 		return position;
 	}
 
-	/// ビューポート内の座標から配置面への交点を求め、平面内だけ格子点に合わせる。
+	/// @brief ビューポート上の座標から配置面への交点を求める
 	inline bool IntersectGrid(const GridPlacement& grid, const MATH::Matrix4x4& viewProjection,
-		float x, float y, MATH::Vector3& result) {
+		float x, float y, MATH::Vector3& result, bool snap = true) {
 		if (!std::isfinite(grid.spacing) || grid.spacing <= 0.0f) return false;
 		const auto inverse = viewProjection.Inverse();
 		const auto nearPoint = MATH::Vector3::EulerTransform({ x * 2.0f - 1.0f, 1.0f - y * 2.0f, 0.0f }, inverse);
@@ -37,11 +39,12 @@ namespace QFE::EDITOR {
 		const float origin = grid.plane == GridPlane::XZ ? nearPoint.y : grid.plane == GridPlane::XY ? nearPoint.z : nearPoint.x;
 		const float normal = grid.plane == GridPlane::XZ ? direction.y : grid.plane == GridPlane::XY ? direction.z : direction.x;
 		const float height = static_cast<float>(grid.layer) * grid.spacing;
-		// 平行・カメラの背後・遠平面より外への配置は、誤った位置に置かない。
+		// 視錐台の外や配置面と平行な場合は配置しない
 		if (!std::isfinite(normal) || std::fabs(normal) < 1.0e-6f) return false;
 		const float t = (height - origin) / normal;
 		if (!std::isfinite(t) || t < 0.0f || t > 1.0f) return false;
-		result = SnapGridPosition(nearPoint + direction * t, grid.spacing);
+		result = nearPoint + direction * t;
+		if (snap) result = SnapGridPosition(result, grid.spacing);
 		if (grid.plane == GridPlane::XZ) result.y = height;
 		else if (grid.plane == GridPlane::XY) result.z = height;
 		else result.x = height;

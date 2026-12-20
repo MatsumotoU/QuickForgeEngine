@@ -13,6 +13,8 @@ namespace QFE::SCENE {
 		virtual ~ISceneManager() = default;
 
 		// * シーンのデータ構成 * //
+		/// @brief 空のシーンデータを生成します
+		virtual SceneDataHandle CreateEmptySceneData() = 0;
 		/// @brief ファイルを再読込し、登録済みなら同じデータハンドルを返す。失敗時は Invalid。
 		virtual SceneDataHandle ForceLoadScene(const std::filesystem::path& path) = 0;
 		/// @brief ファイル名で登録済みデータを検索し、未登録なら Invalid を返す。
@@ -27,6 +29,10 @@ namespace QFE::SCENE {
 		virtual SceneInstanceHandle CreateScene(SceneDataHandle dataHandle) = 0;
 
 		// * シーンインスタンスに対する操作 * //
+		/// @brief あるシーンインスタンスを空のシーンにします
+		virtual void ResetSceneInstance(SceneInstanceHandle instanceHandle) = 0;
+		/// @brief あるシーンインスタンスをあるデータで初期化します.データが不正の場合、空のシーンになる
+		virtual void ResetSceneInstance(SceneInstanceHandle instanceHandle, SceneDataHandle dataHandle) = 0;
 		/// @brief 無効なハンドルの場合はファイルに触れない.
 		virtual void SaveScene(SceneInstanceHandle instanceHandle, const std::filesystem::path& path) = 0;
 		/// @brief 所有権はマネージャーに残る.未登録の値には nullptr を返す.

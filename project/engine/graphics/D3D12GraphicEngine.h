@@ -107,6 +107,10 @@ namespace QFE::GRAPHIC {
 		TextureHandle GetTexture(const std::string& name, bool cube) const override;
 		/// @brief 既にロードされているメッシュを取得します
 		MeshHandle GetMesh(const std::string& name) const override;
+		/// @brief テクスチャローダーから指定種別のファイル名を取得する
+		std::vector<std::string> GetRegisteredTextureNames(bool cube = false) const override;
+		/// @brief メッシュ登録先からアセットの検索名を取得する
+		std::vector<std::string> GetRegisteredMeshNames() const override;
 
 		//* 描画用関数 *//
 		/// @brief これから先の描画指令がどこに対して行うかを決める関数,再度変更があるまで変更を保持します.設定されていない場合Swapchainに書きこまれます

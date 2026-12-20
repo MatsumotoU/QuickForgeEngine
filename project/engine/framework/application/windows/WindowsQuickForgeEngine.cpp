@@ -89,7 +89,7 @@ void QFE::FRAMEWORK::WindowsQuickForgeEngine::SetUp(const QuickForgeEngineConfig
 	modelLoader_->Initialize();
 
 	// 外部アセットの指定がない場合も組み込みプリミティブは利用できるようにする。
-	LoadAsset(config.resourceRootDirectoryPath_);
+	ForceLoadAssets(config.resourceRootDirectoryPath_);
 
 	// FPSカウンターを初期化
 	fpsCounter_.Reset();
@@ -210,7 +210,21 @@ const QFE::SCENE::SceneDataHandle QFE::FRAMEWORK::WindowsQuickForgeEngine::GetSc
 	return sceneManager_->GetSceneData(sceneName);
 }
 
-void QFE::FRAMEWORK::WindowsQuickForgeEngine::LoadAsset(const std::filesystem::path& rootDirectory) {
+std::vector<std::string> QFE::FRAMEWORK::WindowsQuickForgeEngine::GetImageAssetsFileNames() const {
+	// 取得時と同じ種別を指定し 通常画像とキューブマップを混在させない
+	return graphicEngine_ ? graphicEngine_->GetRegisteredTextureNames(false) : std::vector<std::string>{};
+}
+
+std::vector<std::string> QFE::FRAMEWORK::WindowsQuickForgeEngine::GetMeshAssetsFileNames() const {
+	// モデルのファイル名だけでは分割後の各メッシュを特定できない
+	return graphicEngine_ ? graphicEngine_->GetRegisteredMeshNames() : std::vector<std::string>{};
+}
+
+std::vector<std::string> QFE::FRAMEWORK::WindowsQuickForgeEngine::GetSkyBoxImageAssetsFileNames() const {
+	return graphicEngine_ ? graphicEngine_->GetRegisteredTextureNames(true) : std::vector<std::string>{};
+}
+
+void QFE::FRAMEWORK::WindowsQuickForgeEngine::ForceLoadAssets(const std::filesystem::path& rootPath) {
 	// エディタと同じ一覧を使い、プリミティブ名と GetMesh の検索キーを一致させる。
 	for (const std::string& name : QFE::ASSET::GetPrimitiveMeshNames()) {
 		QFE::MATH::IndexedMeshData mesh;
@@ -221,11 +235,11 @@ void QFE::FRAMEWORK::WindowsQuickForgeEngine::LoadAsset(const std::filesystem::p
 		graphicEngine_->RegisterIndexedMesh(name, mesh);
 	}
 
-	if (rootDirectory.empty()) return;
+	if (rootPath.empty()) return;
 
 	// 下位階層すべてを探索
 	for (const std::filesystem::directory_entry& entry :
-		std::filesystem::recursive_directory_iterator(rootDirectory)) {
+		std::filesystem::recursive_directory_iterator(rootPath)) {
 
 		// ディレクトリ除外
 		if (!entry.is_regular_file()) {
@@ -252,12 +266,8 @@ void QFE::FRAMEWORK::WindowsQuickForgeEngine::LoadAsset(const std::filesystem::p
 			for (const QFE::ASSET::MeshData& mesh : model.meshes) {
 				const std::string name = model.meshes.size() > 1
 					? model.name + "_" + std::to_string(index) : model.name;
-				// 自動探索で別のモデルが既存メッシュを差し替えないようにする。
-				if (graphicEngine_->GetMesh(name) != QFE::GRAPHIC::MeshHandle::Invalid) {
-					QFE_LOG("Duplicate mesh: " + name, QFE::LogLevel::Error);
-				} else {
-					graphicEngine_->RegisterIndexedMesh(name, mesh.indexedMeshData);
-				}
+
+				graphicEngine_->RegisterIndexedMesh(name, mesh.indexedMeshData);
 				++index;
 			}
 		}

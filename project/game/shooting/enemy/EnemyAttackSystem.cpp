@@ -4,9 +4,9 @@
 #include "game/shooting/collision/CollisionShapes.h"
 
 #include "components/AllComponent.h"
-#include "game/shooting/combat/StatusComponent.h"
-#include "game/shooting/enemy/EnemyAttackComponent.h"
-#include "game/shooting/room/RoomComponent.h"
+#include "game/shooting/components/combat/StatusComponent.h"
+#include "game/shooting/components/enemy/EnemyAttackComponent.h"
+#include "game/shooting/components/room/RoomComponent.h"
 #include "framework/assets/AssetsCoreFramework.h"
 #include "framework/scene/SceneCoreFramework.h"
 #include "ecs/entity/EntityManager.h"

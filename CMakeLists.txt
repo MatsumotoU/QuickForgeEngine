@@ -113,9 +113,15 @@ add_subdirectory(project/engine/animation)
 add_subdirectory(project/engine/framework/application)
 
 #========================================
+# GameModules
+#========================================
+add_subdirectory(project/game/shooting/components)
+
+#========================================
 # Applications
 #========================================
 add_subdirectory(project/sandbox)
+add_subdirectory(project/editor)
 
 #========================================
 # Tests
@@ -129,5 +135,6 @@ set_target_properties(EngineCore EngineResources Components PROPERTIES FOLDER "0
 set_target_properties(WindowingSystem GraphicEngine GUIEngine Input PhysicsEngine
     EngineAssetsFactory Scene Audio Network Animation PROPERTIES FOLDER "01_Modulars")
 set_target_properties(ApplicationFramework PROPERTIES FOLDER "02_Frameworks")
-set_target_properties(Sandbox PROPERTIES FOLDER "04_Applications")
+set_target_properties(ShootingComponents PROPERTIES FOLDER "03_GameModules")
+set_target_properties(Sandbox SceneDataEditor PROPERTIES FOLDER "04_Applications")
 set_property(DIRECTORY PROPERTY VS_STARTUP_PROJECT Sandbox)

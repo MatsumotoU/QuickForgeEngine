@@ -1,6 +1,7 @@
 #pragma once
 #include <filesystem>
 #include <string>
+#include <vector>
 
 #include "data/CameraData.h"
 #include "data/IndexedMeshData.h"
@@ -47,6 +48,10 @@ namespace QFE::GRAPHIC {
 		virtual TextureHandle GetTexture(const std::string& name, bool cube) const = 0;
 		/// @brief 既にロードされているメッシュを取得します
 		virtual MeshHandle GetMesh(const std::string& name) const = 0;
+		/// @brief GetTexture と同じ種別で登録済みファイル名を取得する
+		virtual std::vector<std::string> GetRegisteredTextureNames(bool cube = false) const = 0;
+		/// @brief 描画専用の内部メッシュを除いた登録名を取得する
+		virtual std::vector<std::string> GetRegisteredMeshNames() const = 0;
 
 		//* 描画用関数 *//
 		/// @brief これから先の描画指令がどこに対して行うかを決める関数,再度変更があるまで変更を保持します.設定されていない場合Swapchainに書きこまれます

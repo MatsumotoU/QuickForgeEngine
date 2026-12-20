@@ -57,10 +57,11 @@ void QFE::GRAPHIC::RenderCommandExecuter::Initialize(
 	// スプライト用の板ポリを用意.サイズはスケールで何とかする
 	QFE::MATH::IndexedMeshData boardMesh = QFE::MATH::CreateBoard(
 		{ -0.5f,-0.5f,0.0f }, { -0.5f,0.5f,0.0f }, { 0.5f,0.5f,0.0f }, { 0.5f,-0.5f,0.0f });
-	spriteBasicMesh_ = meshRegister_->RegisterIndexedMesh("BoardMesh", boardMesh);
+	// スプライトと背景の描画にだけ使う形状は編集用のモデル候補に含めない
+	spriteBasicMesh_ = meshRegister_->RegisterIndexedMesh("BoardMesh", boardMesh, true);
 
 	// シーンのアセット登録に依存せず、全カメラで原点中心の箱を共有する。
-	skyBoxMesh_ = meshRegister_->RegisterIndexedMesh("SkyBoxMesh", QFE::MATH::CreateBox(2.0f, 2.0f, 2.0f));
+	skyBoxMesh_ = meshRegister_->RegisterIndexedMesh("SkyBoxMesh", QFE::MATH::CreateBox(2.0f, 2.0f, 2.0f), true);
 	hasDepth_ = false;
 	// 再初期化時に以前のキューブマップを参照しないようにする。
 	SetCurrentCubeMap(TextureHandle::Invalid);

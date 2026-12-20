@@ -6,8 +6,8 @@
 #include "components/AllComponent.h"
 #include "components/TransformHierarchy.h"
 #include "game/shooting/movement/MovementSystem.h"
-#include "game/shooting/room/RoomComponent.h"
-#include "game/shooting/shooting/ShootingPlayerComponent.h"
+#include "game/shooting/components/room/RoomComponent.h"
+#include "game/shooting/components/shooting/ShootingPlayerComponent.h"
 
 #include <algorithm>
 #include <cmath>
