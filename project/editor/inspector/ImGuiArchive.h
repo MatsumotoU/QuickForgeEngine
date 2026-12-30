@@ -48,7 +48,7 @@ namespace QFE::EDITOR {
 		void Process(const std::string& name, MATH::Vector2& value) override;
 		/// @brief MATH::Vector3 の編集欄を描画する
 		void Process(const std::string& name, MATH::Vector3& value) override;
-		/// @brief MATH::Vector4 の編集欄を描画する
+		/// @brief 色を表す Vector4 だけパレットと数値入力を併用する
 		void Process(const std::string& name, MATH::Vector4& value) override;
 
 		/// @brief MATH::EulerTransform の編集欄を描画する

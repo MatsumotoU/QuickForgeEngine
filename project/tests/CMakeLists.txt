@@ -16,6 +16,12 @@ target_link_libraries(SceneLinesTests PRIVATE EngineCore ImGui)
 set_property(TARGET SceneLinesTests PROPERTY FOLDER "Tests")
 add_test(NAME SceneLinesTests COMMAND SceneLinesTests)
 
+# GPU なしで色見本のクリックと透明度の維持を検証する
+add_executable(ColorPaletteTests "ColorPaletteTests.cpp")
+target_link_libraries(ColorPaletteTests PRIVATE ImGui)
+set_property(TARGET ColorPaletteTests PROPERTY FOLDER "Tests")
+add_test(NAME ColorPaletteTests COMMAND ColorPaletteTests)
+
 # F5 で exe の配置先から起動した場合を GPU なしで再現する
 add_executable(EditorStartupTests "EditorStartupTests.cpp")
 target_link_libraries(EditorStartupTests PRIVATE GraphicEngine)

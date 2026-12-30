@@ -3,6 +3,7 @@
 #endif
 #include "ImGuiArchive.h"
 #ifdef USE_IMGUI
+#include "ColorPalette.h"
 #include "components/DirectionalLightComponent.h"
 #include "components/ObjectInfoComponent.h"
 #include "components/ModelRenderComponent.h"
@@ -989,7 +990,7 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, MATH::Vector3& 
 
 void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, MATH::Vector4& value) {
 	if (IsColorField(name)) {
-		ImGui::ColorEdit4(MakeLabel(name).c_str(), &value.x);
+		DrawColorPalette(MakeLabel(name).c_str(), &value.x);
 	} else {
 		ImGui::DragFloat4(MakeLabel(name).c_str(), &value.x, kDragSpeed);
 	}
