@@ -1,7 +1,6 @@
 #include "ShaderPair.h"
 #include "ShaderReflection.h"
 
-#include "EngineDefines.h"
 
 using namespace QFE::GRAPHIC;
 

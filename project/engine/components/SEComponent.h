@@ -1,7 +1,6 @@
 #pragma once
 
 #include <string>
-#include "EngineDefines.h"
 
 namespace QFE::SCENE {
 	struct SEComponent {

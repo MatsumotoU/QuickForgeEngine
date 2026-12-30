@@ -18,7 +18,6 @@
 
 #include "string/MyString.h"
 #include "assetfactory/game-data/GameProjectPaths.h"
-#include "EngineDefines.h"
 
 #pragma comment(lib, "xaudio2.lib")
 #pragma comment(lib, "mfplat.lib")

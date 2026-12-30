@@ -4,7 +4,6 @@
 #include <cassert>
 #include <format>
 
-#include "EngineDefines.h"
 #include "string/MyString.h"
 #include "file/FileUtility.h"
 

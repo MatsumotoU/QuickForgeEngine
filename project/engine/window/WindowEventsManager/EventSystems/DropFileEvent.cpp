@@ -1,7 +1,6 @@
 #include "DropFileEvent.h"
 #include "string/MyString.h"
 
-#include "EngineDefines.h"
 
 namespace QFE::WINDOW {
 

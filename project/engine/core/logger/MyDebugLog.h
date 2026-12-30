@@ -1,5 +1,4 @@
 #pragma once
-#include <Windows.h>
 #include <filesystem>
 #include <fstream>
 #include <chrono>

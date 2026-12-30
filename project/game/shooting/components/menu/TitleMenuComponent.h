@@ -1,5 +1,4 @@
 #pragma once
-#include "EngineDefines.h"
 #include <string>
 
 namespace QFE::STG {

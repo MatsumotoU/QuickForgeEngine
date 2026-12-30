@@ -1,7 +1,6 @@
 #include "RenderPass.h"
 #include "SwapChain.h"
 
-#include "EngineDefines.h"
 
 using namespace QFE::GRAPHIC;
 

@@ -6,7 +6,6 @@
 #include <vector>
 
 #include <nlohmann/json.hpp>
-#include "EngineDefines.h"
 
 namespace QFE::SCENE {
 	/// @brief コライダーのEnter・Stay・Exitから汎用パラメータ操作を発行する。

@@ -1,5 +1,4 @@
 #include "DescriptorHeap.h"
-#include "EngineDefines.h"
 
 using namespace QFE::GRAPHIC;
 

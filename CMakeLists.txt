@@ -122,6 +122,7 @@ add_subdirectory(project/game/shooting/components)
 #========================================
 add_subdirectory(project/sandbox)
 add_subdirectory(project/editor)
+add_subdirectory(project/game/mecha-dungeon)
 
 #========================================
 # Tests
@@ -136,5 +137,5 @@ set_target_properties(WindowingSystem GraphicEngine GUIEngine Input PhysicsEngin
     EngineAssetsFactory Scene Audio Network Animation PROPERTIES FOLDER "01_Modulars")
 set_target_properties(ApplicationFramework PROPERTIES FOLDER "02_Frameworks")
 set_target_properties(ShootingComponents PROPERTIES FOLDER "03_GameModules")
-set_target_properties(Sandbox SceneDataEditor PROPERTIES FOLDER "04_Applications")
+set_target_properties(Sandbox SceneDataEditor MechaDungeon PROPERTIES FOLDER "04_Applications")
 set_property(DIRECTORY PROPERTY VS_STARTUP_PROJECT Sandbox)

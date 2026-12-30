@@ -1,5 +1,4 @@
 #include "SceneObject.h"
-#include "EngineDefines.h"
 #include <filesystem>
 #include <fstream>
 #include <nlohmann/json.hpp>

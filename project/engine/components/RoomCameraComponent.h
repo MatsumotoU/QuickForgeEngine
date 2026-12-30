@@ -1,6 +1,5 @@
 #pragma once
 
-#include "EngineDefines.h"
 #include "ecs/component/EntityReference.h"
 #include "math/vector/Vector2.h"
 #include <cstdint>

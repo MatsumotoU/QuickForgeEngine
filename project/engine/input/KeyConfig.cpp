@@ -3,7 +3,6 @@
 #include <dinput.h>
 #include <fstream>
 
-#include "EngineDefines.h"
 
 namespace QFE::INPUT {
 

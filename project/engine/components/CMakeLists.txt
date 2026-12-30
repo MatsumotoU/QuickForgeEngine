@@ -8,7 +8,7 @@ add_library(Components INTERFACE
     "CinematicBarsComponent.h"
     "CollisionGroupSettings.h"
     "CollisionTriggerComponent.h"
-    "DeathScreenComponent.h"
+    
     "DirectionalLightComponent.h"
     "EngineComponentRegistration.h"
     "EventComponent.h"
@@ -28,7 +28,7 @@ add_library(Components INTERFACE
     "SceneControlComponent.h"
     "SceneEntitySpawnerComponent.h"
     "SceneSpawnComponent.h"
-    "ScriptComponent.h"
+    
     "ShaderComponent.h"
     "SkeletonAnimationComponent.h"
     "SkyBoxComponent.h"

@@ -1,5 +1,4 @@
 #include "OnFocusEvent.h"
-#include "EngineDefines.h"
 
 namespace QFE::WINDOW {
 

@@ -6,7 +6,6 @@
 
 #include "string/MyString.h"
 
-#include "EngineDefines.h"
 #include "file/FileUtility.h"
 
 using namespace QFE::GRAPHIC;

@@ -1,5 +1,4 @@
 #pragma once
-#include "EngineDefines.h"
 
 namespace QFE::SCENE {
 	struct ShaderComponent {

@@ -1,7 +1,6 @@
 #include "SwapChain.h"
 #include <cassert>
 
-#include "EngineDefines.h"
 
 using namespace QFE::GRAPHIC;
 

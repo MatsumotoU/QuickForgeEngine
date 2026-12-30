@@ -1,7 +1,6 @@
 #include "DirectXCommandManager.h"
 #include <cassert>
 
-#include "EngineDefines.h"
 
 using namespace QFE::GRAPHIC;
 void DirectXCommandManager::Initialize(ID3D12Device* device) {

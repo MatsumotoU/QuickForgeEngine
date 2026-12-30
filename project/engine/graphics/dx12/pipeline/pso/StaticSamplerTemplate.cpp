@@ -1,6 +1,5 @@
 #include "StaticSamplerTemplate.h"
 
-#include "EngineDefines.h"
 
 using namespace QFE::GRAPHIC;
 

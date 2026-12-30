@@ -1,6 +1,5 @@
 #pragma once
 
-#include "EngineDefines.h"
 
 namespace QFE::SCENE {
 	/// @brief 操作禁止中の画面上下の黒帯を設定する。

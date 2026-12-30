@@ -1,5 +1,4 @@
 #include "RasterizerTemplate.h"
-#include "EngineDefines.h"
 
 using namespace QFE::GRAPHIC;
 

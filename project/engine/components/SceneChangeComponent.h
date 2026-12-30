@@ -4,7 +4,6 @@
 #include <string>
 #include <vector>
 
-#include "EngineDefines.h"
 
 namespace QFE::SCENE {
 	/// @brief シーン切り替え先と切り替えリクエストを保持するコンポーネント。

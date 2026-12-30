@@ -33,6 +33,8 @@ namespace QFE::EDITOR {
 		BeforeEdit();
 		Entities().InstantRemoveEntity(id);
 		std::erase_if(data_, [&](const auto& entry) { return !Entities().IsActiveEntity(entry.first); });
+		// 子を含む削除済み ID に退避データを残さない
+		std::erase_if(unregistered_, [&](const auto& entry) { return !data_.contains(entry.first); });
 		PruneSelection();
 	}
 
@@ -124,6 +126,8 @@ namespace QFE::EDITOR {
 			throw;
 		}
 		BeforeEdit();
+		// 置換したエンティティには元の未登録コンポーネントを引き継がない
+		for (auto id : selection_) unregistered_.erase(id);
 		data_ = std::move(next);
 	}
 

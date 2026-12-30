@@ -3,7 +3,6 @@
 #include <d3d12.h>
 #include <stdexcept>
 
-#include "EngineDefines.h"
 
 using namespace QFE::GRAPHIC;
 

@@ -7,7 +7,6 @@
 #include <cassert>
 #include <format>
 
-#include "EngineDefines.h"
 
 using namespace QFE::GRAPHIC;
 

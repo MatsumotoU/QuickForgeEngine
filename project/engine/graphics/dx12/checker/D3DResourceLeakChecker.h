@@ -3,7 +3,6 @@
 #include <dxgidebug.h>
 #include<dxgi1_3.h>
 
-#include "EngineDefines.h"
 
 namespace QFE::GRAPHIC {
 	class D3DResourceLeakChecker final {

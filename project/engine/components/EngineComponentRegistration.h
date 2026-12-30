@@ -4,7 +4,6 @@
 #include "BGMComponent.h"
 #include "CameraComponent.h"
 #include "CinematicBarsComponent.h"
-#include "DeathScreenComponent.h"
 #include "MovieComponent.h"
 #include "RoomCameraComponent.h"
 #include "DirectionalLightComponent.h"
@@ -23,7 +22,6 @@
 #include "SceneSpawnComponent.h"
 #include "SceneEntitySpawnerComponent.h"
 #include "SceneControlComponent.h"
-#include "ScriptComponent.h"
 #include "SEComponent.h"
 #include "ShaderComponent.h"
 #include "SkyBoxComponent.h"
@@ -51,7 +49,6 @@ namespace QFE {
 			registry.Regist<SCENE::SkyBoxComponent>() &&
 			registry.Regist<SCENE::SpriteRenderComponent>() &&
 			registry.Regist<SCENE::CinematicBarsComponent>() &&
-			registry.Regist<SCENE::DeathScreenComponent>() &&
 			registry.Regist<SCENE::CameraComponent>() &&
 			registry.Regist<SCENE::RoomCameraComponent>() &&
 			registry.Regist<SCENE::DirectionalLightComponent>() &&
@@ -65,7 +62,6 @@ namespace QFE {
 			registry.Regist<SCENE::CollisionTriggerComponent>() &&
 			registry.Regist<SCENE::BGMComponent>() &&
 			registry.Regist<SCENE::SEComponent>() &&
-			registry.Regist<SCENE::ScriptComponent>() &&
 			registry.Regist<COMPONENTS::InputMovementComponent>() &&
 			registry.Regist<COMPONENTS::InputControlComponent>() &&
 			registry.Regist<SCENE::SplineMovementComponent>() &&

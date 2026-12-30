@@ -1,7 +1,6 @@
 #pragma once
 
 #include "math/MathInclude.h"
-#include "EngineDefines.h"
 
 #include <cstdint>
 #include <string>

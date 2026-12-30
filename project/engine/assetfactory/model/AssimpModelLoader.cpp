@@ -15,7 +15,6 @@
 #include <cmath>
 #include <unordered_map>
 
-#include "EngineDefines.h"
 #include "file/FileUtility.h"
 
 using namespace QFE::ASSET;

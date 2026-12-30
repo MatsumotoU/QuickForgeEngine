@@ -1,5 +1,4 @@
 #pragma once
-#include "EngineDefines.h"
 
 namespace QFE::SCENE {
 	// 旧 SkyboxComponent の textureName を現行 ECS に移したもの。

@@ -1,6 +1,5 @@
 #pragma once
 
-#include "EngineDefines.h"
 #include <cstdint>
 #include <string>
 

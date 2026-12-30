@@ -1,5 +1,4 @@
 #include "DepthStencilDescTemplate.h"
-#include "EngineDefines.h"
 
 using namespace QFE::GRAPHIC;
 

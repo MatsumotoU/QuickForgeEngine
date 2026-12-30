@@ -1,5 +1,4 @@
 #include "SceneManager.h"
-#include "EngineDefines.h"
 #include "core/file/FileUtility.h"
 #include <utility>
 

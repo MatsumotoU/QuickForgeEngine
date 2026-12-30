@@ -6,7 +6,6 @@
 
 #include <filesystem>
 
-#include "EngineDefines.h"
 
 using namespace QFE::GUI;
 

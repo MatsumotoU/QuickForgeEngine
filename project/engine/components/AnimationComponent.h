@@ -1,6 +1,5 @@
 #pragma once
 #include "math/MathInclude.h"
-#include "EngineDefines.h"
 #include <string>
 
 namespace QFE::SCENE {

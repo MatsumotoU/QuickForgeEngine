@@ -2,7 +2,6 @@
 #include <cstdint>
 #include <string>
 #include "math/vector/Vector3.h"
-#include "EngineDefines.h"
 
 namespace QFE::SCENE {
 	// Half sizes in world units; Transform rotation is applied but scale is not.

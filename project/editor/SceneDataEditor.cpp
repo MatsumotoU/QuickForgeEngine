@@ -1,5 +1,7 @@
 #include "SceneDataEditor.h"
 #ifdef USE_IMGUI
+#include "SceneFileData.h"
+#include "file/FileUtility.h"
 #include <imgui.h>
 #include <imgui_stdlib.h>
 #include <algorithm>
@@ -43,7 +45,7 @@ namespace QFE::EDITOR {
 		dirty_ = true;
 		if (editing_) return;
 		if (undo_.size() >= 32) undo_.pop_front();
-		undo_.push_back(data_);
+		undo_.push_back({ data_, unregistered_ });
 		redo_.clear();
 		editing_ = true;
 	}
@@ -61,9 +63,10 @@ namespace QFE::EDITOR {
 		auto& from = redo ? redo_ : undo_;
 		auto& to = redo ? undo_ : redo_;
 		if (from.empty()) return;
-		Restore(from.back());
-		to.push_back(std::move(data_));
-		data_ = std::move(from.back());
+		Restore(from.back().data);
+		to.push_back({ std::move(data_), std::move(unregistered_) });
+		data_ = std::move(from.back().data);
+		unregistered_ = std::move(from.back().unregistered);
 		from.pop_back();
 		PruneSelection();
 		editing_ = false;
@@ -83,24 +86,10 @@ namespace QFE::EDITOR {
 		auto& scenes = *engine_.GetSceneInterface();
 		auto handle = SCENE::SceneDataHandle::Invalid;
 		// ResetSceneInstance は成否を返さないため 正常な空シーンと復元失敗を区別する
-		std::set<uint32_t> expected;
+		SceneFileData file;
 		if (!path.empty()) {
 			std::ifstream stream(path);
-			const auto document = Json::parse(stream);
-			const auto& items = document.at("entities");
-			if (!items.is_array()) throw std::runtime_error("Invalid scene");
-			uint32_t nextId = 0;
-			for (const auto& item : items) {
-				const bool wrapped = item.contains("components") && item.contains("id");
-				if (wrapped && (!item.at("id").is_number_unsigned() || item.at("id").get<uint64_t>() >= UINT32_MAX))
-					throw std::runtime_error("Invalid entity ID");
-				const auto id = wrapped ? item.at("id").get<uint32_t>() : nextId;
-				const auto& components = wrapped ? item.at("components") : item;
-				Validate(components);
-				if (id == UINT32_MAX || !expected.insert(id).second)
-					throw std::runtime_error("Invalid or duplicate entity ID");
-				nextId = std::max(nextId, id + 1);
-			}
+			file = SceneFileData::Inspect(Json::parse(stream), Entities().GetAllComponentTypeNames());
 			handle = scenes.ForceLoadScene(path);
 			if (handle == SCENE::SceneDataHandle::Invalid) throw std::runtime_error("Cannot load scene");
 		}
@@ -112,7 +101,7 @@ namespace QFE::EDITOR {
 			// 既定値を含む復元結果を履歴の起点にする
 			auto& entities = Entities();
 			const auto ids = entities.GetActiveEntityIds();
-			if (!std::equal(ids.begin(), ids.end(), expected.begin(), expected.end()))
+			if (!std::equal(ids.begin(), ids.end(), file.expected.begin(), file.expected.end()))
 				throw std::runtime_error("Cannot restore scene data");
 			for (const auto id : ids) next.emplace(id, entities.SerializeEntityComponents(id));
 		} catch (...) {
@@ -120,6 +109,14 @@ namespace QFE::EDITOR {
 			throw;
 		}
 		data_ = std::move(next);
+		unregistered_ = std::move(file.unregistered);
+		// 復元に成功したシーンだけを対象に スキップした型と所在を記録する
+		for (const auto& [id, components] : unregistered_) {
+			for (const auto& field : components.items()) {
+				QFE_LOG("Skipped unregistered component " + field.key() + " in " + Utf8(path)
+					+ " (entity " + std::to_string(id) + ")", LogLevel::Warning);
+			}
+		}
 		undo_.clear();
 		redo_.clear();
 		lastPaint_.reset();
@@ -139,13 +136,17 @@ namespace QFE::EDITOR {
 		try {
 			engine_.GetSceneInterface()->SaveScene(scene_, temp);
 			std::ifstream input(temp);
-			const auto saved = Json::parse(input);
+			auto saved = Json::parse(input);
 			input.close();
-			const auto& items = saved.at("entities");
+			auto& items = saved.at("entities");
 			if (!items.is_array() || items.size() != data_.size()) throw std::runtime_error("Incomplete scene");
 			for (const auto& item : items) {
 				if (data_.at(item.at("id").get<uint32_t>()) != item.at("components"))
 					throw std::runtime_error("Scene verification failed");
+			}
+			if (!unregistered_.empty()) {
+				SceneFileData::MergeUnregistered(items, unregistered_);
+				if (!FILE::SaveJSONToFile(temp, saved)) throw std::runtime_error("Cannot save unregistered components");
 			}
 			std::filesystem::rename(temp, path);
 		} catch (...) {

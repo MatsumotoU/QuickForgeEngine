@@ -1,5 +1,4 @@
 #include "D3D12GraphicEngine.h"
-#include "EngineDefines.h"
 
 #include "dx12/checker/DirectX12DebugCore.h"
 #include "dx12/vram/descriptors/DescriptorHeapManager.h"

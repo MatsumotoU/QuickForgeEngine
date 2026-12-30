@@ -1,6 +1,5 @@
 #pragma once
 #include "math/MathInclude.h"
-#include "EngineDefines.h"
 
 namespace QFE::SCENE {
 	/// @brief 頂点データを表すコンポーネントです。

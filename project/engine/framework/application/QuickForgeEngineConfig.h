@@ -1,6 +1,7 @@
 #pragma once
 #include <filesystem>
 #include "core/graphic/GraphicEngineConfig.h"
+#include "core/ecs/component/StaticComponentRegistry.h"
 
 namespace QFE::FRAMEWORK{
 
@@ -14,8 +15,9 @@ namespace QFE::FRAMEWORK{
 
 		// リソース
 		std::filesystem::path resourceRootDirectoryPath_;
-
 		// グラフィック機能のコンフィグ
 		QFE::GRAPHIC::GraphicEngineConfig graphicConfig_;
+		// ゲーム依存のコンポーネント登録関数
+		std::function<bool(QFE::StaticComponentRegistry&)> registerGameComponentsFunc_;
 	};
 }

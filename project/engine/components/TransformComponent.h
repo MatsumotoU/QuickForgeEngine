@@ -1,6 +1,5 @@
 #pragma once
 #include "math/MathInclude.h"
-#include "EngineDefines.h"
 
 namespace QFE::SCENE {
 	/// @brief TransformComponentは、オブジェクトの位置、回転、スケールを表すコンポーネントです。

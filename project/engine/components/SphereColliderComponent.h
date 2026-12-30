@@ -1,7 +1,6 @@
 #pragma once
 #include <string>
 #include <stdint.h>
-#include "EngineDefines.h"
 
 namespace QFE::SCENE {
 	/// @brief 球形コライダーコンポーネントの情報を保持する構造体

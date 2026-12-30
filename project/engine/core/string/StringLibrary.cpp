@@ -1,6 +1,5 @@
 #include "StringLibrary.h"
 
-#include "EngineDefines.h"
 
 namespace QFE {
 

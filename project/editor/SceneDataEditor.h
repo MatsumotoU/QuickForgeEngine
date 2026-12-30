@@ -53,9 +53,9 @@ namespace QFE::EDITOR {
 		void Restore(const Snapshot& data);
 		/// @brief 操作方向に応じて履歴を移す
 		void History(bool redo);
-		/// @brief 保存済みの型を欠落させないよう登録状況を確認する
+		/// @brief アセットの配置と置換では未登録の型を拒否する
 		void Validate(const Json& components) const;
-		/// @brief 空パスなら新規作成し 失敗時は元の編集内容を維持する
+		/// @brief 未登録の型は退避してシーンを開き 失敗時は元の編集内容を維持する
 		void Open(const Path& path);
 		/// @brief 保存結果を確認してからファイルを置き換える
 		void Save(const Path& path);
@@ -122,7 +122,14 @@ namespace QFE::EDITOR {
 		InspectorOptions options_;
 		// 保存対象のフィールドだけを保持し GPU ハンドルなどを履歴に含めない
 		Snapshot data_;
-		std::deque<Snapshot> undo_, redo_;
+		/// @brief 未登録の型は編集対象から分離し 削除や取り消しの履歴には含める
+		Snapshot unregistered_;
+		/// @brief 編集可能なデータと退避したデータを同時に復元する
+		struct HistoryEntry {
+			Snapshot data;
+			Snapshot unregistered;
+		};
+		std::deque<HistoryEntry> undo_, redo_;
 		bool editing_ = false, dirty_ = false;
 	};
 }

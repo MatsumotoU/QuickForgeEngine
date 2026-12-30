@@ -1,4 +1,3 @@
-#include "EngineDefines.h"
 #include "string/MyString.h"
 #include <algorithm>
 #include <cctype>
@@ -80,8 +79,14 @@ void QFE::FRAMEWORK::WindowsQuickForgeEngine::SetUp(const QuickForgeEngineConfig
 	// Inputを生成
 	input_ = std::make_unique<QFE::INPUT::WindowsInput>(mainWindow,hInstance_);
 
-	// 基本のコンポーネントを追加します
+	
+	// エンジンの基本コンポーネントを登録
 	QFE::RegisterEngineComponents(registry_);
+	// コンポーネントに追加登録があれば登録
+	if (config.registerGameComponentsFunc_) {
+		config.registerGameComponentsFunc_(registry_);
+	}
+	// シーンマネージャを生成
 	sceneManager_ = std::make_unique<QFE::SCENE::SceneManager>(registry_);
 
 	// モデルローダーを初期化

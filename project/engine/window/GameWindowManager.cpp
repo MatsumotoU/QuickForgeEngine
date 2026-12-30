@@ -1,6 +1,5 @@
 #include "GameWindowManager.h"
 #include "GameWindow.h"
-#include "EngineDefines.h"
 
 namespace QFE::WINDOW {
 

@@ -95,6 +95,10 @@ add_library(EngineCore STATIC
 )
 qfe_set_source_group(EngineCore)
 qfe_add_standard_library_pch(EngineCore)
+# EngineCore の利用側でも共通マクロを明示的な include なしで使えるようにする
+target_precompile_headers(EngineCore PUBLIC
+    "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_CURRENT_SOURCE_DIR}/EngineDefines.h>"
+)
 # Core の公開ヘッダーで JSON ImGui シェーダー共有型を使用する
 target_include_directories(EngineCore PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_include_directories(EngineCore SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}/project/externals" "${PROJECT_SOURCE_DIR}/project/externals/imgui")

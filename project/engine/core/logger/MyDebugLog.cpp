@@ -1,6 +1,7 @@
 #include "MyDebugLog.h"
-#include "EngineDefines.h"
 
+// 共通ヘッダー経由で Windows.h が Winsock2 より先に読み込まれるのを防ぐ
+#include <Windows.h>
 #include <cassert>
 #include <mutex>
 

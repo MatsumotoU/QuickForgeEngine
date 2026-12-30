@@ -1,6 +1,5 @@
 #pragma once
 
-#include "EngineDefines.h"
 #include "SplineControlPoint.h"
 
 #include <cstdint>

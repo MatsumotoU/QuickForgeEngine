@@ -1,6 +1,5 @@
 #include "FileUtility.h"
 #include "string/MyString.h"
-#include "EngineDefines.h"
 #include <cassert>
 #include <windows.h>
 

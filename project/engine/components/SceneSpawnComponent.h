@@ -1,5 +1,4 @@
 #pragma once
-#include "EngineDefines.h"
 #include "math/vector/Vector3.h"
 #include <string>
 #include <vector>

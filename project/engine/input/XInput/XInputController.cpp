@@ -1,7 +1,6 @@
 #include "XInputController.h"
 #pragma comment(lib, "Xinput.lib")
 
-#include "EngineDefines.h"
 
 #include <assert.h>
 #include <cmath>

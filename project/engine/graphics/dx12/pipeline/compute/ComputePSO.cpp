@@ -1,5 +1,4 @@
 #include "ComputePSO.h"
-#include "EngineDefines.h"
 
 using namespace QFE::GRAPHIC;
 

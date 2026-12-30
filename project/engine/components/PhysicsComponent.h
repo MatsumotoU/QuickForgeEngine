@@ -1,5 +1,4 @@
 #pragma once
-#include "EngineDefines.h"
 #include "ecs/component/EntityReference.h"
 
 namespace QFE::COMPONENTS {

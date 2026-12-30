@@ -1,6 +1,5 @@
 #include "ShaderReflection.h"
 
-#include "EngineDefines.h"
 
 #include <cassert>
 #include <bitset>

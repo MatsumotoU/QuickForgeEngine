@@ -1,6 +1,5 @@
 #pragma once
 
-#include "EngineDefines.h"
 
 namespace QFE::STG {
 	/// @brief ダメージを受けたときの点滅とのけぞりを設定する。

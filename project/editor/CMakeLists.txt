@@ -3,6 +3,7 @@ add_executable(SceneDataEditor WIN32 EXCLUDE_FROM_ALL
     "main.cpp"
     "SceneDataEditor.cpp"
     "SceneDataEditor.h"
+    "SceneFileData.h"
     "inspector/InspectorOptions.h"
     "inspector/ImGuiArchive.h"
     "inspector/ImGuiArchive.cpp"

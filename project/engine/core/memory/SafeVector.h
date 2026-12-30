@@ -5,7 +5,6 @@
 #include <assert.h>
 #include <stdexcept>
 
-#include "EngineDefines.h"
 
 namespace QFE {
 	/// @brief メモリの連続性とアドレスの不変性を保証するstd::vectorをラップしたクラス

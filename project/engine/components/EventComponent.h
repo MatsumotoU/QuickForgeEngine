@@ -4,7 +4,6 @@
 #include <unordered_map>
 #include <nlohmann/json.hpp>
 
-#include "EngineDefines.h"
 
 namespace QFE::SCENE {
 	enum EventRequestFlags : uint32_t {
