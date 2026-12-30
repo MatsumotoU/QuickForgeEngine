@@ -181,6 +181,15 @@ namespace QFE::EDITOR {
 				if (ImGui::MenuItem("Redo", "Ctrl+Y", false, !redo_.empty())) History(true);
 				ImGui::EndMenu();
 			}
+			// 編集操作やウィンドウの開閉とは独立して補助線を切り替える
+			if (ImGui::BeginMenu("View")) {
+				ImGui::MenuItem("Show Grid", nullptr, &showGrid_);
+				ImGui::MenuItem("Show Camera Frustums", nullptr, &showCameraFrustums_);
+				ImGui::Separator();
+				ImGui::MenuItem("Show Colliders", nullptr, &showColliders_);
+				ImGui::MenuItem("Selected Colliders Only", nullptr, &selectedCollidersOnly_, showColliders_);
+				ImGui::EndMenu();
+			}
 			if (ImGui::BeginMenu("Window")) {
 				for (int i = 0; i < 5; ++i) ImGui::MenuItem(WindowNames[i], nullptr, &visible_[i]);
 				ImGui::EndMenu();

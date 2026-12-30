@@ -34,7 +34,7 @@ namespace QFE {
 	/// @brief ユーザーエラーを報告する関数
 	void ReportUserError(const std::string& message, UserError error);
 
-	/// @brief システムエラーを報告する関数
+	/// @brief 致命的なシステムエラーを記録して全構成で std::runtime_error を送出する
 	void ReportSystemError(const std::string& message, SystemError error);
 
 }

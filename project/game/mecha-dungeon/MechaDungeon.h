@@ -3,6 +3,8 @@
 #include <Windows.h>
 #include "framework/application/windows/WindowsQuickForgeEngine.h"
 
+#include "scene/GameSceneManager.h"
+
 namespace QFE::APPLICATION{
 	/// @brief Windowsのメカダンジョンを構成するシステム群,エンジンの生成,寿命も管理する
 	class MechaDungeon final {
@@ -19,6 +21,8 @@ namespace QFE::APPLICATION{
 
 	private:
 		std::unique_ptr<QFE::FRAMEWORK::IQuickForgeEngine> engine_;
+
+		GameSceneManager gameSceneManager_;
 	};
 
 	

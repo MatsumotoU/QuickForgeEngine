@@ -25,4 +25,7 @@ namespace QFE::FRAMEWORK {
 		const MATH::CameraData& camera,
 		GRAPHIC::RenderTargetHandle renderTarget = GRAPHIC::RenderTargetHandle::SwapChain,
 		GRAPHIC::DepthStencilHandle depth = GRAPHIC::DepthStencilHandle::Invalid);
+
+	/// @brief 深度値バッファを生成します
+	GRAPHIC::DepthStencilHandle CreateDepth(IQuickForgeEngine* engine,uint32_t width,uint32_t height);
 }

@@ -70,5 +70,11 @@ namespace QFE::INPUT {
 		virtual MATH::Vector2 GetGamePadLeftStickDir() = 0;
 		/// @brief 右スティックの入力を取得
 		virtual MATH::Vector2 GetGamePadRightStickDir() = 0;
+
+		// --- 複合入力 ---
+		/// @brief 縦方向の入力を-1.0~1.0で取得,下が負
+		virtual float GetHorizontal() = 0;
+		/// @brief 鉾方向の入力を-1.0~1.0で取得,左が負
+		virtual float GetVertical() = 0;
 	};
 }  // namespace QFE::INPUT

@@ -98,6 +98,10 @@ namespace QFE::EDITOR {
 		View sceneView_{}, gameView_{};
 		MATH::CameraData camera_;
 		GridPlacement grid_;
+		/// @brief スナップやペイントの状態に依存せず配置面を表示する
+		bool showGrid_ = true;
+		/// @brief ゲーム画面に重ねず編集ビューだけに視錐台を表示する
+		bool showCameraFrustums_ = true;
 		Path root_, path_, pendingPath_;
 		/// @brief 未保存の確認をメニューと同じ ImGui スコープで行うための予約
 		bool openFromBrowser_ = false;
@@ -114,6 +118,8 @@ namespace QFE::EDITOR {
 		float radius_ = 0.5f;
 		int operation_ = 0;
 		bool local_ = false, paint_ = false, reload_ = false;
+		/// @brief 当たり判定の表示設定は編集ビュー内だけに適用する
+		bool showColliders_ = true, selectedCollidersOnly_ = false;
 		bool visible_[5] = { true, true, true, true, true };
 		uint32_t selected_ = UINT32_MAX;
 		std::set<uint32_t> selection_;

@@ -50,8 +50,9 @@ Microsoft::WRL::ComPtr<IDxcBlob> ShaderCompiler::CompileShaderBlob(const std::ws
 	HRESULT hr = dxcDevice_.GetDxcUtils()->LoadFile(filePath.c_str(), nullptr, shaderSource.GetAddressOf());
 
 	if (FAILED(hr)) {
-		QFE_REPORT_SYSTEM_ERROR(std::format("ShaderCompiler: Failed to load shader file: {}", ConvertString(filePath)), SystemError::Abort);
-		return nullptr;
+		// 起動時の作業ディレクトリが異なる場合も実際の参照先を特定できるようにする
+		QFE_REPORT_SYSTEM_ERROR(std::format("ShaderCompiler: Failed to load shader file: {} (HRESULT 0x{:08X})",
+			ConvertString(absPath), static_cast<uint32_t>(hr)), SystemError::Abort);
 	}
 
 	// バッファ作成

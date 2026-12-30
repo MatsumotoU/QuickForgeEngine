@@ -83,6 +83,12 @@ namespace QFE::INPUT {
 		/// @brief アクションに紐付けられたキーコードリストを取得
 		const std::vector<uint32_t>& GetKeyConfig(const std::string& actionName);
 
+		// --- 複合入力 ---
+		/// @brief 縦方向の入力を-1.0~1.0で取得,下が負
+		float GetHorizontal() override;
+		/// @brief 鉾方向の入力を-1.0~1.0で取得,左が負
+		float GetVertical() override;
+
 	private:
 		KeyConfig keyConfig_;
 		InputLogger inputLogger_;

@@ -1,13 +1,16 @@
 #define NOMINMAX
 #include <Windows.h>
 #include "framework/application/windows/WindowsQuickForgeEngine.h"
-#include "game/shooting/components/ShootingComponentRegistration.h"
+#include "MechaDungeonComponentRegister.h"
 #include "SceneDataEditor.h"
+#include "EditorWorkingDirectory.h"
 
 /// @brief OS 固有の実装は起動時だけ選択し 編集処理にはインターフェースを渡す
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
 #ifdef USE_IMGUI
 	try {
+		// 描画初期化の最初のシェーダー読み込みより前に作業ディレクトリを確定する
+		QFE::EDITOR::SetEditorWorkingDirectory();
 		QFE::FRAMEWORK::WindowsQuickForgeEngine windowsQFE(hInstance);
 		QFE::FRAMEWORK::IQuickForgeEngine& engine = windowsQFE;
 		QFE::FRAMEWORK::QuickForgeEngineConfig config;
@@ -17,7 +20,9 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
 		config.resourceRootDirectoryPath_ = L"resource";
 
 		QFE::StaticComponentRegistry registry;
-		if (!QFE::STG::RegisterShootingComponents(registry)) return 1;
+		// ゲームと同じ登録処理を使い 登録に失敗した場合は編集を開始しない
+		const auto registerComponents = QFE::APPLICATION::CreateRegistFunction();
+		if (!registerComponents(registry)) return 1;
 		engine.RegistComponentRegistry(registry);
 		engine.SetUp(config);
 		QFE::EDITOR::SceneDataEditor editor(engine, config.resourceRootDirectoryPath_);

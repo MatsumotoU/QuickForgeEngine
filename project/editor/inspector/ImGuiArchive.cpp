@@ -12,10 +12,6 @@
 #include "components/CollisionTriggerComponent.h"
 #include "components/MovieComponent.h"
 #include "components/SceneSpawnComponent.h"
-#include "game/shooting/components/room/RoomComponent.h"
-#include "game/shooting/components/shooting/BulletEmitterComponent.h"
-#include "game/shooting/components/shooting/InputBulletEmitterTriggerComponent.h"
-#include "game/shooting/components/shooting/PeriodicBulletEmitterTriggerComponent.h"
 #include <string_view>
 namespace {
 	const float kDragSpeed = 0.1f;
@@ -546,12 +542,10 @@ namespace {
 
 	/// @brief 登録済みの型から対象を選択する
 	void DrawComponentTypeCombo(const char* label, QFE::EntityManager* entityManager,
-		std::string& component, bool optional = false) {
-		const char* preview = component.empty() ? (optional ? "None" : "Select Component") : component.c_str();
+		std::string& component) {
+		const char* preview = component.empty() ? "Select Component" : component.c_str();
 		if (!ImGui::BeginCombo(label, preview)) return;
 
-		// 取得効果のような任意設定では コンボから設定を解除できるようにする
-		if (optional && ImGui::Selectable("None", component.empty())) component.clear();
 		if (entityManager != nullptr) {
 			std::vector<std::string> componentTypes = entityManager->GetAllComponentTypeNames();
 			std::sort(componentTypes.begin(), componentTypes.end());
@@ -751,226 +745,11 @@ namespace {
 		if (remove >= 0) commands.erase(commands.begin() + remove);
 		if (ImGui::Button("Add Movie Command")) commands.push_back({ { "time", 0.0f }, { "type", "Spawn" }, { "spawnUuid", QFE::GenerateEntityUuid() } });
 	}
-	/// @brief 発射パターンを名前で選択する
-	void DrawEmitterPatternCombo(
-		const char* label,
-		uint32_t& patternIndex,
-		QFE::EntityManager& entityManager,
-		uint32_t entityId) {
-		const auto* emitter =
-			entityManager.GetComponentPtr<QFE::STG::BulletEmitterComponent>(entityId);
-		if (emitter == nullptr) {
-			ImGui::DragScalar(label, ImGuiDataType_U32, &patternIndex, 1.0f);
-			return;
-		}
-
-		std::string preview = "Missing Pattern " + std::to_string(patternIndex + 1);
-		if (patternIndex < emitter->patterns.size()) {
-			const std::string& patternName = emitter->patterns[patternIndex].name;
-			preview = patternName.empty()
-				? "Pattern " + std::to_string(patternIndex + 1)
-				: patternName;
-		}
-		if (!ImGui::BeginCombo(label, preview.c_str())) {
-			return;
-		}
-		for (std::size_t index = 0; index < emitter->patterns.size(); ++index) {
-			const std::string& patternName = emitter->patterns[index].name;
-			const std::string option =
-				(patternName.empty() ? "Pattern " + std::to_string(index + 1) : patternName) +
-				" (" + std::to_string(index + 1) + ")";
-			const bool selected = patternIndex == index;
-			if (ImGui::Selectable(option.c_str(), selected)) {
-				patternIndex = static_cast<uint32_t>(index);
-			}
-			if (selected) {
-				ImGui::SetItemDefaultFocus();
-			}
-		}
-		if (emitter->patterns.empty()) {
-			ImGui::TextDisabled("No patterns registered");
-		}
-		ImGui::EndCombo();
-	}
-
-	/// @brief パターン削除後もトリガーの参照を保つ
-	void RemapEmitterPatternReferences(
-		QFE::EntityManager& entityManager,
-		uint32_t entityId,
-		uint32_t removedIndex,
-		uint32_t remainingPatternCount) {
-		const auto remap = [removedIndex, remainingPatternCount](uint32_t& patternIndex) {
-			if (remainingPatternCount == 0) {
-				patternIndex = 0;
-			} else if (patternIndex == removedIndex) {
-				patternIndex = removedIndex < remainingPatternCount
-					? removedIndex
-					: remainingPatternCount - 1;
-			} else if (patternIndex > removedIndex) {
-				--patternIndex;
-			}
-		};
-
-		if (auto* inputTriggers =
-			entityManager.GetComponentPtr<QFE::STG::InputBulletEmitterTriggerComponent>(entityId)) {
-			for (auto& trigger : inputTriggers->triggers) {
-				remap(trigger.patternIndex);
-			}
-		}
-		if (auto* periodicTriggers =
-			entityManager.GetComponentPtr<QFE::STG::PeriodicBulletEmitterTriggerComponent>(entityId)) {
-			for (auto& trigger : periodicTriggers->triggers) {
-				remap(trigger.patternIndex);
-			}
-		}
-	}
-
-	/// @brief 発射パターンを編集する
-	void DrawBulletEmitterInspector(QFE::EntityManager& entityManager, uint32_t entityId) {
-		auto& component = entityManager.GetComponent<QFE::STG::BulletEmitterComponent>(entityId);
-		int patternToRemove = -1;
-		for (std::size_t index = 0; index < component.patterns.size(); ++index) {
-			ImGui::PushID(static_cast<int>(index));
-			auto& pattern = component.patterns[index];
-			const std::string header = pattern.name.empty()
-				? "Pattern " + std::to_string(index + 1)
-				: pattern.name;
-			const bool expanded = ImGui::TreeNode(header.c_str());
-			ImGui::SameLine();
-			if (ImGui::SmallButton("Remove")) {
-				patternToRemove = static_cast<int>(index);
-			}
-			if (expanded) {
-				ImGui::InputText("Name", &pattern.name);
-				ImGui::InputText("Bullet Prefab", &pattern.emitBulletName);
-				ImGui::DragFloat3("Position Offset", &pattern.emitPos.x, kDragSpeed);
-				ImGui::DragFloat3("Base Direction", &pattern.emitDir.x, kDragSpeed);
-				ImGui::DragFloat("Radius", &pattern.emitRadius, kDragSpeed, 0.0f);
-				ImGui::DragScalar("Bullet Count", ImGuiDataType_U32, &pattern.emitCount, 1.0f);
-				ImGui::DragFloat("Polar Angle Step", &pattern.bulletAngleX, kDragSpeed);
-				ImGui::DragFloat("Azimuth Angle Step", &pattern.bulletAngleY, kDragSpeed);
-				ImGui::TreePop();
-			}
-			ImGui::PopID();
-		}
-		if (patternToRemove >= 0) {
-			component.patterns.erase(component.patterns.begin() + patternToRemove);
-			RemapEmitterPatternReferences(
-				entityManager,
-				entityId,
-				static_cast<uint32_t>(patternToRemove),
-				static_cast<uint32_t>(component.patterns.size()));
-		}
-		if (ImGui::Button("Add Pattern")) {
-			QFE::STG::BulletEmitterPattern pattern{};
-			if (!component.patterns.empty()) {
-				pattern = component.patterns.back();
-			}
-			pattern.name = "Pattern " + std::to_string(component.patterns.size() + 1);
-			component.patterns.push_back(std::move(pattern));
-		}
-		ImGui::Checkbox("Emit Request", &component.emitRequest);
-	}
-
-	/// @brief 入力と発射パターンの対応を編集する
-	void DrawInputTriggerInspector(QFE::EntityManager& entityManager, uint32_t entityId,
-		const std::vector<std::string>& actions) {
-		auto& component =
-			entityManager.GetComponent<QFE::STG::InputBulletEmitterTriggerComponent>(entityId);
-		int triggerToRemove = -1;
-		for (std::size_t index = 0; index < component.triggers.size(); ++index) {
-			ImGui::PushID(static_cast<int>(index));
-			auto& trigger = component.triggers[index];
-			const std::string header = "Input Trigger " + std::to_string(index + 1);
-			const bool expanded = ImGui::TreeNode(header.c_str());
-			ImGui::SameLine();
-			if (ImGui::SmallButton("Remove")) {
-				triggerToRemove = static_cast<int>(index);
-			}
-			if (expanded) {
-				ImGui::Checkbox("Enabled", &trigger.enabled);
-				if (actions.empty()) ImGui::InputText("Input Action", &trigger.inputActionName);
-				else if (ImGui::BeginCombo("Input Action", trigger.inputActionName.empty() ? "None" : trigger.inputActionName.c_str())) {
-					if (ImGui::Selectable("None", trigger.inputActionName.empty())) trigger.inputActionName.clear();
-					for (const auto& action : actions)
-						if (ImGui::Selectable(action.c_str(), trigger.inputActionName == action)) trigger.inputActionName = action;
-					ImGui::EndCombo();
-				}
-				ImGui::DragScalar("Mouse Button", ImGuiDataType_S32, &trigger.mouseButton, 1.0f);
-				ImGui::DragScalar(
-					"Gamepad Button Mask", ImGuiDataType_U32, &trigger.gamePadButton, 1.0f);
-
-				const char* triggerModeNames[] = { "Press (repeat)", "Trigger", "Release" };
-				const char* triggerModePreview = trigger.triggerMode < 3
-					? triggerModeNames[trigger.triggerMode]
-					: "Unknown";
-				if (ImGui::BeginCombo("Trigger Mode", triggerModePreview)) {
-					for (uint32_t mode = 0; mode < 3; ++mode) {
-						const bool selected = trigger.triggerMode == mode;
-						if (ImGui::Selectable(triggerModeNames[mode], selected)) {
-							trigger.triggerMode = mode;
-						}
-						if (selected) {
-							ImGui::SetItemDefaultFocus();
-						}
-					}
-					ImGui::EndCombo();
-				}
-				ImGui::DragFloat(
-					"Repeat Interval", &trigger.repeatInterval, kDragSpeed, 0.0f);
-				DrawEmitterPatternCombo(
-					"Emitter Pattern", trigger.patternIndex, entityManager, entityId);
-				ImGui::TreePop();
-			}
-			ImGui::PopID();
-		}
-		if (triggerToRemove >= 0) {
-			component.triggers.erase(component.triggers.begin() + triggerToRemove);
-		}
-		if (ImGui::Button("Add Input Trigger")) {
-			component.triggers.emplace_back();
-		}
-	}
-
-	/// @brief 周期と発射パターンの対応を編集する
-	void DrawPeriodicTriggerInspector(QFE::EntityManager& entityManager, uint32_t entityId) {
-		auto& component =
-			entityManager.GetComponent<QFE::STG::PeriodicBulletEmitterTriggerComponent>(entityId);
-		int triggerToRemove = -1;
-		for (std::size_t index = 0; index < component.triggers.size(); ++index) {
-			ImGui::PushID(static_cast<int>(index));
-			auto& trigger = component.triggers[index];
-			const std::string header = "Periodic Trigger " + std::to_string(index + 1);
-			const bool expanded = ImGui::TreeNode(header.c_str());
-			ImGui::SameLine();
-			if (ImGui::SmallButton("Remove")) {
-				triggerToRemove = static_cast<int>(index);
-			}
-			if (expanded) {
-				ImGui::Checkbox("Enabled", &trigger.enabled);
-				ImGui::Checkbox("Emit On Start", &trigger.emitOnStart);
-				ImGui::DragFloat("Interval", &trigger.interval, kDragSpeed, 0.0f);
-				DrawEmitterPatternCombo(
-					"Emitter Pattern", trigger.patternIndex, entityManager, entityId);
-				ImGui::TreePop();
-			}
-			ImGui::PopID();
-		}
-		if (triggerToRemove >= 0) {
-			component.triggers.erase(component.triggers.begin() + triggerToRemove);
-		}
-		if (ImGui::Button("Add Periodic Trigger")) {
-			component.triggers.emplace_back();
-		}
-	}
 }
 
 void QFE::EDITOR::ImGuiArchive::DrawComponent(const std::string& name) {
 	SetComponentType(name);
-	if (name == "BulletEmitterComponent") DrawBulletEmitterInspector(*entityManager_, entityId_);
-	else if (name == "InputBulletEmitterTriggerComponent") DrawInputTriggerInspector(*entityManager_, entityId_, options_.actions);
-	else if (name == "PeriodicBulletEmitterTriggerComponent") DrawPeriodicTriggerInspector(*entityManager_, entityId_);
-	else if (name == "DirectionalLightComponent") {
+	if (name == "DirectionalLightComponent") {
 		auto& light = entityManager_->GetComponent<SCENE::DirectionalLightComponent>(entityId_);
 		Process("direction", light.direction);
 		if (ImGui::IsItemDeactivatedAfterEdit()) light.direction = SCENE::DirectionalLightComponent::NormalizeDirection(light.direction);
@@ -1028,33 +807,11 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, uint32_t& value
 }
 
 void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, std::string& value) {
-	// 保存する部屋の種類を 戦闘側が扱う三つの値に限定する
-	if (componentType_ == "RoomComponent" && name == "roomType") {
-		if (ImGui::BeginCombo("Room Type", value.c_str())) {
-			for (const char* option : { "Empty", "Enemy", "Boss" })
-				if (ImGui::Selectable(option, value == option)) value = option;
-			ImGui::EndCombo();
-		}
-		return;
-	}
-	if ((componentType_ == "TreasureChestComponent" && name == "itemAsset") ||
-		(componentType_ == "SceneEntitySpawnerComponent" && name == "entityAsset")) {
+	if (componentType_ == "SceneEntitySpawnerComponent" && name == "entityAsset") {
 		DrawResourceCombo(MakeLabel(name), value, options_.entities, "None");
 		return;
 	}
-	if (componentType_ == "ItemComponent" && name == "pickupComponent") {
-		DrawComponentTypeCombo(MakeLabel(name).c_str(), entityManager_, value, true);
-		return;
-	}
-	if (componentType_ == "ItemComponent" && (name == "healthOperation" || name == "attackOperation")) {
-		if (ImGui::BeginCombo(MakeLabel(name).c_str(), value.c_str())) {
-			for (const char* option : { "None", "Add", "Subtract", "Set" })
-				if (ImGui::Selectable(option, value == option)) value = option;
-			ImGui::EndCombo();
-		}
-		return;
-	}
-	if (!options_.groups.empty() && (name == "collisionGroup" || (componentType_ == "RicochetCombatComponent" && name == "ballCollisionGroup"))) {
+	if (!options_.groups.empty() && name == "collisionGroup") {
 		const char* preview = value.empty() ? "Legacy (choose a group)" : value.c_str();
 		if (ImGui::BeginCombo(MakeLabel(name).c_str(), preview)) {
 			for (const auto& group : options_.groups) if (ImGui::Selectable(group.c_str(), value == group)) value = group;
@@ -1062,7 +819,7 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, std::string& va
 		}
 		return;
 	}
-	if (!options_.actions.empty() && (componentType_ == "MovieComponent" || componentType_ == "TitleMenuComponent" || componentType_ == "PauseMenuComponent") && name.ends_with("ActionName")) {
+	if (!options_.actions.empty() && componentType_ == "MovieComponent" && name.ends_with("ActionName")) {
 		if (ImGui::BeginCombo(MakeLabel(name).c_str(), value.empty() ? "None" : value.c_str())) {
 			if (ImGui::Selectable("None", value.empty())) value.clear();
 			for (const auto& action : options_.actions) if (ImGui::Selectable(action.c_str(), value == action)) value = action;
@@ -1227,11 +984,6 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, MATH::Vector2& 
 }
 
 void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, MATH::Vector3& value) {
-	// 部屋の範囲は 中心から各辺までの距離を入力する
-	if (componentType_ == "RoomComponent" && name == "halfExtents") {
-		ImGui::DragFloat3("Room Half Extents", &value.x, kDragSpeed);
-		return;
-	}
 	ImGui::DragFloat3(MakeLabel(name).c_str(), &value.x, kDragSpeed);
 }
 
@@ -1415,14 +1167,7 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, MATH::Bit32& va
 }
 
 void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, EntityReference& value) {
-	// ボス部屋の再生先は 同じシーンにあるムービーのみに絞る
-	const bool isRoomMovie = componentType_ == "RoomComponent" && name == "clearMovie";
-	if (isRoomMovie && entityManager_) {
-		const auto* room = entityManager_->GetComponentPtr<QFE::STG::RoomComponent>(entityId_);
-		if (room && room->roomType != "Boss") return;
-	}
-	const bool isPickupTarget = componentType_ == "ItemComponent" && name == "pickupComponentTarget";
-	const char* emptyLabel = isPickupTarget ? "Collector" : "None";
+	const char* emptyLabel = "None";
 	std::string preview = emptyLabel;
 	bool referenceResolved = value.IsEmpty();
 
@@ -1447,14 +1192,11 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, EntityReference
 	if (ImGui::Selectable(emptyLabel, value.IsEmpty())) {
 		value.Clear();
 	}
-	// 宝箱用の .entity を単独で編集中でも 配置先のシーンにある UUID を指定できる
-	if (isPickupTarget) ImGui::InputText("Target UUID", &value.uuid);
 
 	if (entityManager_ != nullptr) {
 		for (const uint32_t candidateId : entityManager_->GetActiveEntityIds()) {
-			if ((candidateId == entityId_ && !isRoomMovie) ||
+			if (candidateId == entityId_ ||
 				!entityManager_->HasComponent<QFE::SCENE::ObjectInfoComponent>(candidateId) ||
-				(isRoomMovie && !entityManager_->HasComponent<QFE::SCENE::MovieComponent>(candidateId)) ||
 				(componentType_ == "ParentComponent" && QFE::SCENE::WouldCreateParentCycle(*entityManager_, entityId_, candidateId))) {
 				continue;
 			}

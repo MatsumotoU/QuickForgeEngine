@@ -177,4 +177,44 @@ namespace QFE::INPUT {
 		return keyConfig_.GetKeys(actionName);
 	}
 
+	float WindowsInput::GetHorizontal() {
+		// キーボードのWSと矢印キーを判定
+		float keyResult = 0.0f;
+		if (GetKeyPress(DIK_W)) {
+			keyResult += 1.0f;
+		}
+		if (GetKeyPress(DIK_S)) {
+			keyResult -= 1.0f;
+		}
+		// 左コントローラーの縦方向を取得
+		QFE::MATH::Vector2 cotrollerLeftResult = GetGamePadLeftStickDir();
+		// 右コントローラーの縦方向を取得
+		QFE::MATH::Vector2 cotrollerRightResult = GetGamePadRightStickDir();
+
+		// すべてを合算して範囲内に収める
+		float result = keyResult + cotrollerLeftResult.y + cotrollerRightResult.y;
+		result = std::clamp(result, -1.0f, 1.0f);
+		return result;
+	}
+
+	float WindowsInput::GetVertical() {
+		// キーボードのWSと矢印キーを判定
+		float keyResult = 0.0f;
+		if (GetKeyPress(DIK_D)) {
+			keyResult += 1.0f;
+		}
+		if (GetKeyPress(DIK_A)) {
+			keyResult -= 1.0f;
+		}
+		// 左コントローラーの縦方向を取得
+		QFE::MATH::Vector2 cotrollerLeftResult = GetGamePadLeftStickDir();
+		// 右コントローラーの縦方向を取得
+		QFE::MATH::Vector2 cotrollerRightResult = GetGamePadRightStickDir();
+
+		// すべてを合算して範囲内に収める
+		float result = keyResult + cotrollerLeftResult.x + cotrollerRightResult.x;
+		result = std::clamp(result, -1.0f, 1.0f);
+		return result;
+	}
+
 }

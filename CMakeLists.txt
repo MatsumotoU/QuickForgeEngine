@@ -113,16 +113,19 @@ add_subdirectory(project/engine/animation)
 add_subdirectory(project/engine/framework/application)
 
 #========================================
-# GameModules
-#========================================
-add_subdirectory(project/game/shooting/components)
-
-#========================================
 # Applications
 #========================================
+# 実行時のシェーダーとアセットは同じ project を起点に解決する
+set(QFE_WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}/project")
 add_subdirectory(project/sandbox)
-add_subdirectory(project/editor)
 add_subdirectory(project/game/mecha-dungeon)
+add_subdirectory(project/editor)
+
+# CMake 4 以降の共通デバッガー設定と従来の Visual Studio 生成設定を揃える
+set_target_properties(Sandbox SceneDataEditor MechaDungeon PROPERTIES
+    DEBUGGER_WORKING_DIRECTORY "${QFE_WORKING_DIRECTORY}"
+    VS_DEBUGGER_WORKING_DIRECTORY "${QFE_WORKING_DIRECTORY}"
+)
 
 #========================================
 # Tests
@@ -136,6 +139,6 @@ set_target_properties(EngineCore EngineResources Components PROPERTIES FOLDER "0
 set_target_properties(WindowingSystem GraphicEngine GUIEngine Input PhysicsEngine
     EngineAssetsFactory Scene Audio Network Animation PROPERTIES FOLDER "01_Modulars")
 set_target_properties(ApplicationFramework PROPERTIES FOLDER "02_Frameworks")
-set_target_properties(ShootingComponents PROPERTIES FOLDER "03_GameModules")
+set_target_properties(MechaDungeonComponents PROPERTIES FOLDER "03_GameModules")
 set_target_properties(Sandbox SceneDataEditor MechaDungeon PROPERTIES FOLDER "04_Applications")
 set_property(DIRECTORY PROPERTY VS_STARTUP_PROJECT Sandbox)

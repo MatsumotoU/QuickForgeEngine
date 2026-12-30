@@ -167,3 +167,18 @@ void QFE::FRAMEWORK::DrawSprites(IQuickForgeEngine& engine, const EntityManager&
 		graphics->DrawSprite2D(texture, item.transform->transform, item.material->albedoColor, item.material->uvTransform);
 	}
 }
+
+QFE::GRAPHIC::DepthStencilHandle QFE::FRAMEWORK::CreateDepth(
+	IQuickForgeEngine* engine,
+	uint32_t width, uint32_t height) {
+
+	if (!engine) {
+		return QFE::GRAPHIC::DepthStencilHandle::Invalid;
+	}
+	QFE::GRAPHIC::IGraphicEngine* graphic = engine->GetGraphicInterface();
+	if (!graphic) {
+		return QFE::GRAPHIC::DepthStencilHandle::Invalid;
+	}
+
+	return graphic->CreateDepthStencilBuffer(width, height);
+}

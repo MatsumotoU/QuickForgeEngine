@@ -1,69 +1,12 @@
 #include "SceneDataEditor.h"
 #ifdef USE_IMGUI
+#include "SceneLines.h"
 #include "framework/application/built-in/RenderingFramework.h"
 #include "framework/application/built-in/ImGuiUtilityFramework.h"
 #include <ImGuizmo-1.83/ImGuizmo.h>
 #include <algorithm>
 
-namespace {
-	/// @brief 画面外やカメラ背面の格子線を透視除算の前に切り取る
-	bool ClipGridLine(QFE::MATH::Vector4& a, QFE::MATH::Vector4& b) {
-		const auto distance = [](const QFE::MATH::Vector4& v, int plane) {
-			switch (plane) {
-			case 0: return v.w + v.x;
-			case 1: return v.w - v.x;
-			case 2: return v.w + v.y;
-			case 3: return v.w - v.y;
-			case 4: return v.z;
-			default: return v.w - v.z;
-			}
-		};
-		for (int plane = 0; plane < 6; ++plane) {
-			const float da = distance(a, plane), db = distance(b, plane);
-			if (!std::isfinite(da) || !std::isfinite(db) || (da < 0.0f && db < 0.0f)) return false;
-			if (da < 0.0f) a = a + (b - a) * (da / (da - db));
-			else if (db < 0.0f) b = b + (a - b) * (db / (db - da));
-		}
-		return a.w > 1.0e-6f && b.w > 1.0e-6f;
-	}
-}
-
 namespace QFE::EDITOR {
-	/// @brief 配置判定と同じ面を編集ビューに重ねる
-	static void DrawGrid(const GridPlacement& grid, const MATH::Matrix4x4& vp, ImVec2 imagePosition, ImVec2 imageSize) {
-		MATH::Vector3 center{};
-		// 中央に面が見えなければ原点付近を表示する 配置可否はドロップ位置で別に判定する
-		IntersectGrid(grid, vp, 0.5f, 0.5f, center);
-		const float height = static_cast<float>(grid.layer) * grid.spacing;
-		const auto point = [&](float u, float v) -> MATH::Vector3 {
-			if (grid.plane == GridPlane::XZ) return { u, height, v };
-			if (grid.plane == GridPlane::XY) return { u, v, height };
-			return { height, u, v };
-		};
-		const float centerU = grid.plane == GridPlane::YZ ? center.y : center.x;
-		const float centerV = grid.plane == GridPlane::XY ? center.y : center.z;
-		const float extent = 20.0f * grid.spacing;
-		auto* draw = ImGui::GetWindowDrawList();
-		draw->PushClipRect(imagePosition, ImVec2(imagePosition.x + imageSize.x, imagePosition.y + imageSize.y), true);
-		const auto line = [&](const MATH::Vector3& start, const MATH::Vector3& end, bool major) {
-			auto a = MATH::Vector4::EulerTransform({ start.x, start.y, start.z, 1.0f }, vp);
-			auto b = MATH::Vector4::EulerTransform({ end.x, end.y, end.z, 1.0f }, vp);
-			if (!ClipGridLine(a, b)) return;
-			const auto screen = [&](const MATH::Vector4& p) {
-				return ImVec2(imagePosition.x + (p.x / p.w + 1.0f) * 0.5f * imageSize.x,
-					imagePosition.y + (1.0f - p.y / p.w) * 0.5f * imageSize.y);
-			};
-			draw->AddLine(screen(a), screen(b), major ? IM_COL32(160, 190, 220, 190) : IM_COL32(150, 170, 190, 105), major ? 1.5f : 1.0f);
-		};
-		for (int index = -20; index <= 20; ++index) {
-			const float u = centerU + static_cast<float>(index) * grid.spacing;
-			const float v = centerV + static_cast<float>(index) * grid.spacing;
-			line(point(u, centerV - extent), point(u, centerV + extent), index % 10 == 0);
-			line(point(centerU - extent, v), point(centerU + extent, v), index % 10 == 0);
-		}
-		draw->PopClipRect();
-	}
-
 	void SceneDataEditor::SceneViewer() {
 		ImGui::Checkbox("Paint", &paint_);
 		ImGui::SameLine();
@@ -104,7 +47,14 @@ namespace QFE::EDITOR {
 		FRAMEWORK::DrawScene(&engine_, scene_, camera_, sceneView_.color, sceneView_.depth);
 		FRAMEWORK::DrawImGuiImage(engine_, sceneView_.color, imageSize.x, imageSize.y);
 		const bool hover = ImGui::IsItemHovered();
-		if (paint_ || grid_.enabled) DrawGrid(grid_, vp, origin, imageSize);
+		if (showGrid_ || showColliders_ || showCameraFrustums_) {
+			SceneLines lines{ *ImGui::GetWindowDrawList(), vp, origin, imageSize };
+			lines.draw.PushClipRect(origin, { origin.x + imageSize.x, origin.y + imageSize.y }, true);
+			if (showGrid_) lines.DrawGrid(grid_);
+			if (showCameraFrustums_) lines.DrawCameraFrustums(Entities());
+			if (showColliders_) lines.DrawColliders(Entities(), selectedCollidersOnly_ ? &selection_ : nullptr);
+			lines.draw.PopClipRect();
+		}
 		const auto mouse = ImGui::GetMousePos();
 		const float x = (mouse.x - origin.x) / imageSize.x;
 		const float y = (mouse.y - origin.y) / imageSize.y;
