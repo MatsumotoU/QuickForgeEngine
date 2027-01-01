@@ -6,6 +6,7 @@ namespace QFE::APPLICATION {
 		ResultScene,
 		MenuScene,
 		LoadScene,
-		MainScene
+		MainScene,
+		PlayerScene,
 	};
 }

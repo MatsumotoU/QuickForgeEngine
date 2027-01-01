@@ -6,6 +6,7 @@ add_executable(SceneDataEditor WIN32 EXCLUDE_FROM_ALL
     "EditorWorkingDirectory.h"
     "SceneFileData.h"
     "inspector/ColorPalette.h"
+    "inspector/ColorPalette.cpp"
     "inspector/InspectorOptions.h"
     "inspector/ImGuiArchive.h"
     "inspector/ImGuiArchive.cpp"
@@ -22,7 +23,7 @@ add_executable(SceneDataEditor WIN32 EXCLUDE_FROM_ALL
 qfe_set_source_group(SceneDataEditor)
 qfe_add_standard_library_pch(SceneDataEditor)
 target_include_directories(SceneDataEditor PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(SceneDataEditor PRIVATE ApplicationFramework MechaDungeonComponents ImGui)
+target_link_libraries(SceneDataEditor PRIVATE ApplicationFramework MechaDungeonComponents ImGui comdlg32 shell32)
 if(MSVC)
     # コンポーネント登録で生成されるテンプレートのセクション数に対応する
     target_compile_options(SceneDataEditor PRIVATE /bigobj)

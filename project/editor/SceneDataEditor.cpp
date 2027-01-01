@@ -34,6 +34,7 @@ namespace QFE::EDITOR {
 		}
 		camera_.transform.translate = { 0, 6, -16 };
 		camera_.transform.rotate.x = 0.35f;
+		palette_.Restore();
 		Refresh();
 	}
 
@@ -42,6 +43,7 @@ namespace QFE::EDITOR {
 	}
 
 	void SceneDataEditor::BeforeEdit() {
+		refreshSceneReferences_ = true;
 		dirty_ = true;
 		if (editing_) return;
 		if (undo_.size() >= 32) undo_.pop_front();
@@ -65,6 +67,7 @@ namespace QFE::EDITOR {
 		auto& to = redo ? undo_ : redo_;
 		if (from.empty()) return;
 		Restore(from.back().data);
+		refreshSceneReferences_ = true;
 		to.push_back({ std::move(data_), std::move(unregistered_) });
 		data_ = std::move(from.back().data);
 		unregistered_ = std::move(from.back().unregistered);
@@ -186,6 +189,8 @@ namespace QFE::EDITOR {
 			if (ImGui::BeginMenu("View")) {
 				ImGui::MenuItem("Show Grid", nullptr, &showGrid_);
 				ImGui::MenuItem("Show Camera Frustums", nullptr, &showCameraFrustums_);
+				if (ImGui::MenuItem("Preview Scene Textures", nullptr, &previewSceneTextures_))
+					refreshSceneReferences_ = true;
 				ImGui::Separator();
 				ImGui::MenuItem("Show Colliders", nullptr, &showColliders_);
 				ImGui::MenuItem("Selected Colliders Only", nullptr, &selectedCollidersOnly_, showColliders_);
@@ -265,17 +270,51 @@ namespace QFE::EDITOR {
 	}
 
 	void SceneDataEditor::Update() {
-		if (!reload_) return;
-		reload_ = false;
+		previewContext_.ResetFrame();
+		previewOrder_.Clear();
 		try {
-			engine_.ForceLoadAssets(root_);
-			Refresh();
-			status_ = "Rescanned assets (cached images and models may be reused)";
+			if (reload_) {
+				reload_ = false;
+				engine_.ForceLoadAssets(root_);
+				Refresh();
+				status_ = "Rescanned assets (cached images and models may be reused)";
+			}
+			if (refreshSceneReferences_) {
+				previewContext_.RegisterSubScenes(*engine_.GetSceneInterface(), scene_, previewSceneTextures_);
+				refreshSceneReferences_ = false;
+			}
+			if (!previewSceneTextures_ || (!visible_[2] && !visible_[3])) return;
+
+			// 最終シーンには各ビューの描画先を使い 参照先の分だけ PreDraw のクリア前に確保する
+			auto order = FRAMEWORK::BuildSceneDrawOrder(engine_, scene_, previewContext_.sceneInstanceMap);
+			if (order.Size() <= 1) return;
+			const auto count = order.Size() - 1;
+			auto& graphics = *engine_.GetGraphicInterface();
+			while (previewContext_.offscreenPool.Size() < count) {
+				const auto target = graphics.CreateOffscreen(1280, 720);
+				if (target == GRAPHIC::RenderTargetHandle::Invalid) throw std::runtime_error("Cannot create scene preview target");
+				previewContext_.offscreenPool.Register(target);
+			}
+			while (previewContext_.depthPool.Size() < count) {
+				const auto depth = graphics.CreateDepthStencilBuffer(1280, 720);
+				if (depth == GRAPHIC::DepthStencilHandle::Invalid) throw std::runtime_error("Cannot create scene preview depth");
+				previewContext_.depthPool.Register(depth);
+			}
+			previewOrder_ = std::move(order);
 		} catch (const std::exception& error) { status_ = error.what(); }
 	}
 
 	void SceneDataEditor::Draw() {
 		try { Menu(); } catch (const std::exception& error) { status_ = error.what(); }
+		// メニューでシーンや表示設定が変わった場合は次の Update で新しい参照先を準備する
+		if (previewSceneTextures_ && !refreshSceneReferences_ && !previewOrder_.Empty()) {
+			try {
+				FRAMEWORK::DrawSceneTextures(engine_, previewContext_, std::move(previewOrder_));
+			} catch (const std::exception& error) {
+				previewContext_.renderedTextures.clear();
+				status_ = error.what();
+			}
+		}
 		ImGui::DockSpaceOverViewport();
 		// 初回のみ左右に一覧と詳細を配置し ユーザーのドッキング設定を優先する
 		const auto* viewport = ImGui::GetMainViewport();

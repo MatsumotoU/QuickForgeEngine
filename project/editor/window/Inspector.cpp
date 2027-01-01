@@ -7,7 +7,7 @@ namespace QFE::EDITOR {
 		if (selection_.empty()) { ImGui::TextUnformatted("No entity selected."); return; }
 		auto& entities = Entities();
 		auto& components = data_.at(selected_);
-		ImGuiArchive archive(entities, selected_, options_);
+		ImGuiArchive archive(entities, selected_, options_, palette_);
 		ImGui::PushID(static_cast<int>(selected_));
 		// 一覧をスクロールしても追加と削除のボタンは下端に残す
 		const float footer = ImGui::GetFrameHeightWithSpacing() * 2.f;

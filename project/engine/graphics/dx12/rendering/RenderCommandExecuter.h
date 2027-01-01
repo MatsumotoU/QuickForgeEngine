@@ -43,8 +43,8 @@ namespace QFE::GRAPHIC {
 		/// @brief 後にやる描画先を設定 
 		void SetRenderTarget(RenderTargetHandle renderTarget, DepthStencilHandle depthStencil);
 
-		/// @brief 基本的な3D描画をします
-		void DrawMesh3D(MeshHandle mesh, const QFE::MATH::EulerTransform& transform,
+		/// @brief 親の変換を含むワールド行列を使って3Dモデルを描画する
+		void DrawMesh3D(MeshHandle mesh, const QFE::MATH::Matrix4x4& world,
 			const QFE::MATH::Vector4& color, TextureHandle texture,
 			const QFE::MATH::EulerTransform& uvTransform, bool isPerspective = true,
 			float metallic = 0.0f, float smoothness = 0.0f);

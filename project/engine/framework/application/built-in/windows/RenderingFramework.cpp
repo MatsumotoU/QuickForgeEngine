@@ -7,7 +7,9 @@
 #include "components/SceneRenderingComponent.h"
 #include "components/SkyBoxComponent.h"
 #include "components/SpriteRenderComponent.h"
+#include "components/SubSceneComponent.h"
 #include "components/TransformComponent.h"
+#include "components/TransformHierarchy.h"
 #include <algorithm>
 #include <cmath>
 #include <unordered_set>
@@ -115,6 +117,31 @@ namespace {
 	}
 }
 
+void QFE::FRAMEWORK::SceneDrawContext::RegisterSubScenes(
+	SCENE::ISceneManager& scenes, SCENE::SceneInstanceHandle root, bool includeTextures) {
+	std::unordered_set<SCENE::SceneInstanceHandle> visited;
+	auto visit = [&](auto&& self, SCENE::SceneInstanceHandle current) -> void {
+		const auto* entities = scenes.GetEntityManager(current);
+		if (!entities || !visited.insert(current).second) return;
+		auto registerReference = [&](uint32_t, const auto& sub) {
+			if (sub.sceneName.empty()) return;
+			// ゲームが登録済みのインスタンスを優先し 同じ参照名で二重に生成しない
+			auto it = sceneInstanceMap.find(sub.sceneName);
+			if (it == sceneInstanceMap.end()) {
+				const auto data = scenes.GetSceneData(sub.sceneName);
+				if (data == SCENE::SceneDataHandle::Invalid) return;
+				const auto child = scenes.CreateScene(data);
+				if (child == SCENE::SceneInstanceHandle::Invalid) return;
+				it = sceneInstanceMap.emplace(sub.sceneName, child).first;
+			}
+			self(self, it->second);
+		};
+		entities->Each<SCENE::SubSceneComponent>(registerReference);
+		if (includeTextures) entities->Each<SCENE::SceneRenderingComponent>(registerReference);
+	};
+	visit(visit, root);
+}
+
 QFE::MoveToTopStack<QFE::SCENE::SceneInstanceHandle> QFE::FRAMEWORK::BuildSceneDrawOrder(
 	IQuickForgeEngine& engine, SCENE::SceneInstanceHandle finalDrawSceneHandle,
 	const std::unordered_map<std::string, SCENE::SceneInstanceHandle>& sceneInstanceMap) {
@@ -124,66 +151,78 @@ QFE::MoveToTopStack<QFE::SCENE::SceneInstanceHandle> QFE::FRAMEWORK::BuildSceneD
 
 	// 現在の経路だけで循環を判定し 別経路で共有する参照先は再び先頭に移す
 	std::unordered_set<SCENE::SceneInstanceHandle> visiting;
-	auto searchScene = [&](auto&& self, SCENE::SceneInstanceHandle current) -> void {
+	auto searchScene = [&](auto&& self, SCENE::SceneInstanceHandle current, bool separateTarget) -> void {
 		auto* entities = scenes->GetEntityManager(current);
 		if (!entities || !visiting.insert(current).second) return;
 
-		result.Push(current);
+		// サブシーンは親の描画先を共有し 内部のテクスチャ参照だけを事前描画する
+		if (separateTarget) result.Push(current);
 		entities->Each<SCENE::SceneRenderingComponent>(
 			[&](uint32_t, const SCENE::SceneRenderingComponent& rendering) {
 				const auto it = sceneInstanceMap.find(rendering.sceneName);
-				if (it != sceneInstanceMap.end()) self(self, it->second);
+				if (it != sceneInstanceMap.end()) self(self, it->second, true);
 			});
+		entities->Each<SCENE::SubSceneComponent>([&](uint32_t, const SCENE::SubSceneComponent& sub) {
+			if (!sub.visible || sub.sceneName.empty()) return;
+			const auto it = sceneInstanceMap.find(sub.sceneName);
+			if (it != sceneInstanceMap.end()) self(self, it->second, false);
+		});
 		visiting.erase(current);
 	};
 
-	searchScene(searchScene, finalDrawSceneHandle);
+	searchScene(searchScene, finalDrawSceneHandle, true);
 	return result;
 }
 
 void QFE::FRAMEWORK::DrawScene(IQuickForgeEngine* engine, SCENE::SceneInstanceHandle targetScene,
-	GRAPHIC::RenderTargetHandle renderTarget, GRAPHIC::DepthStencilHandle depth) {
-	DrawSceneInternal(engine, targetScene, nullptr, renderTarget, depth);
+	GRAPHIC::RenderTargetHandle renderTarget, GRAPHIC::DepthStencilHandle depth, const SceneDrawContext* context) {
+	DrawSceneInternal(engine, targetScene, nullptr, renderTarget, depth, context);
 }
 
 void QFE::FRAMEWORK::DrawScene(IQuickForgeEngine* engine, SCENE::SceneInstanceHandle targetScene,
-	const MATH::CameraData& camera, GRAPHIC::RenderTargetHandle renderTarget, GRAPHIC::DepthStencilHandle depth) {
-	DrawSceneInternal(engine, targetScene, &camera, renderTarget, depth);
+	const MATH::CameraData& camera, GRAPHIC::RenderTargetHandle renderTarget, GRAPHIC::DepthStencilHandle depth,
+	const SceneDrawContext* context) {
+	DrawSceneInternal(engine, targetScene, &camera, renderTarget, depth, context);
 }
 
 void QFE::FRAMEWORK::DrawScene(
 	IQuickForgeEngine* engine, SCENE::SceneInstanceHandle targetScene,
 	SceneDrawContext& context, GRAPHIC::RenderTargetHandle renderTarget) {
 	if (!engine || renderTarget == GRAPHIC::RenderTargetHandle::Invalid) return;
-	auto* graphics = engine->GetGraphicInterface();
-	if (!graphics) return;
-
 	auto drawOrder = BuildSceneDrawOrder(*engine, targetScene, context.sceneInstanceMap);
 	if (drawOrder.Empty()) return;
 
 	// バッファ不足でも最終シーンを表示できるように深度を先に確保する
 	const auto finalDepth = context.depthPool.Acquire().value_or(GRAPHIC::DepthStencilHandle::Invalid);
-	if (finalDepth == GRAPHIC::DepthStencilHandle::Invalid ||
-		drawOrder.Size() - 1 > context.offscreenPool.AvailableSize() ||
+	if (finalDepth == GRAPHIC::DepthStencilHandle::Invalid) {
+		QFE_LOG("Missing final scene depth buffer", LogLevel::Warning);
+	}
+	DrawSceneTextures(*engine, context, std::move(drawOrder), renderTarget);
+	DrawSceneInternal(engine, targetScene, nullptr, renderTarget, finalDepth, &context);
+}
+
+void QFE::FRAMEWORK::DrawSceneTextures(IQuickForgeEngine& engine, SceneDrawContext& context,
+	MoveToTopStack<SCENE::SceneInstanceHandle> drawOrder, GRAPHIC::RenderTargetHandle finalTarget) {
+	if (drawOrder.Size() <= 1) return;
+	auto* graphics = engine.GetGraphicInterface();
+	if (!graphics) return;
+	if (drawOrder.Size() - 1 > context.offscreenPool.AvailableSize() ||
 		drawOrder.Size() - 1 > context.depthPool.AvailableSize()) {
 		QFE_LOG("Insufficient scene render buffers", LogLevel::Warning);
 	}
 
-	while (!drawOrder.Empty()) {
+	// 最後の要素は各ビューがそれぞれのカメラと深度で描画する
+	while (drawOrder.Size() > 1) {
 		const auto current = drawOrder.Pop();
-		if (drawOrder.Empty()) {
-			DrawSceneInternal(engine, current, nullptr, renderTarget, finalDepth, &context);
-			break;
-		}
 
 		// 未描画の参照先は通常の画像に戻すため結果を登録しない
 		if (context.depthPool.IsExhausted()) continue;
 		const auto offscreen = context.offscreenPool.Acquire();
 		if (!offscreen || *offscreen == GRAPHIC::RenderTargetHandle::Invalid ||
-			*offscreen == GRAPHIC::RenderTargetHandle::SwapChain || *offscreen == renderTarget) continue;
+			*offscreen == GRAPHIC::RenderTargetHandle::SwapChain || *offscreen == finalTarget) continue;
 		const auto depth = context.depthPool.Acquire();
 		if (!depth || *depth == GRAPHIC::DepthStencilHandle::Invalid) continue;
-		DrawSceneInternal(engine, current, nullptr, *offscreen, *depth, &context);
+		DrawSceneInternal(&engine, current, nullptr, *offscreen, *depth, &context);
 		// 描画完了後に読み取り用へ遷移し 後続シーンで共有する
 		const auto texture = graphics->GetRenderTargetTexture(*offscreen);
 		if (texture != GRAPHIC::TextureHandle::Invalid) context.renderedTextures[current] = texture;
@@ -195,23 +234,40 @@ void QFE::FRAMEWORK::DrawModels(IQuickForgeEngine& engine, const EntityManager& 
 	if (!graphics) {
 		return;
 	}
-	entities.Each<SCENE::ModelRenderComponent, SCENE::TransformComponent>(
-		[&](uint32_t id, const SCENE::ModelRenderComponent& model, const SCENE::TransformComponent& transform) {
-			const SCENE::MaterialComponent* material = entities.GetComponentPtr<SCENE::MaterialComponent>(id);
-			if (!material) {
-				return;
-			}
+	auto* scenes = context ? engine.GetSceneInterface() : nullptr;
+	// 同じインスタンスの別配置を許すため 現在の祖先だけを記録する
+	std::vector<const EntityManager*> ancestors;
+	auto draw = [&](auto&& self, const EntityManager& current, const MATH::Matrix4x4* parentWorld) -> void {
+		current.Each<SCENE::ModelRenderComponent, SCENE::TransformComponent>(
+			[&](uint32_t id, const SCENE::ModelRenderComponent& model, const SCENE::TransformComponent& transform) {
+				const auto* material = current.GetComponentPtr<SCENE::MaterialComponent>(id);
+				if (!material) return;
+				const auto mesh = engine.GetMesh(model.modelName);
+				if (mesh == GRAPHIC::MeshHandle::Invalid) return;
 
-			// canRender は読み込み直後には未設定なので、現在のエンジンで取得できるメッシュを描画する。
-			const QFE::GRAPHIC::MeshHandle mesh = engine.GetMesh(model.modelName);
-			if (mesh == GRAPHIC::MeshHandle::Invalid) {
-				return;
-			}
-
-			const auto texture = ResolveTexture(engine, entities, id, model.textureName, context);
-			graphics->DrawMesh3D(mesh, transform.transform, material->albedoColor, texture, material->uvTransform,
-				true, material->metallic, material->smoothness);
+				// 共有元の Transform は変更せず 配置ごとにシーン内の親子変換を合成する
+				const auto world = parentWorld
+					? SCENE::GetWorldMatrix(current, id) * *parentWorld
+					: MATH::Matrix4x4::MakeAffineMatrix(transform.transform);
+				const auto texture = ResolveTexture(engine, current, id, model.textureName, context);
+				graphics->DrawMesh3D(mesh, world, material->albedoColor, texture, material->uvTransform,
+					true, material->metallic, material->smoothness);
+			});
+		if (!scenes) return;
+		ancestors.push_back(&current);
+		current.Each<SCENE::SubSceneComponent>([&](uint32_t id, const SCENE::SubSceneComponent& sub) {
+			if (!sub.visible || sub.sceneName.empty()) return;
+			const auto it = context->sceneInstanceMap.find(sub.sceneName);
+			if (it == context->sceneInstanceMap.end()) return;
+			const auto* child = scenes->GetEntityManager(it->second);
+			if (!child || std::find(ancestors.begin(), ancestors.end(), child) != ancestors.end()) return;
+			auto origin = SCENE::GetWorldMatrix(current, id);
+			if (parentWorld) origin = origin * *parentWorld;
+			self(self, *child, &origin);
 		});
+		ancestors.pop_back();
+	};
+	draw(draw, entities, nullptr);
 }
 
 void QFE::FRAMEWORK::DrawSprites(IQuickForgeEngine& engine, const EntityManager& entities, const SceneDrawContext* context) {

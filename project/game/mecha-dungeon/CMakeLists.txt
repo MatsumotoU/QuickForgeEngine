@@ -4,7 +4,7 @@ add_library(MechaDungeonComponents STATIC
     "MechaDungeonComponentRegister.cpp"
     "player/PlayerMovementComponent.h"
     "physics/RigitBodyComponent.h"
-)
+ "camera/BlurryComponent.h")
 qfe_set_source_group(MechaDungeonComponents)
 qfe_add_standard_library_pch(MechaDungeonComponents)
 target_include_directories(MechaDungeonComponents PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -21,7 +21,7 @@ add_executable(MechaDungeon WIN32
     "scene/GameSceneManager.h"
     "scene/SceneList.h"
     "scene/GameSceneManager.cpp"
-)
+ "camera/CameraSystems.h" "camera/CameraSystems.cpp")
 qfe_set_source_group(MechaDungeon)
 qfe_add_standard_library_pch(MechaDungeon)
 target_link_libraries(MechaDungeon PRIVATE ApplicationFramework MechaDungeonComponents)

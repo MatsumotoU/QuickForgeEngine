@@ -44,7 +44,8 @@ namespace QFE::EDITOR {
 		const auto view = MATH::Matrix4x4::MakeAffineMatrix(camera).Inverse();
 		const auto projection = MATH::Matrix4x4::MakePerspectiveFovMatrix(camera_.fov, camera_.aspect(), camera_.nearClip, camera_.farClip);
 		const auto vp = MATH::Matrix4x4::Multiply(view, projection);
-		FRAMEWORK::DrawScene(&engine_, scene_, camera_, sceneView_.color, sceneView_.depth);
+		// 編集カメラでサブシーンの配置を確認する
+		FRAMEWORK::DrawScene(&engine_, scene_, camera_, sceneView_.color, sceneView_.depth, &previewContext_);
 		FRAMEWORK::DrawImGuiImage(engine_, sceneView_.color, imageSize.x, imageSize.y);
 		const bool hover = ImGui::IsItemHovered();
 		if (showGrid_ || showColliders_ || showCameraFrustums_) {

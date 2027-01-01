@@ -114,6 +114,22 @@ namespace QFE::EDITOR {
 		auto& names = options_.loadedSceneNames;
 		std::sort(names.begin(), names.end());
 		names.erase(std::unique(names.begin(), names.end()), names.end());
+		// 編集中のシーンは保存前の内容を使い 他の参照先は最新のキャッシュから復元する
+		auto& references = previewContext_.sceneInstanceMap;
+		for (const auto& [name, instance] : references) {
+			if (instance != scene_) previewInstances_[name] = instance;
+		}
+		references.clear();
+		if (!path_.empty()) references.emplace(Utf8(path_.filename()), scene_);
+		auto& scenes = *engine_.GetSceneInterface();
+		for (const auto& [name, instance] : previewInstances_) {
+			if (references.contains(name)) continue;
+			const auto data = scenes.GetSceneData(name);
+			if (data == SCENE::SceneDataHandle::Invalid) continue;
+			scenes.ReloadSceneInstance(instance, data);
+			references.emplace(name, instance);
+		}
+		refreshSceneReferences_ = true;
 		if (std::find(brushes_.begin(), brushes_.end(), brush_) == brushes_.end())
 			brush_ = brushes_.empty() ? Path{} : brushes_.front();
 		if (!std::binary_search(assets_.begin(), assets_.end(), selectedAsset_)) selectedAsset_ = brush_;

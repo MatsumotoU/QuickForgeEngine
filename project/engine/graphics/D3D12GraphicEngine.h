@@ -131,6 +131,12 @@ namespace QFE::GRAPHIC {
 			const QFE::MATH::Vector4& color, TextureHandle texture,
 			const QFE::MATH::EulerTransform& uvTransform, bool isPerspective = true,
 			float metallic = 0.0f, float smoothness = 0.0f) override;
+		/// @brief シーン階層を反映したワールド行列で描画する
+		void DrawMesh3D(
+			MeshHandle mesh, const MATH::Matrix4x4& world,
+			const MATH::Vector4& color, TextureHandle texture,
+			const MATH::EulerTransform& uvTransform, bool isPerspective,
+			float metallic, float smoothness) override;
 		/// @brief BuiltInシェーダーでスプライトを表示します,カメラと描画先の設定をしてください
 		void DrawSprite2D(
 			TextureHandle texture, const QFE::MATH::EulerTransform& transform, 

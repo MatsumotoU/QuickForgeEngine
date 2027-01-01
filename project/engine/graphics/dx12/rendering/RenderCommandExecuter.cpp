@@ -170,7 +170,7 @@ void QFE::GRAPHIC::RenderCommandExecuter::DrawSkyBox() {
 }
 
 void QFE::GRAPHIC::RenderCommandExecuter::DrawMesh3D(
-	MeshHandle mesh, const QFE::MATH::EulerTransform& transform, const QFE::MATH::Vector4& color,
+	MeshHandle mesh, const QFE::MATH::Matrix4x4& world, const QFE::MATH::Vector4& color,
 	TextureHandle texture, const QFE::MATH::EulerTransform& uvTransform, bool isPerspective, float metallic, float smoothness) {
 
 	// メッシュのバッファが取れなかったら終了
@@ -202,9 +202,9 @@ void QFE::GRAPHIC::RenderCommandExecuter::DrawMesh3D(
 		viewProjection = currentOrthographicViewProjection_;
 	}
 
-	// 場所
+	// 照明と投影の両方に同じ合成済み行列を使う
 	ObjectTransformGpuData transformData{};
-	transformData.World = QFE::MATH::Matrix4x4::MakeAffineMatrix(transform);
+	transformData.World = world;
 	transformData.WVP = QFE::MATH::Matrix4x4::Multiply(transformData.World, viewProjection);
 	// マテリアル指定
 	MaterialGpuData materialData{};

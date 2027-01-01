@@ -4,6 +4,7 @@
 
 #include "player/PlayerSystems.h"
 #include "physics/PhysicsSystems.h"
+#include "camera/CameraSystems.h"
 
 namespace {
 
@@ -14,6 +15,7 @@ namespace {
 	{ "MenuScene.scene",   QFE::APPLICATION::SceneList::MenuScene },
 	{ "LoadScene.scene",   QFE::APPLICATION::SceneList::LoadScene },
 	{ "MainScene.scene",   QFE::APPLICATION::SceneList::MainScene },
+	{ "Player.scene", QFE::APPLICATION::SceneList::PlayerScene },
 	};
 
 	const uint32_t kScreenWidth = 1280;
@@ -25,6 +27,7 @@ namespace {
 	void UpdareSceneInstance(QFE::FRAMEWORK::IQuickForgeEngine& engine, QFE::SCENE::SceneInstanceHandle handle) {
 		QFE::APPLICATION::PlayerMoveUpdate(engine, handle);
 		QFE::APPLICATION::UpdateRigitBodyComponent(engine, handle);
+		QFE::APPLICATION::BlurryUpdate(engine, handle);
 	}
 }
 
@@ -33,6 +36,12 @@ void QFE::APPLICATION::GameSceneManager::SetUp(QFE::FRAMEWORK::IQuickForgeEngine
 	for (const auto& [sceneName, kind] : kSceneList) {
 		mainSceneMap_[kind] = QFE::FRAMEWORK::CreateScene(engine, sceneName);
 		drawContext_.sceneInstanceMap[sceneName] = mainSceneMap_[kind];
+	}
+	// ゲーム管理のシーンを優先し 追加の配置用アセットは更新対象に含めず共有する
+	if (auto* scenes = engine.GetSceneInterface()) {
+		for (const auto& entry : mainSceneMap_) {
+			drawContext_.RegisterSubScenes(*scenes, entry.second);
+		}
 	}
 
 	// 生成に失敗したハンドルを後続フレームで再利用しない

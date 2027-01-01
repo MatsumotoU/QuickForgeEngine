@@ -9,14 +9,16 @@
 #include <imgui_stdlib.h>
 
 namespace QFE::EDITOR {
+	struct ColorPalette;
+
 	/// @brief Archive のリフレクション情報から ImGui の編集UIを生成する
 	class ImGuiArchive final : public Archive {
 	public:
 		using Archive::Process;
 
 		/// @brief シーンの公開インターフェースから取得した編集対象と候補を借りる
-		ImGuiArchive(EntityManager& entities, uint32_t id, const InspectorOptions& options)
-			: entityManager_(&entities), entityId_(id), options_(options) {}
+		ImGuiArchive(EntityManager& entities, uint32_t id, const InspectorOptions& options, ColorPalette& palette)
+			: entityManager_(&entities), entityId_(id), options_(options), palette_(palette) {}
 		/// @brief 専用 UI を持つコンポーネントを優先して編集する
 		void DrawComponent(const std::string& name);
 		/// @brief 編集中のコンポーネント名を設定する
@@ -79,6 +81,7 @@ namespace QFE::EDITOR {
 		EntityManager* entityManager_;
 		uint32_t entityId_;
 		const InspectorOptions& options_;
+		ColorPalette& palette_;
 		std::string componentType_;
 	};
 }

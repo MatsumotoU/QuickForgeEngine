@@ -4,8 +4,10 @@
 #define NOMINMAX
 #endif
 #include "framework/application/IQuickForgeEngine.h"
+#include "framework/application/built-in/RenderingFramework.h"
 #include "window/GridPlacement.h"
 #include "inspector/InspectorOptions.h"
+#include "inspector/ColorPalette.h"
 #include <set>
 #include <deque>
 #include <map>
@@ -20,7 +22,7 @@ namespace QFE::EDITOR {
 		SceneDataEditor(FRAMEWORK::IQuickForgeEngine& engine, const std::filesystem::path& root);
 		/// @brief PreDraw と PostDraw の間で編集とプレビューを行う
 		void Draw();
-		/// @brief アセットの再登録は描画コマンドの記録前に行う
+		/// @brief アセット登録とプレビュー用バッファの確保を描画開始前に行う
 		void Update();
 
 	private:
@@ -95,6 +97,14 @@ namespace QFE::EDITOR {
 
 		FRAMEWORK::IQuickForgeEngine& engine_;
 		SCENE::SceneInstanceHandle scene_;
+		/// @brief 両ビューで共有し 編集対象の自己参照は同じハンドルに解決する
+		FRAMEWORK::SceneDrawContext previewContext_;
+		/// @brief 編集対象の切り替え後も以前のプレビュー用インスタンスを再利用する
+		std::unordered_map<std::string, SCENE::SceneInstanceHandle> previewInstances_;
+		bool refreshSceneReferences_ = true;
+		/// @brief シーンデータを変更せず 両ビューのテクスチャプレビューだけを切り替える
+		bool previewSceneTextures_ = true;
+		MoveToTopStack<SCENE::SceneInstanceHandle> previewOrder_;
 		View sceneView_{}, gameView_{};
 		MATH::CameraData camera_;
 		GridPlacement grid_;
@@ -126,6 +136,8 @@ namespace QFE::EDITOR {
 		std::string groupName_, entityFile_;
 		Path replacement_;
 		InspectorOptions options_;
+		/// @brief アセットの再走査で初期化される候補一覧から独立させる
+		ColorPalette palette_;
 		// 保存対象のフィールドだけを保持し GPU ハンドルなどを履歴に含めない
 		Snapshot data_;
 		/// @brief 未登録の型は編集対象から分離し 削除や取り消しの履歴には含める

@@ -29,7 +29,8 @@ qfe_add_test_suite(ModuleTests
     ../engine/physics/tests/PhysicsEngineSmokeTest.cpp
     EditorStartupTests.cpp
 )
-target_link_libraries(ModuleTests PRIVATE Scene ImGui PhysicsEngine GraphicEngine)
+target_sources(ModuleTests PRIVATE ../editor/inspector/ColorPalette.cpp)
+target_link_libraries(ModuleTests PRIVATE Scene ImGui PhysicsEngine GraphicEngine comdlg32 shell32)
 
 # エディタ起動の検証だけは exe の配置先をカレントディレクトリにする
 target_compile_definitions(ModuleTests PRIVATE QFE_EDITOR_WORKING_DIRECTORY=L"${QFE_WORKING_DIRECTORY}")

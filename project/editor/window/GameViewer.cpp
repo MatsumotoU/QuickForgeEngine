@@ -15,7 +15,8 @@ namespace QFE::EDITOR {
 		const auto size = ImGui::GetContentRegionAvail();
 		const float width = std::min(size.x, size.y * 16.f / 9.f);
 		if (width <= 0) return;
-		FRAMEWORK::DrawScene(&engine_, scene_, gameView_.color, gameView_.depth);
+		// 編集ビューと同じ参照先をメインカメラから描画する
+		FRAMEWORK::DrawScene(&engine_, scene_, gameView_.color, gameView_.depth, &previewContext_);
 		FRAMEWORK::DrawImGuiImage(engine_, gameView_.color, width, width * 9.f / 16.f);
 	}
 }

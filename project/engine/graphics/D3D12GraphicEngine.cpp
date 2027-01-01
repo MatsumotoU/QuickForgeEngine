@@ -419,7 +419,14 @@ void QFE::GRAPHIC::D3D12GraphicEngine::DrawMesh3D(
 	MeshHandle mesh, const QFE::MATH::EulerTransform& transform,
 	const QFE::MATH::Vector4& color, TextureHandle texture,
 	const QFE::MATH::EulerTransform& uvTransform, bool isPerspective, float metallic, float smoothness) {
-	renderCommandExecuter_->DrawMesh3D(mesh, transform, color, texture, uvTransform, isPerspective, metallic, smoothness);
+	// 単体モデルも合成済み行列と同じ描画経路を使う
+	DrawMesh3D(mesh, MATH::Matrix4x4::MakeAffineMatrix(transform), color, texture, uvTransform, isPerspective, metallic, smoothness);
+}
+
+void QFE::GRAPHIC::D3D12GraphicEngine::DrawMesh3D(
+	MeshHandle mesh, const MATH::Matrix4x4& world, const MATH::Vector4& color, TextureHandle texture,
+	const MATH::EulerTransform& uvTransform, bool isPerspective, float metallic, float smoothness) {
+	renderCommandExecuter_->DrawMesh3D(mesh, world, color, texture, uvTransform, isPerspective, metallic, smoothness);
 }
 
 void QFE::GRAPHIC::D3D12GraphicEngine::DrawSprite2D(

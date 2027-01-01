@@ -1,14 +1,23 @@
 #include "../editor/inspector/ColorPalette.h"
+#include <sstream>
 
 /// @brief 色見本の選択とパレットを開く操作を実際の ImGui 入力で確認する
 int ColorPaletteTests() {
+	// BOM と空行を許容し 途中で失敗した場合は直前の色と順序を維持する
+	QFE::EDITOR::ColorPalette palette;
+	std::istringstream sample("\xEF\xBB\xBF" "424649\r\n\n #c5E1CF ");
+	if (!palette.Read(sample) || palette.colors.size() != 2 || palette.colors[1].z != 207.f / 255.f) return 10;
+	for (const char* invalid : { "", " \r\n", "ffffff\n12G456", "#12345678" }) {
+		std::istringstream input(invalid);
+		if (palette.Read(input) || palette.colors.size() != 2 || palette.message.empty()) return 11;
+	}
 	ImGui::CreateContext();
 	auto& io = ImGui::GetIO();
 	io.IniFilename = nullptr;
 	io.DisplaySize = { 800, 600 };
 	io.Fonts->Build();
 	float color[] = { 0.f, 1.f, 0.f, 0.25f };
-	ImVec2 red, button, preview, hex;
+	ImVec2 red, button, preview, hex, imported;
 	const auto frame = [&](ImVec2 mouse, bool down) {
 		io.AddMousePosEvent(mouse.x, mouse.y);
 		io.AddMouseButtonEvent(0, down);
@@ -24,18 +33,25 @@ int ColorPaletteTests() {
 		const auto field = ImGui::GetCursorScreenPos();
 		preview = { field.x + side / 2, field.y + side / 2 };
 		button = { field.x + side + ImGui::GetStyle().ItemSpacing.x + 5, field.y + side / 2 };
-		QFE::EDITOR::DrawColorPalette("Start Color", color);
-		QFE::EDITOR::DrawColorPalette("End Color", color);
+		QFE::EDITOR::DrawColorPalette("Start Color", color, palette);
+		QFE::EDITOR::DrawColorPalette("End Color", color, palette);
 		// ポップアップの位置に依存せず同じ入力欄を操作する
 		const auto input = ImGui::GetCursorScreenPos();
 		hex = { input.x + 10, input.y + side / 2 };
 		QFE::EDITOR::DrawHexColorInput(color);
+		const auto pos = ImGui::GetCursorScreenPos();
+		imported = { pos.x + side / 2, pos.y + side / 2 };
+		QFE::EDITOR::DrawImportedSwatches(palette, color);
 		const bool open = ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup);
 		ImGui::End();
 		ImGui::Render();
 		return open;
 	};
 	frame({ 0, 0 }, false);
+	// 取り込んだ先頭色でも編集中の透明度を保つ
+	frame(imported, true);
+	frame(imported, false);
+	if (color[0] != 66.f / 255.f || color[1] != 70.f / 255.f || color[2] != 73.f / 255.f || color[3] != 0.25f) return 12;
 	frame(red, true);
 	frame(red, false);
 	if (color[0] != 1.f || color[1] != 0.f || color[2] != 0.f || color[3] != 0.25f) return 1;

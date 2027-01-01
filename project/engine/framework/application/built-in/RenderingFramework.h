@@ -21,6 +21,10 @@ namespace QFE::FRAMEWORK {
 		FramePool<GRAPHIC::DepthStencilHandle> depthPool;
 		std::unordered_map<SCENE::SceneInstanceHandle, GRAPHIC::TextureHandle> renderedTextures;
 
+		/// @brief 未登録の共有シーンを名前ごとに一度生成する
+		/// @param includeTextures エディタでテクスチャ用シーンも参照先から解決する
+		void RegisterSubScenes(SCENE::ISceneManager& scenes, SCENE::SceneInstanceHandle root, bool includeTextures = false);
+
 		/// @brief シーン登録と確保済みバッファを維持して前フレームの参照を破棄する
 		void ResetFrame() {
 			renderedTextures.clear();
@@ -29,28 +33,38 @@ namespace QFE::FRAMEWORK {
 		}
 	};
 
+	/// @brief 最終シーンを除く参照先を描画し 複数のビューから利用できるようにする
+	/// @param drawOrder BuildSceneDrawOrder で取得した最終シーンを含む描画順
+	/// @param finalTarget 読み書きの競合を避けるために除外する描画先
+	void DrawSceneTextures(IQuickForgeEngine& engine, SceneDrawContext& context,
+		MoveToTopStack<SCENE::SceneInstanceHandle> drawOrder,
+		GRAPHIC::RenderTargetHandle finalTarget = GRAPHIC::RenderTargetHandle::Invalid);
+
 	/// @brief 現在の描画先とカメラおよびライトを使ってモデルを描画する
 	void DrawModels(IQuickForgeEngine& engine, const EntityManager& entities, const SceneDrawContext* context = nullptr);
 	/// @brief 表示対象のスプライトを drawOrder の昇順で重ねる
 	void DrawSprites(IQuickForgeEngine& engine, const EntityManager& entities, const SceneDrawContext* context = nullptr);
 
-	/// @brief メインカメラと最後の平行光を設定し、モデルと空の上にスプライトを重ねる。
+	/// @brief メインカメラと最後の平行光を設定し モデルと空の上にスプライトを重ねる
+	/// @param context 既存の描画先と深度を維持したまま共有モデルを展開するための参照表
 	/// @details カメラと平行光は未指定なら維持する。環境反射は最後の SkyBoxComponent を使い、非表示・未指定なら解除する。
 	/// @param depth 奥行きを判定する場合は、描画先と同じサイズの深度バッファを渡す。
 	void DrawScene(
 		QFE::FRAMEWORK::IQuickForgeEngine* engine,
 		QFE::SCENE::SceneInstanceHandle targetScene,
 		QFE::GRAPHIC::RenderTargetHandle renderTarget = QFE::GRAPHIC::RenderTargetHandle::SwapChain,
-		QFE::GRAPHIC::DepthStencilHandle depth = QFE::GRAPHIC::DepthStencilHandle::Invalid);
+		QFE::GRAPHIC::DepthStencilHandle depth = QFE::GRAPHIC::DepthStencilHandle::Invalid,
+		const SceneDrawContext* context = nullptr);
 
-	/// @brief シーンのメインカメラを変更せず、指定した視点でモデルとスプライトを描画する。
+	/// @brief シーンのメインカメラを変更せず 指定した視点で共有モデルも描画する
 	/// @param camera シーンに登録せずに使用できるカメラの姿勢と投影条件。
 	void DrawScene(
 		IQuickForgeEngine* engine,
 		SCENE::SceneInstanceHandle targetScene,
 		const MATH::CameraData& camera,
 		GRAPHIC::RenderTargetHandle renderTarget = GRAPHIC::RenderTargetHandle::SwapChain,
-		GRAPHIC::DepthStencilHandle depth = GRAPHIC::DepthStencilHandle::Invalid);
+		GRAPHIC::DepthStencilHandle depth = GRAPHIC::DepthStencilHandle::Invalid,
+		const SceneDrawContext* context = nullptr);
 
 	/// @brief 依存するシーンを含めて描画する
 	/// @param context フレーム開始時に ResetFrame を呼んだ描画用リソース

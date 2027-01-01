@@ -72,6 +72,12 @@ namespace QFE::GRAPHIC {
 			const QFE::MATH::Vector4& color, TextureHandle texture, 
 			const QFE::MATH::EulerTransform& uvTransform, bool isPerspective = true,
 			float metallic = 0.0f, float smoothness = 0.0f) = 0;
+		/// @brief 親の回転と非一様スケールを合成した行列を分解せず描画する
+		virtual void DrawMesh3D(
+			MeshHandle mesh, const MATH::Matrix4x4& world,
+			const MATH::Vector4& color, TextureHandle texture,
+			const MATH::EulerTransform& uvTransform, bool isPerspective,
+			float metallic, float smoothness) = 0;
 		/// @brief BuiltInシェーダーでスプライトを表示します,カメラと描画先の設定をしてください
 		virtual void DrawSprite2D(
 			TextureHandle texture, const QFE::MATH::EulerTransform& transform,

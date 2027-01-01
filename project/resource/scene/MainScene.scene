@@ -2,11 +2,15 @@
     "entities": [
         {
             "components": {
+                "BlurryComponent": {
+                    "power": 0.0010000000474974513,
+                    "speed": 0.699999988079071
+                },
                 "CameraComponent": {
                     "aspectRatio_": 1.7777777910232544,
                     "bottom_": 0.0,
                     "farZ_": 1000.0,
-                    "fovY_": 0.6000000238418579,
+                    "fovY_": 0.30000001192092896,
                     "isMainCamera": true,
                     "left_": 0.0,
                     "nearZ_": 0.10000000149011612,
@@ -41,8 +45,8 @@
                 "TransformComponent": {
                     "transform": {
                         "rotate": {
-                            "x": 0.20000000298023224,
-                            "y": -0.0,
+                            "x": 0.6000000238418579,
+                            "y": -0.699999988079071,
                             "z": 0.0
                         },
                         "scale": {
@@ -51,9 +55,9 @@
                             "z": 1.0
                         },
                         "translate": {
-                            "x": 0.0,
-                            "y": 5.171000003814697,
-                            "z": -16.56999969482422
+                            "x": 0.10000000149011612,
+                            "y": 5.9710001945495605,
+                            "z": -7.769999980926514
                         }
                     }
                 }
@@ -149,18 +153,18 @@
                     "transform": {
                         "rotate": {
                             "x": 0.0,
-                            "y": 0.0,
+                            "y": -3.1500000953674316,
                             "z": 0.0
                         },
                         "scale": {
-                            "x": 1.0,
+                            "x": 1.2000000476837158,
                             "y": 1.0,
                             "z": 1.0
                         },
                         "translate": {
                             "x": 0.0,
                             "y": 0.0,
-                            "z": 0.0
+                            "z": 0.6000000238418579
                         }
                     }
                 }
@@ -216,7 +220,7 @@
                     "transform": {
                         "rotate": {
                             "x": 0.0,
-                            "y": 0.0,
+                            "y": 3.1500000953674316,
                             "z": 0.0
                         },
                         "scale": {
@@ -283,7 +287,7 @@
                     "transform": {
                         "rotate": {
                             "x": 0.0,
-                            "y": 0.0,
+                            "y": 3.1500000953674316,
                             "z": 0.0
                         },
                         "scale": {
@@ -346,8 +350,8 @@
                     "sceneName": "GameScene.scene"
                 },
                 "ShaderComponent": {
-                    "castShadow": true,
-                    "receiveShadow": true
+                    "castShadow": false,
+                    "receiveShadow": false
                 },
                 "TransformComponent": {
                     "transform": {
@@ -420,7 +424,7 @@
                     "transform": {
                         "rotate": {
                             "x": -3.141592025756836,
-                            "y": 1.0415928363800049,
+                            "y": -1.0411853790283203,
                             "z": -3.141592025756836
                         },
                         "scale": {
@@ -429,14 +433,416 @@
                             "z": 0.800000011920929
                         },
                         "translate": {
-                            "x": -5.492367744445801,
+                            "x": -7.746767044067383,
                             "y": 0.0,
-                            "z": 2.0374972820281982
+                            "z": 1.937000036239624
                         }
                     }
                 }
             },
             "id": 6
+        },
+        {
+            "components": {
+                "MaterialComponent": {
+                    "albedoColor": {
+                        "w": 1.0,
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "metallic": 0.0,
+                    "smoothness": 0.5,
+                    "uvTransform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        }
+                    }
+                },
+                "ModelRenderComponent": {
+                    "modelName": "SpeakerRight.obj",
+                    "textureName": "speaker.png"
+                },
+                "ObjectInfoComponent": {
+                    "hierarchyGroup": "",
+                    "name": "SpeakerLeft.obj",
+                    "tags": [
+                        "Default"
+                    ],
+                    "uuid": "d2edc6c6-7813-4203-a751-65eb598f61b3"
+                },
+                "ShaderComponent": {
+                    "castShadow": true,
+                    "receiveShadow": true
+                },
+                "TransformComponent": {
+                    "transform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.20000000298023224,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 5.310999870300293,
+                            "y": 1.629572868347168,
+                            "z": 2.4000000953674316
+                        }
+                    }
+                }
+            },
+            "id": 7
+        },
+        {
+            "components": {
+                "MaterialComponent": {
+                    "albedoColor": {
+                        "w": 1.0,
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "metallic": 0.0,
+                    "smoothness": 0.5,
+                    "uvTransform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        }
+                    }
+                },
+                "ModelRenderComponent": {
+                    "modelName": "SpeakerLeft.obj",
+                    "textureName": "speaker_l.png"
+                },
+                "ObjectInfoComponent": {
+                    "hierarchyGroup": "",
+                    "name": "SpeakerRight.obj",
+                    "tags": [
+                        "Default"
+                    ],
+                    "uuid": "b93805eb-c1cc-4de5-9c2b-627302093e50"
+                },
+                "ShaderComponent": {
+                    "castShadow": true,
+                    "receiveShadow": true
+                },
+                "TransformComponent": {
+                    "transform": {
+                        "rotate": {
+                            "x": -3.141592502593994,
+                            "y": 3.4579999446868896,
+                            "z": -3.141592502593994
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": -4.770999908447266,
+                            "y": 1.724824070930481,
+                            "z": 2.1630001068115234
+                        }
+                    }
+                }
+            },
+            "id": 8
+        },
+        {
+            "components": {
+                "MaterialComponent": {
+                    "albedoColor": {
+                        "w": 1.0,
+                        "x": 0.24313725531101227,
+                        "y": 0.3764705955982208,
+                        "z": 0.364705890417099
+                    },
+                    "metallic": 0.0,
+                    "smoothness": 0.5,
+                    "uvTransform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        }
+                    }
+                },
+                "ModelRenderComponent": {
+                    "modelName": "Primitive/PlaneHorizontal",
+                    "textureName": ""
+                },
+                "ObjectInfoComponent": {
+                    "hierarchyGroup": "",
+                    "name": "Yuka",
+                    "tags": [
+                        "Default"
+                    ],
+                    "uuid": "94edab75-25c8-4212-aea7-173e305a7d8f"
+                },
+                "ShaderComponent": {
+                    "castShadow": true,
+                    "receiveShadow": true
+                },
+                "TransformComponent": {
+                    "transform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": -0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 74.0,
+                            "y": 1.0,
+                            "z": 55.5
+                        },
+                        "translate": {
+                            "x": 0.0,
+                            "y": -9.907951354980469,
+                            "z": 0.0
+                        }
+                    }
+                }
+            },
+            "id": 9
+        },
+        {
+            "components": {
+                "MaterialComponent": {
+                    "albedoColor": {
+                        "w": 1.0,
+                        "x": 0.7764706015586853,
+                        "y": 0.5176470875740051,
+                        "z": 0.32549020648002625
+                    },
+                    "metallic": 0.0,
+                    "smoothness": 0.5,
+                    "uvTransform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        }
+                    }
+                },
+                "ModelRenderComponent": {
+                    "modelName": "Primitive/Box",
+                    "textureName": ""
+                },
+                "ObjectInfoComponent": {
+                    "hierarchyGroup": "",
+                    "name": "Box",
+                    "tags": [
+                        "Default"
+                    ],
+                    "uuid": "35238821-9796-4549-800b-f733895b2f11"
+                },
+                "ShaderComponent": {
+                    "castShadow": true,
+                    "receiveShadow": true
+                },
+                "TransformComponent": {
+                    "transform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": -0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 51.70000076293945,
+                            "y": 3.4000000953674316,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 0.0,
+                            "y": -8.302242279052734,
+                            "z": 8.320059776306152
+                        }
+                    }
+                }
+            },
+            "id": 10
+        },
+        {
+            "components": {
+                "MaterialComponent": {
+                    "albedoColor": {
+                        "w": 1.0,
+                        "x": 0.6470588445663452,
+                        "y": 0.7490196228027344,
+                        "z": 0.5254902243614197
+                    },
+                    "metallic": 0.0,
+                    "smoothness": 0.5,
+                    "uvTransform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        }
+                    }
+                },
+                "ModelRenderComponent": {
+                    "modelName": "Primitive/Plane",
+                    "textureName": ""
+                },
+                "ObjectInfoComponent": {
+                    "hierarchyGroup": "",
+                    "name": "Plane",
+                    "tags": [
+                        "Default"
+                    ],
+                    "uuid": "a779c8fb-a244-4868-8bd9-7e3b0092f0df"
+                },
+                "ShaderComponent": {
+                    "castShadow": true,
+                    "receiveShadow": true
+                },
+                "TransformComponent": {
+                    "transform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": -0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 58.599998474121094,
+                            "y": 31.299999237060547,
+                            "z": 3.9000000953674316
+                        },
+                        "translate": {
+                            "x": 0.0,
+                            "y": 7.599999904632568,
+                            "z": 8.4399995803833
+                        }
+                    }
+                }
+            },
+            "id": 11
+        },
+        {
+            "components": {
+                "MaterialComponent": {
+                    "albedoColor": {
+                        "w": 1.0,
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "metallic": 0.0,
+                    "smoothness": 0.5,
+                    "uvTransform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        }
+                    }
+                },
+                "ModelRenderComponent": {
+                    "modelName": "Flopy.obj",
+                    "textureName": "Flopy.001.png"
+                },
+                "ObjectInfoComponent": {
+                    "hierarchyGroup": "",
+                    "name": "Flopy.obj",
+                    "tags": [
+                        "Default"
+                    ],
+                    "uuid": "8f8cc49a-8539-4ab6-bef1-97d95a838727"
+                },
+                "ShaderComponent": {
+                    "castShadow": true,
+                    "receiveShadow": true
+                },
+                "TransformComponent": {
+                    "transform": {
+                        "rotate": {
+                            "x": 0.0,
+                            "y": 2.5999999046325684,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0,
+                            "z": 1.0
+                        },
+                        "translate": {
+                            "x": -5.474460124969482,
+                            "y": 0.0,
+                            "z": -1.2556724548339844
+                        }
+                    }
+                }
+            },
+            "id": 12
         }
     ]
 }

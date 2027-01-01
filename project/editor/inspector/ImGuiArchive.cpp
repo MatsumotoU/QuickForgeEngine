@@ -808,8 +808,8 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, uint32_t& value
 }
 
 void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, std::string& value) {
-	if (componentType_ == "SceneRenderingComponent" && name == "sceneName") {
-		// 描画先の参照にはシーンキャッシュのファイル名を保存する
+	if (name == "sceneName" && (componentType_ == "SceneRenderingComponent" || componentType_ == "SubSceneComponent")) {
+		// 描画方式にかかわらず読み込み済みシーンのファイル名で参照する
 		DrawResourceCombo(MakeLabel(name), value, options_.loadedSceneNames, "Unfilled");
 		return;
 	}
@@ -995,7 +995,7 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, MATH::Vector3& 
 
 void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, MATH::Vector4& value) {
 	if (IsColorField(name)) {
-		DrawColorPalette(MakeLabel(name).c_str(), &value.x);
+		DrawColorPalette(MakeLabel(name).c_str(), &value.x, palette_);
 	} else {
 		ImGui::DragFloat4(MakeLabel(name).c_str(), &value.x, kDragSpeed);
 	}

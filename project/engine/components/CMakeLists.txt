@@ -38,6 +38,7 @@ add_library(Components INTERFACE
     "SplineMoveToPointComponent.h"
     "SplineMovementComponent.h"
     "SpriteRenderComponent.h"
+    "SubSceneComponent.h"
     "TransformComponent.h"
     "TransformHierarchy.h"
     "VertexComponent.h"

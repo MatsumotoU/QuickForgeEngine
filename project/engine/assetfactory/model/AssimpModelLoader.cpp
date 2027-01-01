@@ -465,10 +465,12 @@ bool AssimpModelLoader::LoadModelData(const std::filesystem::path& filePath, Mod
 	const bool isGlb = extension == ".glb";
 	const aiScene* scene = importer->ReadFile(
 		Utf8Name(filePath),
-		isGlb
-			? (aiProcess_Triangulate | aiProcess_GenNormals |
-				aiProcess_MakeLeftHanded | aiProcess_FlipWindingOrder)
-			: (aiProcess_Triangulate | aiProcess_FlipUVs | aiProcess_GenNormals));
+		aiProcess_Triangulate |
+		aiProcess_GenNormals |
+		aiProcess_MakeLeftHanded |
+		aiProcess_FlipWindingOrder |
+		(isGlb ? 0u : aiProcess_FlipUVs)
+	);
 	if (!scene || !scene->HasMeshes()) {
 		QFE_LOG(std::format("Failed to load model: {}", Utf8Name(filePath)));
 		return false;

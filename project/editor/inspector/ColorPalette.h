@@ -1,7 +1,10 @@
 #pragma once
 #include <imgui.h>
 #include <charconv>
+#include <istream>
+#include <string>
 #include <string_view>
+#include <vector>
 
 namespace QFE::EDITOR {
 	/// @brief HEX 全体を検証してから反映し RGB のみなら現在の透明度を維持する
@@ -18,6 +21,47 @@ namespace QFE::EDITOR {
 		}
 		return true;
 	}
+
+	/// @brief シーンやアセット一覧の再読み込みをまたいで全ての色欄で共有する色見本
+	struct ColorPalette {
+		std::vector<ImVec4> colors;
+		std::string message;
+
+		/// @brief RGB を1行ずつ読み取り 全行が正しい場合だけ現在の色見本を置き換える
+		bool Read(std::istream& input) {
+			std::vector<ImVec4> next;
+			std::string line;
+			size_t number = 0;
+			while (std::getline(input, line)) {
+				++number;
+				std::string_view hex(line);
+				if (number == 1 && hex.starts_with("\xEF\xBB\xBF")) hex.remove_prefix(3);
+				const auto first = hex.find_first_not_of(" \t\r");
+				if (first == std::string_view::npos) continue;
+				hex = hex.substr(first, hex.find_last_not_of(" \t\r") - first + 1);
+				float rgb[4] = { 0, 0, 0, 1 };
+				if (hex.size() != (hex.starts_with('#') ? 7u : 6u) || !ApplyHexColor(hex, rgb)) {
+					message = "Invalid RGB at line " + std::to_string(number);
+					return false;
+				}
+				next.emplace_back(rgb[0], rgb[1], rgb[2], 1.f);
+			}
+			if (input.bad() || !input.eof() || next.empty()) {
+				message = next.empty() && input.eof() ? "Empty palette" : "Cannot read palette";
+				return false;
+			}
+			colors.swap(next);
+			message.clear();
+			return true;
+		}
+
+		/// @brief 前回取り込んだ色を元ファイルに依存せず復元する
+		void Restore();
+		/// @brief Windows のファイル選択で取り込んだ色をユーザー別に保存する
+		void Import();
+		/// @brief エディタが保存した色だけを削除する
+		void Clear();
+	};
 
 	/// @brief 入力途中の桁を色として扱わず確定時にだけ読み込む
 	inline void DrawHexColorInput(float rgba[4]) {
@@ -61,8 +105,26 @@ namespace QFE::EDITOR {
 		}
 	}
 
+	/// @brief ファイルの並びを維持し 既存の透明度を変えずに色を適用する
+	inline void DrawImportedSwatches(const ColorPalette& palette, float rgba[4]) {
+		const float side = ImGui::GetFrameHeight();
+		ImGui::PushID("Imported");
+		for (size_t i = 0; i < palette.colors.size(); ++i) {
+			if (i % 8) ImGui::SameLine(0.f, ImGui::GetStyle().ItemInnerSpacing.x);
+			const auto& sample = palette.colors[i];
+			ImGui::PushID(static_cast<int>(i));
+			if (ImGui::ColorButton("##swatch", sample, ImGuiColorEditFlags_NoAlpha, { side, side })) {
+				rgba[0] = sample.x;
+				rgba[1] = sample.y;
+				rgba[2] = sample.z;
+			}
+			ImGui::PopID();
+		}
+		ImGui::PopID();
+	}
+
 	/// @brief 色見本とボタンから同じパレットを開き数値入力も残す
-	inline void DrawColorPalette(const char* label, float rgba[4]) {
+	inline void DrawColorPalette(const char* label, float rgba[4], ColorPalette& palette) {
 		ImGui::PushID(label);
 		const bool preview = ImGui::ColorButton("##preview", { rgba[0], rgba[1], rgba[2], rgba[3] },
 			ImGuiColorEditFlags_AlphaPreviewHalf);
@@ -75,6 +137,21 @@ namespace QFE::EDITOR {
 			const float width = 8.f * ImGui::GetFrameHeight() + 7.f * ImGui::GetStyle().ItemInnerSpacing.x;
 			ImGui::SetNextItemWidth(width - ImGui::CalcTextSize("HEX").x - ImGui::GetStyle().ItemInnerSpacing.x);
 			DrawHexColorInput(rgba);
+			if (ImGui::Button("Load .hex...")) palette.Import();
+			if (!palette.colors.empty()) {
+				ImGui::SameLine();
+				if (ImGui::Button("Clear")) palette.Clear();
+			}
+			if (!palette.message.empty()) ImGui::TextUnformatted(palette.message.c_str());
+			if (!palette.colors.empty()) {
+				// 大きなパレットでも標準色とピッカーを画面内に残す
+				if (palette.colors.size() > 32) {
+					if (ImGui::BeginChild("Samples", { width + ImGui::GetStyle().ScrollbarSize,
+						4.f * ImGui::GetFrameHeightWithSpacing() })) DrawImportedSwatches(palette, rgba);
+					ImGui::EndChild();
+				} else DrawImportedSwatches(palette, rgba);
+				ImGui::Separator();
+			}
 			DrawColorSwatches(rgba);
 			ImGui::Separator();
 			// 標準の HEX 欄と二重に表示せず RGB と HSV の調整は残す

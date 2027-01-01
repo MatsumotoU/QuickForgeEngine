@@ -1,6 +1,7 @@
 #include "MechaDungeonComponentRegister.h"
 #include "Player/PlayerMovementComponent.h"
 #include "physics/RigitBodyComponent.h"
+#include "camera/BlurryComponent.h"
 
 const std::function<bool(QFE::StaticComponentRegistry&)> QFE::APPLICATION::CreateRegistFunction() {
 	std::function<bool(QFE::StaticComponentRegistry&)> result;
@@ -9,7 +10,8 @@ const std::function<bool(QFE::StaticComponentRegistry&)> QFE::APPLICATION::Creat
 		// エディタとゲームで同じ型を復元できるように登録を共有する
 		return
 			regist.Regist<PlayerMovementComponent>() &&
-			regist.Regist<RigitBodyComponent>();
+			regist.Regist<RigitBodyComponent>() &&
+			regist.Regist<BlurryComponent>();
 		};
 	return result;
 }
