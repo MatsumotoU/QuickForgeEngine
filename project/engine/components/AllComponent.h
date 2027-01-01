@@ -30,6 +30,7 @@
 #include "BGMComponent.h"
 #include "SEComponent.h"
 #include "SceneChangeComponent.h"
+#include "SceneRenderingComponent.h"
 #include "SceneSpawnComponent.h"
 #include "SceneEntitySpawnerComponent.h"
 #include "SceneControlComponent.h"

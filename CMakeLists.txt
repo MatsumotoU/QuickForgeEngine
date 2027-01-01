@@ -76,6 +76,12 @@ set(sdk_bin "${sdk_root}/bin/${CMAKE_VS_WINDOWS_TARGET_PLATFORM_VERSION}")
 add_subdirectory(project/externals/assimp)
 add_subdirectory(project/externals/imgui)
 add_subdirectory(project/externals/DirectXTex)
+add_subdirectory(project/externals/magic_enum SYSTEM)
+
+# ヘッダー専用の上流ターゲットを VS でも参照できるようにする
+file(GLOB magic_enum_headers CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/project/externals/magic_enum/include/magic_enum/*.hpp")
+target_sources(magic_enum PRIVATE ${magic_enum_headers})
 
 # エンジン側は従来の Win32 ワイド文字 API を選び 警告をエラーとして扱う
 if(MSVC)
@@ -131,10 +137,9 @@ set_target_properties(Sandbox SceneDataEditor MechaDungeon PROPERTIES
 # Tests
 #========================================
 add_subdirectory(project/tests)
-add_subdirectory(project/engine/physics/tests)
 
 # VS のソリューション表示を既存の層に揃え 初回の F5 では Sandbox を起動する
-set_target_properties(Assimp DirectXTex ImGui PROPERTIES FOLDER "External")
+set_target_properties(Assimp DirectXTex ImGui magic_enum PROPERTIES FOLDER "External")
 set_target_properties(EngineCore EngineResources Components PROPERTIES FOLDER "00_System")
 set_target_properties(WindowingSystem GraphicEngine GUIEngine Input PhysicsEngine
     EngineAssetsFactory Scene Audio Network Animation PROPERTIES FOLDER "01_Modulars")

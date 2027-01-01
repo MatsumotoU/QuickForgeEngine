@@ -11,8 +11,13 @@ namespace {
 	const std::string kComponentsKey = "components";
 }
 
-void QFE::SCENE::SceneObject::Reset() {
+void QFE::SCENE::SceneObject::Clear() {
 	entityManager_.ResetEntity();
+}
+
+void QFE::SCENE::SceneObject::Reset() {
+	Clear();
+	Deserialize(loadedData_);
 }
 
 QFE::SCENE::SceneObject::SceneObject(
@@ -40,6 +45,7 @@ bool QFE::SCENE::SceneObject::Deserialize(const nlohmann::json& sceneJson) {
 				entityManager_.DeserializeEntityComponents(id, entity);
 			}
 		}
+		loadedData_ = sceneJson;
 		return true;
 	}
 	catch (const nlohmann::json::exception&) {

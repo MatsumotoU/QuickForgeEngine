@@ -9,6 +9,8 @@ namespace QFE::EDITOR {
 	struct InspectorOptions {
 		std::filesystem::path directory;
 		std::vector<std::string> actions, tags, groups, models, images, skies, entities, scenes, clips;
+		/// @brief 相対パスで扱う scenes と区別するための読み込み済みシーン名
+		std::vector<std::string> loadedSceneNames;
 		std::map<std::string, std::vector<std::string>> modelClips;
 	};
 

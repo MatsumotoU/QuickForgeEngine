@@ -1,7 +1,7 @@
 #include "../editor/inspector/ColorPalette.h"
 
 /// @brief 色見本の選択とパレットを開く操作を実際の ImGui 入力で確認する
-int main() {
+int ColorPaletteTests() {
 	ImGui::CreateContext();
 	auto& io = ImGui::GetIO();
 	io.IniFilename = nullptr;

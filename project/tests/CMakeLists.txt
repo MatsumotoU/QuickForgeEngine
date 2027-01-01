@@ -1,37 +1,43 @@
-# EngineCoreのビット操作を検証するコンソールアプリ
-add_executable(MyBitTests "MyBitTests.cpp")
-target_link_libraries(MyBitTests PRIVATE EngineCore)
-set_property(TARGET MyBitTests PROPERTY FOLDER "Tests")
-add_test(NAME MyBitTests COMMAND MyBitTests)
+# 各 cpp にファイル名と同じ名前の int 関数を定義する
+# 実行ファイルを共有しつつ CTest ではテストごとにプロセスを分ける
+function(qfe_add_test_suite target)
+    set(declarations "")
+    set(entries "")
+    set(driver "${CMAKE_CURRENT_BINARY_DIR}/${target}Main.cpp")
+    add_executable(${target} "${driver}" ${ARGN})
+    set_target_properties(${target} PROPERTIES FOLDER "Tests")
+    foreach(source IN LISTS ARGN)
+        get_filename_component(name "${source}" NAME_WE)
+        string(APPEND declarations "/// @brief ${name} の終了コードを返す\nint ${name}();\n")
+        string(APPEND entries "        {\"${name}\", &${name}},\n")
+        add_test(NAME ${name} COMMAND ${target} ${name})
+        set_tests_properties(${name} PROPERTIES LABELS ${target})
+    endforeach()
+    configure_file(TestMain.cpp.in "${driver}" @ONLY)
+endfunction()
 
-# 描画環境を起動せずにエディタのシーン復元と再保存を検証する
-add_executable(SceneFileDataTests "SceneFileDataTests.cpp")
-target_link_libraries(SceneFileDataTests PRIVATE Scene)
-set_property(TARGET SceneFileDataTests PROPERTY FOLDER "Tests")
-add_test(NAME SceneFileDataTests COMMAND SceneFileDataTests)
+qfe_add_test_suite(CoreTests
+    MyBitTests.cpp
+    MyContainerTests.cpp
+)
+target_link_libraries(CoreTests PRIVATE EngineCore)
 
-# GPU を使わず ImGui の描画頂点から当たり判定の表示範囲を検証する
-add_executable(SceneLinesTests "SceneLinesTests.cpp")
-target_link_libraries(SceneLinesTests PRIVATE EngineCore ImGui)
-set_property(TARGET SceneLinesTests PROPERTY FOLDER "Tests")
-add_test(NAME SceneLinesTests COMMAND SceneLinesTests)
+qfe_add_test_suite(ModuleTests
+    SceneFileDataTests.cpp
+    SceneLinesTests.cpp
+    ColorPaletteTests.cpp
+    ../engine/physics/tests/PhysicsEngineSmokeTest.cpp
+    EditorStartupTests.cpp
+)
+target_link_libraries(ModuleTests PRIVATE Scene ImGui PhysicsEngine GraphicEngine)
 
-# GPU なしで色見本のクリックと透明度の維持を検証する
-add_executable(ColorPaletteTests "ColorPaletteTests.cpp")
-target_link_libraries(ColorPaletteTests PRIVATE ImGui)
-set_property(TARGET ColorPaletteTests PROPERTY FOLDER "Tests")
-add_test(NAME ColorPaletteTests COMMAND ColorPaletteTests)
-
-# F5 で exe の配置先から起動した場合を GPU なしで再現する
-add_executable(EditorStartupTests "EditorStartupTests.cpp")
-target_link_libraries(EditorStartupTests PRIVATE GraphicEngine)
-target_compile_definitions(EditorStartupTests PRIVATE QFE_EDITOR_WORKING_DIRECTORY=L"${QFE_WORKING_DIRECTORY}")
-set_property(TARGET EditorStartupTests PROPERTY FOLDER "Tests")
-add_custom_command(TARGET EditorStartupTests POST_BUILD
+# エディタ起動の検証だけは exe の配置先をカレントディレクトリにする
+target_compile_definitions(ModuleTests PRIVATE QFE_EDITOR_WORKING_DIRECTORY=L"${QFE_WORKING_DIRECTORY}")
+set_tests_properties(EditorStartupTests PROPERTIES WORKING_DIRECTORY "$<TARGET_FILE_DIR:ModuleTests>")
+add_custom_command(TARGET ModuleTests POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different
         "${sdk_bin}/${CMAKE_VS_PLATFORM_NAME}/dxcompiler.dll"
         "${sdk_bin}/${CMAKE_VS_PLATFORM_NAME}/dxil.dll"
-        "$<TARGET_FILE_DIR:EditorStartupTests>"
+        "$<TARGET_FILE_DIR:ModuleTests>"
     VERBATIM
 )
-add_test(NAME EditorStartupTests COMMAND EditorStartupTests WORKING_DIRECTORY "$<TARGET_FILE_DIR:EditorStartupTests>")

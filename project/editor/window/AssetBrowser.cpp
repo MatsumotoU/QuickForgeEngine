@@ -84,7 +84,12 @@ namespace QFE::EDITOR {
 			const auto ext = Extension(path);
 			const auto key = Utf8(path.filename());
 			// プロジェクトの階層に依存せず 画像の用途だけはローダーの登録結果で区別する
-			if (ext == ".scene") assetGroups_["Scenes"].push_back(path);
+			if (ext == ".scene") {
+				assetGroups_["Scenes"].push_back(path);
+				// 未ロードのファイルはブラウザにだけ表示し 描画対象から除く
+				if (engine_.GetSceneData(path.filename().string()) != SCENE::SceneDataHandle::Invalid)
+					options_.loadedSceneNames.push_back(key);
+			}
 			else if (ext == ".entity") assetGroups_["Entities"].push_back(path);
 			else if (ext == ".obj" || ext == ".glb") assetGroups_["Models"].push_back(path);
 			else if (ext == ".anim") assetGroups_["Animations"].push_back(path);
@@ -105,6 +110,10 @@ namespace QFE::EDITOR {
 			if (ext == ".scene") options_.scenes.push_back(Utf8(*relative.begin() == "scenes" ? relative.lexically_relative("scenes") : relative));
 			if (ext == ".anim") options_.clips.push_back(Utf8(path.stem()));
 		}
+		// キャッシュは同名ファイルを同じシーンとして扱う
+		auto& names = options_.loadedSceneNames;
+		std::sort(names.begin(), names.end());
+		names.erase(std::unique(names.begin(), names.end()), names.end());
 		if (std::find(brushes_.begin(), brushes_.end(), brush_) == brushes_.end())
 			brush_ = brushes_.empty() ? Path{} : brushes_.front();
 		if (!std::binary_search(assets_.begin(), assets_.end(), selectedAsset_)) selectedAsset_ = brush_;

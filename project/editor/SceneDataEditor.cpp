@@ -51,7 +51,8 @@ namespace QFE::EDITOR {
 	}
 
 	void SceneDataEditor::Restore(const Snapshot& data) {
-		engine_.GetSceneInterface()->ResetSceneInstance(scene_);
+		// 履歴の ID を再利用するため 読み込み時のエンティティを復元せずに空にする
+		engine_.GetSceneInterface()->ClearSceneInstance(scene_);
 		auto& entities = Entities();
 		for (const auto& [id, components] : data) {
 			if (!entities.ForceCreateEntity(id)) throw std::runtime_error("Invalid entity ID");
@@ -85,7 +86,7 @@ namespace QFE::EDITOR {
 	void SceneDataEditor::Open(const Path& path) {
 		auto& scenes = *engine_.GetSceneInterface();
 		auto handle = SCENE::SceneDataHandle::Invalid;
-		// ResetSceneInstance は成否を返さないため 正常な空シーンと復元失敗を区別する
+		// ReloadSceneInstance は成否を返さないため 正常な空シーンと復元失敗を区別する
 		SceneFileData file;
 		if (!path.empty()) {
 			std::ifstream stream(path);
@@ -95,8 +96,8 @@ namespace QFE::EDITOR {
 		}
 		Snapshot next;
 		try {
-			if (path.empty()) scenes.ResetSceneInstance(scene_);
-			else scenes.ResetSceneInstance(scene_, handle);
+			if (path.empty()) scenes.ClearSceneInstance(scene_);
+			else scenes.ReloadSceneInstance(scene_, handle);
 
 			// 既定値を含む復元結果を履歴の起点にする
 			auto& entities = Entities();

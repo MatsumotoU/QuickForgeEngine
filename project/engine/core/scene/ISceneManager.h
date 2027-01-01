@@ -30,9 +30,11 @@ namespace QFE::SCENE {
 
 		// * シーンインスタンスに対する操作 * //
 		/// @brief あるシーンインスタンスを空のシーンにします
+		virtual void ClearSceneInstance(SceneInstanceHandle instanceHandle) = 0;
+		/// @brief あるシーンインスタンスをリセットします
 		virtual void ResetSceneInstance(SceneInstanceHandle instanceHandle) = 0;
 		/// @brief あるシーンインスタンスをあるデータで初期化します.データが不正の場合、空のシーンになる
-		virtual void ResetSceneInstance(SceneInstanceHandle instanceHandle, SceneDataHandle dataHandle) = 0;
+		virtual void ReloadSceneInstance(SceneInstanceHandle instanceHandle, SceneDataHandle dataHandle) = 0;
 		/// @brief 無効なハンドルの場合はファイルに触れない.
 		virtual void SaveScene(SceneInstanceHandle instanceHandle, const std::filesystem::path& path) = 0;
 		/// @brief 所有権はマネージャーに残る.未登録の値には nullptr を返す.

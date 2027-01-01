@@ -4,20 +4,41 @@
 #include "components/DirectionalLightComponent.h"
 #include "components/MaterialComponent.h"
 #include "components/ModelRenderComponent.h"
+#include "components/SceneRenderingComponent.h"
 #include "components/SkyBoxComponent.h"
 #include "components/SpriteRenderComponent.h"
 #include "components/TransformComponent.h"
 #include <algorithm>
 #include <cmath>
+#include <unordered_set>
 #include <vector>
 
 namespace {
+	/// @brief 同じエンティティの参照先が描画済みなら通常の画像より優先する
+	QFE::GRAPHIC::TextureHandle ResolveTexture(QFE::FRAMEWORK::IQuickForgeEngine& engine,
+		const QFE::EntityManager& entities, uint32_t id, const std::string& imageName,
+		const QFE::FRAMEWORK::SceneDrawContext* context) {
+		if (context) {
+			const auto* rendering = entities.GetComponentPtr<QFE::SCENE::SceneRenderingComponent>(id);
+			if (rendering && !rendering->sceneName.empty()) {
+				const auto scene = context->sceneInstanceMap.find(rendering->sceneName);
+				if (scene != context->sceneInstanceMap.end()) {
+					const auto texture = context->renderedTextures.find(scene->second);
+					if (texture != context->renderedTextures.end()) return texture->second;
+				}
+			}
+		}
+		return engine.GetImage(imageName);
+	}
+
+	/// @brief 依存先の探索を繰り返さずに単一シーンを描画する
 	void DrawSceneInternal(
 		QFE::FRAMEWORK::IQuickForgeEngine* engine,
 		QFE::SCENE::SceneInstanceHandle targetScene,
 		const QFE::MATH::CameraData* camera,
 		QFE::GRAPHIC::RenderTargetHandle renderTarget,
-		QFE::GRAPHIC::DepthStencilHandle depth) {
+		QFE::GRAPHIC::DepthStencilHandle depth,
+		const QFE::FRAMEWORK::SceneDrawContext* context = nullptr) {
 
 		// エンジンが存在しないか、描画対象が無い場合終了
 		if (!engine || renderTarget == QFE::GRAPHIC::RenderTargetHandle::Invalid) {
@@ -85,13 +106,39 @@ namespace {
 		if (depth == QFE::GRAPHIC::DepthStencilHandle::Invalid) {
 			graphics->DrawSkyBox();
 		}
-		DrawModels(*engine, *entities);
+		DrawModels(*engine, *entities, context);
 		if (depth != QFE::GRAPHIC::DepthStencilHandle::Invalid) {
 			graphics->DrawSkyBox();
 		}
 		// スプライトは深度を書き込まないため、空の後に合成する。
-		DrawSprites(*engine, *entities);
+		DrawSprites(*engine, *entities, context);
 	}
+}
+
+QFE::MoveToTopStack<QFE::SCENE::SceneInstanceHandle> QFE::FRAMEWORK::BuildSceneDrawOrder(
+	IQuickForgeEngine& engine, SCENE::SceneInstanceHandle finalDrawSceneHandle,
+	const std::unordered_map<std::string, SCENE::SceneInstanceHandle>& sceneInstanceMap) {
+	MoveToTopStack<SCENE::SceneInstanceHandle> result;
+	auto* scenes = engine.GetSceneInterface();
+	if (!scenes) return result;
+
+	// 現在の経路だけで循環を判定し 別経路で共有する参照先は再び先頭に移す
+	std::unordered_set<SCENE::SceneInstanceHandle> visiting;
+	auto searchScene = [&](auto&& self, SCENE::SceneInstanceHandle current) -> void {
+		auto* entities = scenes->GetEntityManager(current);
+		if (!entities || !visiting.insert(current).second) return;
+
+		result.Push(current);
+		entities->Each<SCENE::SceneRenderingComponent>(
+			[&](uint32_t, const SCENE::SceneRenderingComponent& rendering) {
+				const auto it = sceneInstanceMap.find(rendering.sceneName);
+				if (it != sceneInstanceMap.end()) self(self, it->second);
+			});
+		visiting.erase(current);
+	};
+
+	searchScene(searchScene, finalDrawSceneHandle);
+	return result;
 }
 
 void QFE::FRAMEWORK::DrawScene(IQuickForgeEngine* engine, SCENE::SceneInstanceHandle targetScene,
@@ -104,7 +151,46 @@ void QFE::FRAMEWORK::DrawScene(IQuickForgeEngine* engine, SCENE::SceneInstanceHa
 	DrawSceneInternal(engine, targetScene, &camera, renderTarget, depth);
 }
 
-void QFE::FRAMEWORK::DrawModels(IQuickForgeEngine& engine, const EntityManager& entities) {
+void QFE::FRAMEWORK::DrawScene(
+	IQuickForgeEngine* engine, SCENE::SceneInstanceHandle targetScene,
+	SceneDrawContext& context, GRAPHIC::RenderTargetHandle renderTarget) {
+	if (!engine || renderTarget == GRAPHIC::RenderTargetHandle::Invalid) return;
+	auto* graphics = engine->GetGraphicInterface();
+	if (!graphics) return;
+
+	auto drawOrder = BuildSceneDrawOrder(*engine, targetScene, context.sceneInstanceMap);
+	if (drawOrder.Empty()) return;
+
+	// バッファ不足でも最終シーンを表示できるように深度を先に確保する
+	const auto finalDepth = context.depthPool.Acquire().value_or(GRAPHIC::DepthStencilHandle::Invalid);
+	if (finalDepth == GRAPHIC::DepthStencilHandle::Invalid ||
+		drawOrder.Size() - 1 > context.offscreenPool.AvailableSize() ||
+		drawOrder.Size() - 1 > context.depthPool.AvailableSize()) {
+		QFE_LOG("Insufficient scene render buffers", LogLevel::Warning);
+	}
+
+	while (!drawOrder.Empty()) {
+		const auto current = drawOrder.Pop();
+		if (drawOrder.Empty()) {
+			DrawSceneInternal(engine, current, nullptr, renderTarget, finalDepth, &context);
+			break;
+		}
+
+		// 未描画の参照先は通常の画像に戻すため結果を登録しない
+		if (context.depthPool.IsExhausted()) continue;
+		const auto offscreen = context.offscreenPool.Acquire();
+		if (!offscreen || *offscreen == GRAPHIC::RenderTargetHandle::Invalid ||
+			*offscreen == GRAPHIC::RenderTargetHandle::SwapChain || *offscreen == renderTarget) continue;
+		const auto depth = context.depthPool.Acquire();
+		if (!depth || *depth == GRAPHIC::DepthStencilHandle::Invalid) continue;
+		DrawSceneInternal(engine, current, nullptr, *offscreen, *depth, &context);
+		// 描画完了後に読み取り用へ遷移し 後続シーンで共有する
+		const auto texture = graphics->GetRenderTargetTexture(*offscreen);
+		if (texture != GRAPHIC::TextureHandle::Invalid) context.renderedTextures[current] = texture;
+	}
+}
+
+void QFE::FRAMEWORK::DrawModels(IQuickForgeEngine& engine, const EntityManager& entities, const SceneDrawContext* context) {
 	GRAPHIC::IGraphicEngine* graphics = engine.GetGraphicInterface();
 	if (!graphics) {
 		return;
@@ -122,14 +208,13 @@ void QFE::FRAMEWORK::DrawModels(IQuickForgeEngine& engine, const EntityManager& 
 				return;
 			}
 
-			// テクスチャが未指定・未登録の場合は DrawMesh3D の白テクスチャで色を反映する。
-			const GRAPHIC::TextureHandle texture = engine.GetImage(model.textureName);
+			const auto texture = ResolveTexture(engine, entities, id, model.textureName, context);
 			graphics->DrawMesh3D(mesh, transform.transform, material->albedoColor, texture, material->uvTransform,
 				true, material->metallic, material->smoothness);
 		});
 }
 
-void QFE::FRAMEWORK::DrawSprites(IQuickForgeEngine& engine, const EntityManager& entities) {
+void QFE::FRAMEWORK::DrawSprites(IQuickForgeEngine& engine, const EntityManager& entities, const SceneDrawContext* context) {
 	GRAPHIC::IGraphicEngine* graphics = engine.GetGraphicInterface();
 	if (!graphics) {
 		return;
@@ -162,15 +247,27 @@ void QFE::FRAMEWORK::DrawSprites(IQuickForgeEngine& engine, const EntityManager&
 	});
 
 	for (const SpriteDrawItem& item : items) {
-		// 画像が未指定・未登録なら Invalid をそのまま渡し、DrawSprite2D の白テクスチャにマテリアル色を反映する。
-		const GRAPHIC::TextureHandle texture = engine.GetImage(item.sprite->textureName);
+		const auto texture = ResolveTexture(engine, entities, item.id, item.sprite->textureName, context);
 		graphics->DrawSprite2D(texture, item.transform->transform, item.material->albedoColor, item.material->uvTransform);
 	}
 }
 
+QFE::GRAPHIC::RenderTargetHandle QFE::FRAMEWORK::CreateOffscreen(
+	IQuickForgeEngine* engine, uint32_t width, uint32_t height) {
+
+	if (!engine) {
+		return QFE::GRAPHIC::RenderTargetHandle::Invalid;
+	}
+	QFE::GRAPHIC::IGraphicEngine* graphic = engine->GetGraphicInterface();
+	if (!graphic) {
+		return QFE::GRAPHIC::RenderTargetHandle::Invalid;
+	}
+
+	return graphic->CreateOffscreen(width, height);
+}
+
 QFE::GRAPHIC::DepthStencilHandle QFE::FRAMEWORK::CreateDepth(
-	IQuickForgeEngine* engine,
-	uint32_t width, uint32_t height) {
+	IQuickForgeEngine* engine,uint32_t width, uint32_t height) {
 
 	if (!engine) {
 		return QFE::GRAPHIC::DepthStencilHandle::Invalid;

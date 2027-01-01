@@ -342,6 +342,9 @@
                     ],
                     "uuid": "67d66e10-ab9d-4793-bea8-b088fdda6905"
                 },
+                "SceneRenderingComponent": {
+                    "sceneName": "GameScene.scene"
+                },
                 "ShaderComponent": {
                     "castShadow": true,
                     "receiveShadow": true

@@ -1,7 +1,7 @@
 #include "../editor/window/SceneLines.h"
 
 /// @brief 当たり判定とグリッドとカメラの補助線が意図した位置に投影されることを確認する
-int main() {
+int SceneLinesTests() {
 	using namespace QFE;
 	using EDITOR::SceneLines;
 	StaticComponentRegistry registry;

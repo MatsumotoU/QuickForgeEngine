@@ -19,6 +19,7 @@
 #include "ParticleEmitterComponent.h"
 #include "PhysicsComponent.h"
 #include "SceneChangeComponent.h"
+#include "SceneRenderingComponent.h"
 #include "SceneSpawnComponent.h"
 #include "SceneEntitySpawnerComponent.h"
 #include "SceneControlComponent.h"
@@ -69,6 +70,7 @@ namespace QFE {
 			registry.Regist<SCENE::EventComponent>() &&
 			registry.Regist<SCENE::MovieComponent>() &&
 			registry.Regist<SCENE::SceneChangeComponent>() &&
+			registry.Regist<SCENE::SceneRenderingComponent>() &&
 			registry.Regist<SCENE::SceneSpawnComponent>() &&
 			registry.Regist<SCENE::SceneEntitySpawnerComponent>() &&
 			registry.Regist<SCENE::SceneControlComponent>();

@@ -20,6 +20,12 @@ namespace QFE::APPLICATION{
 		void Finalize();
 
 	private:
+#ifdef USE_IMGUI
+		/// @brief ゲームデバッグ用の操作を受け付ける部分
+		void DebugLoop();
+		bool showDebugWindow = false;
+#endif
+
 		std::unique_ptr<QFE::FRAMEWORK::IQuickForgeEngine> engine_;
 
 		GameSceneManager gameSceneManager_;

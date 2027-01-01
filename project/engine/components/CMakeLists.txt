@@ -27,6 +27,7 @@ add_library(Components INTERFACE
     "SceneChangeComponent.h"
     "SceneControlComponent.h"
     "SceneEntitySpawnerComponent.h"
+    "SceneRenderingComponent.h"
     "SceneSpawnComponent.h"
     
     "ShaderComponent.h"

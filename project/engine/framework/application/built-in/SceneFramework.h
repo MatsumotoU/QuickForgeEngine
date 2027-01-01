@@ -7,4 +7,6 @@ namespace QFE::FRAMEWORK {
 	QFE::SCENE::SceneInstanceHandle CreateScene(QFE::FRAMEWORK::IQuickForgeEngine& engine, QFE::SCENE::SceneDataHandle dataHandle);
 	/// @brief シーンのインスタンスをシーン名から構築します
 	QFE::SCENE::SceneInstanceHandle CreateScene(QFE::FRAMEWORK::IQuickForgeEngine& engine, const std::string& sceneName);
+	/// @brief シーンをリセットします
+	bool ResetScene(QFE::FRAMEWORK::IQuickForgeEngine& engine, QFE::SCENE::SceneInstanceHandle sceneHandle);
 }

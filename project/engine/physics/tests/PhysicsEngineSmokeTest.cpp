@@ -102,7 +102,8 @@ namespace {
 	}
 }
 
-int main() {
+/// @brief 重力と外力および衝突時の応答を検証する
+int PhysicsEngineSmokeTest() {
 	if (!TestGravityAndForce() || !TestSphereCollisionAndTrigger()) {
 		return 1;
 	}

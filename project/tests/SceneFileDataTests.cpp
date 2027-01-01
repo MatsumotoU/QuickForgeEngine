@@ -1,9 +1,9 @@
 #include "../editor/SceneFileData.h"
-#include "scene/SceneObject.h"
+#include "scene/SceneManager.h"
 #include "components/ParentComponent.h"
 
-/// @brief 未登録の型があっても編集可能な型と元の JSON が両方残ることを確認する
-int main() {
+/// @brief 未登録の型の保持と編集用シーンを再利用する際の復元動作を確認する
+int SceneFileDataTests() {
 	using QFE::EDITOR::SceneFileData;
 	using Json = nlohmann::json;
 	QFE::StaticComponentRegistry registry;
@@ -40,5 +40,26 @@ int main() {
 			// 検証エラーは想定どおり
 		}
 	}
+	// 履歴の復元では読み込み時と同じ ID を再作成できる必要がある
+	QFE::SCENE::SceneManager scenes(registry);
+	const auto empty = scenes.CreateEmptySceneData();
+	const auto instance = scenes.CreateScene(empty);
+	auto* editorScene = scenes.GetScene(instance);
+	if (!editorScene || !editorScene->Deserialize(input)) return 7;
+	auto& edited = editorScene->GetEntityManager();
+	scenes.ClearSceneInstance(instance);
+	if (!edited.GetActiveEntityIds().empty() || !edited.ForceCreateEntity(7)) return 8;
+
+	// 読み込み失敗時に前のシーンが復活すると ID の照合だけでは区別できない
+	scenes.ResetSceneInstance(instance);
+	if (edited.GetActiveEntityIds().size() != file.expected.size()) return 9;
+	scenes.ReloadSceneInstance(instance, QFE::SCENE::SceneDataHandle::Invalid);
+	if (!edited.GetActiveEntityIds().empty()) return 10;
+
+	// 別のデータへの切り替えが成功したらリセットの復元元も切り替わる
+	scenes.ReloadSceneInstance(instance, empty);
+	if (!edited.ForceCreateEntity(7)) return 11;
+	scenes.ResetSceneInstance(instance);
+	if (!edited.GetActiveEntityIds().empty()) return 12;
 	return 0;
 }

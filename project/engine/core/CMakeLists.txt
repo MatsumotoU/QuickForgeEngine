@@ -1,5 +1,6 @@
 # EngineCore のソースはこのフォルダーからの相対パスで明示する
 add_library(EngineCore STATIC
+    "CoreInclude.h"
     "EngineDefines.h"
     "asset/model/IModelLoader.h"
     "asset/model/ModelData.h"
@@ -65,6 +66,8 @@ add_library(EngineCore STATIC
     "math/vector/Vector3.h"
     "math/vector/Vector4.cpp"
     "math/vector/Vector4.h"
+    "memory/FramePool.h"
+    "memory/MoveToTopStack.h"
     "memory/MultidimensionalArray.h"
     "memory/SafeVector.h"
     "memory/SparseSets.h"
@@ -95,11 +98,12 @@ add_library(EngineCore STATIC
 )
 qfe_set_source_group(EngineCore)
 qfe_add_standard_library_pch(EngineCore)
-# EngineCore の利用側でも共通マクロを明示的な include なしで使えるようにする
+# 利用側の C++ ソースでも共通マクロと数学ライブラリと汎用コンテナを参照できるようにする
 target_precompile_headers(EngineCore PUBLIC
-    "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_CURRENT_SOURCE_DIR}/EngineDefines.h>"
+    "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_CURRENT_SOURCE_DIR}/CoreInclude.h>"
 )
 # Core の公開ヘッダーで JSON ImGui シェーダー共有型を使用する
 target_include_directories(EngineCore PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_include_directories(EngineCore SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}/project/externals" "${PROJECT_SOURCE_DIR}/project/externals/imgui")
-target_link_libraries(EngineCore PUBLIC EngineResources)
+# Core の利用側でも列挙子名を取得できるように公開する
+target_link_libraries(EngineCore PUBLIC EngineResources magic_enum::magic_enum)

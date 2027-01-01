@@ -808,6 +808,11 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, uint32_t& value
 }
 
 void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, std::string& value) {
+	if (componentType_ == "SceneRenderingComponent" && name == "sceneName") {
+		// 描画先の参照にはシーンキャッシュのファイル名を保存する
+		DrawResourceCombo(MakeLabel(name), value, options_.loadedSceneNames, "Unfilled");
+		return;
+	}
 	if (componentType_ == "SceneEntitySpawnerComponent" && name == "entityAsset") {
 		DrawResourceCombo(MakeLabel(name), value, options_.entities, "None");
 		return;

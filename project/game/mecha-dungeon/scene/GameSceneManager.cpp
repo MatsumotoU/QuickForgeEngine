@@ -6,42 +6,102 @@
 #include "physics/PhysicsSystems.h"
 
 namespace {
-	const std::string kTitleSceneName = "TitleScene.scene";
-	const std::string kGameSceneName = "GameScene.scene";
-	const std::string kResultSceneName = "ResultScene.scene";
 
-	const std::string kMenuSceneName = "MenuScene.scene";
-	const std::string kLoadSceneName = "LoadScene.scene";
+	const std::map<std::string, QFE::APPLICATION::SceneList> kSceneList{
+	{ "TitleScene.scene",  QFE::APPLICATION::SceneList::TitleScene },
+	{ "GameScene.scene",   QFE::APPLICATION::SceneList::GameScene },
+	{ "ResultScene.scene", QFE::APPLICATION::SceneList::ResultScene },
+	{ "MenuScene.scene",   QFE::APPLICATION::SceneList::MenuScene },
+	{ "LoadScene.scene",   QFE::APPLICATION::SceneList::LoadScene },
+	{ "MainScene.scene",   QFE::APPLICATION::SceneList::MainScene },
+	};
 
-	const std::string kMainSceneName = "MainScene.scene";
+	const uint32_t kScreenWidth = 1280;
+	const uint32_t kScreenHeight = 720;
 
-	const uint32_t kDepthWidth = 1280;
-	const uint32_t kDepthHeight = 720;
-}
+	const size_t kRenderingScenePoolMax = 20;
 
-void QFE::APPLICATION::GameSceneManager::SetUp(QFE::FRAMEWORK::IQuickForgeEngine& engine) {
-	mainSceneMap_[SceneList::TitleScene] = QFE::FRAMEWORK::CreateScene(engine, kTitleSceneName);
-	mainSceneMap_[SceneList::GameScene] = QFE::FRAMEWORK::CreateScene(engine, kGameSceneName);
-	mainSceneMap_[SceneList::ResultScene] = QFE::FRAMEWORK::CreateScene(engine, kResultSceneName);
-	mainSceneMap_[SceneList::MenuScene] = QFE::FRAMEWORK::CreateScene(engine, kMenuSceneName);
-	mainSceneMap_[SceneList::LoadScene] = QFE::FRAMEWORK::CreateScene(engine, kLoadSceneName);
-	mainSceneMap_[SceneList::MainScene] = QFE::FRAMEWORK::CreateScene(engine, kMainSceneName);
-
-	// 深度値をmainSceneMapに登録されている分作る
-	for (const auto& [scene, handle] : mainSceneMap_) {
-		depthMap_[scene] = QFE::FRAMEWORK::CreateDepth(
-			&engine, kDepthWidth, kDepthHeight);
+	/// @brief シーンのインスタンスを個別にゲーム依存のすべてのコンポーネントを処理する
+	void UpdareSceneInstance(QFE::FRAMEWORK::IQuickForgeEngine& engine, QFE::SCENE::SceneInstanceHandle handle) {
+		QFE::APPLICATION::PlayerMoveUpdate(engine, handle);
+		QFE::APPLICATION::UpdateRigitBodyComponent(engine, handle);
 	}
 }
 
+void QFE::APPLICATION::GameSceneManager::SetUp(QFE::FRAMEWORK::IQuickForgeEngine& engine) {
+	// シーンを登録
+	for (const auto& [sceneName, kind] : kSceneList) {
+		mainSceneMap_[kind] = QFE::FRAMEWORK::CreateScene(engine, sceneName);
+		drawContext_.sceneInstanceMap[sceneName] = mainSceneMap_[kind];
+	}
+
+	// 生成に失敗したハンドルを後続フレームで再利用しない
+	for (size_t i = 0; i < kRenderingScenePoolMax; i++) {
+		const auto target = FRAMEWORK::CreateOffscreen(&engine, kScreenWidth, kScreenHeight);
+		const auto depth = FRAMEWORK::CreateDepth(&engine, kScreenWidth, kScreenHeight);
+		if (target != GRAPHIC::RenderTargetHandle::Invalid) drawContext_.offscreenPool.Register(target);
+		if (depth != GRAPHIC::DepthStencilHandle::Invalid) drawContext_.depthPool.Register(depth);
+	}
+
+	// スワップチェインに描画されるシーンを選択
+	finalRendingSceneKind_ = SceneList::TitleScene;
+}
+
 void QFE::APPLICATION::GameSceneManager::UpdateScenes(QFE::FRAMEWORK::IQuickForgeEngine& engine) {
-	PlayerMoveUpdate(engine, mainSceneMap_[SceneList::GameScene]);
-	UpdateRigitBodyComponent(engine, mainSceneMap_[SceneList::GameScene]);
+	// 現在アクティブなシーンを更新処理する
+	for (SceneList kind : activeScene_) {
+		// 存在確認
+		if (mainSceneMap_.find(kind) == mainSceneMap_.end()) {
+			continue;
+		}
+		// 更新処理
+		UpdareSceneInstance(engine, mainSceneMap_[kind]);
+	}
 }
 
 void QFE::APPLICATION::GameSceneManager::DrawGameField(QFE::FRAMEWORK::IQuickForgeEngine& engine) {
-	QFE::FRAMEWORK::DrawScene(
-		&engine, mainSceneMap_[SceneList::GameScene],
-		QFE::GRAPHIC::RenderTargetHandle::SwapChain,
-		depthMap_[SceneList::GameScene]);
+	// 依存先から最終シーンまで同じフレームの描画結果を共有する
+	drawContext_.ResetFrame();
+	const auto scene = mainSceneMap_.find(finalRendingSceneKind_);
+	if (scene == mainSceneMap_.end()) return;
+	FRAMEWORK::DrawScene(&engine, scene->second, drawContext_);
+}
+
+void QFE::APPLICATION::GameSceneManager::ResetScene(QFE::FRAMEWORK::IQuickForgeEngine& engine, QFE::APPLICATION::SceneList sceneKind) {
+	// 存在確認
+	if (mainSceneMap_.find(sceneKind) == mainSceneMap_.end()) {
+		return;
+	}
+	// シーンリセット処理
+	QFE::FRAMEWORK::ResetScene(engine, mainSceneMap_[sceneKind]);
+}
+
+void QFE::APPLICATION::GameSceneManager::ActivateScene(SceneList sceneKind) {
+	// 存在確認
+	activeScene_.insert(sceneKind);
+}
+
+void QFE::APPLICATION::GameSceneManager::DeactivaScene(SceneList sceneKind) {
+	// 存在確認
+	activeScene_.erase(sceneKind);
+}
+
+void QFE::APPLICATION::GameSceneManager::SetFinalRendingScene(SceneList sceneKind) {
+	finalRendingSceneKind_ = sceneKind;
+}
+
+const std::set<QFE::APPLICATION::SceneList>& QFE::APPLICATION::GameSceneManager::GetActiveScenes() const {
+	return activeScene_;
+}
+
+const QFE::APPLICATION::SceneList& QFE::APPLICATION::GameSceneManager::GetFinalRendingScene() const {
+	return finalRendingSceneKind_;
+}
+
+uint32_t QFE::APPLICATION::GameSceneManager::GetInstanceId(SceneList sceneKind) const {
+	// 存在確認
+	if (mainSceneMap_.find(sceneKind) == mainSceneMap_.end()) {
+		return UINT32_MAX;
+	}
+	return static_cast<uint32_t>(mainSceneMap_.at(sceneKind));
 }

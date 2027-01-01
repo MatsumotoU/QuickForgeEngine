@@ -4,7 +4,7 @@
 #include <stdexcept>
 
 /// @brief エディタと同じ作業ディレクトリで起動時のシェーダーを取得できることを確認する
-int main() {
+int EditorStartupTests() {
 	QFE::EDITOR::SetEditorWorkingDirectory();
 	QFE::GRAPHIC::ShaderCompiler compiler;
 	compiler.Initialize();

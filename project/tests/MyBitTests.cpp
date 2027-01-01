@@ -1,7 +1,8 @@
-#include "math/MyBit.h"
+// 利用側の公開 PCH だけで数学ライブラリを使えることも検証する
 #include <iostream>
 
-int main() {
+/// @brief 指定ビットの設定と解除を検証する
+int MyBitTests() {
     QFE::MATH::Bit32 bits{};
 
     // 指定したビットだけが有効になることを確認する

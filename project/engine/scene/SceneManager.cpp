@@ -79,6 +79,16 @@ namespace QFE::SCENE {
 		return handle;
 	}
 
+	void SceneManager::ClearSceneInstance(SceneInstanceHandle instanceHandle) {
+		SceneObject* scene = GetScene(instanceHandle);
+		// 存在確認
+		if (scene == nullptr) {
+			return;
+		}
+		// シーンをクリア
+		scene->Clear();
+	}
+
 	void SceneManager::ResetSceneInstance(SceneInstanceHandle instanceHandle) {
 		SceneObject* scene = GetScene(instanceHandle);
 		// 存在確認
@@ -89,16 +99,16 @@ namespace QFE::SCENE {
 		scene->Reset();
 	}
 
-	void SceneManager::ResetSceneInstance(SceneInstanceHandle instanceHandle, SceneDataHandle dataHandle) {
+	void SceneManager::ReloadSceneInstance(SceneInstanceHandle instanceHandle, SceneDataHandle dataHandle) {
 		SceneObject* scene = GetScene(instanceHandle);
 		// 存在確認
 		if (scene == nullptr) {
 			return;
 		}
-		// Deserialize は復元前に初期化する 失敗途中のエンティティも残さない
+		// 前のシーンと ID が同じ場合も復元失敗を検出できるように空にする
 		const auto index = static_cast<size_t>(dataHandle);
 		if (index >= sceneData_.size() || !scene->Deserialize(sceneData_.at(index))) {
-			scene->Reset();
+			scene->Clear();
 		}
 	}
 

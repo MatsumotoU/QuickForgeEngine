@@ -14,31 +14,24 @@ namespace QFE::SCENE {
 		SceneManager(const StaticComponentRegistry&&) = delete;
 
 		// * シーンのデータ構成 * //
-		/// @brief 空のシーンデータを生成します
 		SceneDataHandle CreateEmptySceneData() override;
-		/// @brief 成功時はキャッシュを更新してシーンを生成します,失敗時は Invalid を返す.
 		SceneDataHandle ForceLoadScene(const std::filesystem::path& path) override;
-		/// @brief 成功時は新しいハンドル,失敗時は Invalid を返す.
 		SceneDataHandle LoadScene(const std::filesystem::path& path) override;
 
 		// * データの取得 * //
-		/// @brief シーンのデータをキャッシュから読み込みます.無ければInvalid
 		SceneDataHandle GetSceneData(const std::string& sceneName) override;
 
 		// * シーンインスタンスを生成する * //
-		/// @brief シーンをデータから構築する
 		SceneInstanceHandle CreateScene(SceneDataHandle dataHandle) override;
 
 		// * シーンインスタンスに対する操作 * //
-		/// @brief あるシーンインスタンスを空のシーンにします
+		void ClearSceneInstance(SceneInstanceHandle instanceHandle) override;
 		void ResetSceneInstance(SceneInstanceHandle instanceHandle) override;
-		/// @brief あるシーンインスタンスをあるデータで初期化します.データが不正の場合、空のシーンになる
-		void ResetSceneInstance(SceneInstanceHandle instanceHandle, SceneDataHandle dataHandle) override;
-		/// @brief 無効なハンドルの場合はファイルに触れない.
+		void ReloadSceneInstance(SceneInstanceHandle instanceHandle, SceneDataHandle dataHandle) override;
 		void SaveScene(SceneInstanceHandle handle, const std::filesystem::path& path) override;
-		/// @brief シーンを取得
+
+		// * 取得関数 * //
 		SceneObject* GetScene(SceneInstanceHandle handle) override;
-		/// @brief シーンのエンティティマネージャを取得
 		EntityManager* GetEntityManager(SceneInstanceHandle handle) override;
 
 	private:
@@ -47,5 +40,7 @@ namespace QFE::SCENE {
 
 		std::unordered_map<std::string, SceneDataHandle> sceneDataHandleMap_;
 		std::vector<nlohmann::json> sceneData_;
+
+		
 	};
 }
