@@ -16,9 +16,10 @@ namespace QFE::EDITOR {
 	public:
 		using Archive::Process;
 
-		/// @brief シーンの公開インターフェースから取得した編集対象と候補を借りる
-		ImGuiArchive(EntityManager& entities, uint32_t id, const InspectorOptions& options, ColorPalette& palette)
-			: entityManager_(&entities), entityId_(id), options_(options), palette_(palette) {}
+		/// @brief 制御点の登録と視点の復元に使う Scene ビューのカメラ姿勢を借りる
+		ImGuiArchive(EntityManager& entities, uint32_t id, const InspectorOptions& options, ColorPalette& palette,
+			MATH::EulerTransform& debugCamera)
+			: entityManager_(&entities), entityId_(id), options_(options), palette_(palette), debugCamera_(debugCamera) {}
 		/// @brief 専用 UI を持つコンポーネントを優先して編集する
 		void DrawComponent(const std::string& name);
 		/// @brief 編集中のコンポーネント名を設定する
@@ -57,8 +58,8 @@ namespace QFE::EDITOR {
 		void Process(const std::string& name, MATH::EulerTransform& value) override;
 		/// @brief std::vector<MATH::EulerTransform> の編集欄を描画する
 		void Process(const std::string& name, std::vector<MATH::EulerTransform>& value) override;
-		/// @brief std::vector<SCENE::SplineControlPoint> の編集欄を描画する
-		void Process(const std::string& name, std::vector<SCENE::SplineControlPoint>& value) override;
+		/// @brief カメラとスプライン移動に共通の制御点を編集する
+		void Process(const std::string& name, std::vector<MATH::SplineControlPoint>& value) override;
 		/// @brief MATH::Matrix4x4 の編集欄を描画する
 		void Process(const std::string& name, MATH::Matrix4x4& value) override;
 		/// @brief MATH::Bit32 の編集欄を描画する
@@ -82,6 +83,7 @@ namespace QFE::EDITOR {
 		uint32_t entityId_;
 		const InspectorOptions& options_;
 		ColorPalette& palette_;
+		MATH::EulerTransform& debugCamera_;
 		std::string componentType_;
 	};
 }

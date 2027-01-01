@@ -41,6 +41,8 @@ add_library(EngineCore STATIC
     "interface/IVariableLengthPoolContainer.h"
     "logger/MyDebugLog.cpp"
     "logger/MyDebugLog.h"
+    "math/Easing.cpp"
+    "math/Easing.h"
     "math/MathInclude.h"
     "math/MyBit.cpp"
     "math/MyBit.h"
@@ -95,7 +97,7 @@ add_library(EngineCore STATIC
     "timer/FPSCounter.cpp"
     "timer/FPSCounter.h"
     "window/IGameWindowManager.h"
-)
+ "math/Spline.h")
 qfe_set_source_group(EngineCore)
 qfe_add_standard_library_pch(EngineCore)
 # 利用側の C++ ソースでも共通マクロと数学ライブラリと汎用コンテナを参照できるようにする

@@ -98,6 +98,8 @@ namespace QFE::MATH {
 		/// <returns></returns>
 		[[nodiscard]] static Matrix4x4 MakeRotateMatrix(const Quaternion& quaternion);
 
+		/// @brief 最短経路の球面補間を行う ゼロ回転用の未設定値は単位回転として扱う
+		/// @param t 反動の表現に対応するため 0 から 1 の範囲外も許容する
 		[[nodiscard]] static Quaternion Slerp(const Quaternion& q1, const Quaternion& q2, float t);
 	};
 

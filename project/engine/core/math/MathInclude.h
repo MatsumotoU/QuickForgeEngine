@@ -10,8 +10,10 @@
 // 座標系クラス
 #include "transform/Transform.h"
 #include "quaternion/Quaternion.h"
+#include "Spline.h"
 
 // 数学ユーティリティ関数
+#include "Easing.h"
 #include "MyMath.h"
 #include "Shapes.h"
 #include "Random.h"

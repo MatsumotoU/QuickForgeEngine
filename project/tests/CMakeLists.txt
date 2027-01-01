@@ -17,6 +17,7 @@ function(qfe_add_test_suite target)
 endfunction()
 
 qfe_add_test_suite(CoreTests
+    EasingTests.cpp
     MyBitTests.cpp
     MyContainerTests.cpp
 )

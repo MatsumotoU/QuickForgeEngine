@@ -1,12 +1,8 @@
 #pragma once
 
-#include "math/MathInclude.h"
+#include "math/Spline.h"
 
 namespace QFE::SCENE {
-	/// @brief Spline control point and duration to the next point.
-	struct SplineControlPoint {
-		// rotate is an Euler rotation offset from the spline's facing direction.
-		QFE::MATH::EulerTransform transform{};
-		float secondsToNextPoint = 1.0f;
-	};
+	/// @brief 旧ヘッダーからも共通の制御点型を参照するための別名
+	using SplineControlPoint = MATH::SplineControlPoint;
 }

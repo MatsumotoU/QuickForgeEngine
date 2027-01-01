@@ -1,5 +1,4 @@
 #include "JsonArchive.h"
-#include "components/SplineControlPoint.h"
 
 #include <algorithm>
 #include <utility>
@@ -227,21 +226,21 @@ void QFE::JsonArchive::Process(const std::string& name, std::vector<MATH::EulerT
     }
 }
 
-void QFE::JsonArchive::Process(const std::string& name, std::vector<SCENE::SplineControlPoint>& value) {
+void QFE::JsonArchive::Process(const std::string& name, std::vector<MATH::SplineControlPoint>& value) {
 	if (isLoading_) {
 		const auto field = json_.find(name);
 		if (field == json_.end() || !field->is_array()) {
 			return;
 		}
 
-		// 旧形式のスプラインには全体のspeedしかないため、その値を各区間の初期値として引き継ぐ。
+		// 移行前の区間秒数を優先し 区間設定のない旧形式では全体の speed を引き継ぐ
 		const float legacySecondsToNextPoint = json_.value("speed", 1.0f);
-		std::vector<SCENE::SplineControlPoint> loadedPoints;
+		std::vector<MATH::SplineControlPoint> loadedPoints;
 		loadedPoints.reserve(field->size());
 		for (const nlohmann::json& pointJson : *field) {
-			SCENE::SplineControlPoint point{};
-			point.secondsToNextPoint = pointJson.is_object()
-				? pointJson.value("secondsToNextPoint", legacySecondsToNextPoint)
+			MATH::SplineControlPoint point{};
+			point.nextMoveTime = pointJson.is_object()
+				? pointJson.value("nextMoveTime", pointJson.value("secondsToNextPoint", legacySecondsToNextPoint))
 				: legacySecondsToNextPoint;
 
 			if (pointJson.is_object()) {
@@ -260,28 +259,28 @@ void QFE::JsonArchive::Process(const std::string& name, std::vector<SCENE::Splin
 					vector.y = field->value("y", vector.y);
 					vector.z = field->value("z", vector.z);
 				};
-				readVector("scale", point.transform.scale);
-				readVector("rotate", point.transform.rotate);
-				readVector("translate", point.transform.translate);
+				readVector("scale", point.point.scale);
+				readVector("rotate", point.point.rotate);
+				readVector("translate", point.point.translate);
 			}
 			loadedPoints.push_back(point);
 		}
 		value = std::move(loadedPoints);
 	} else {
 		nlohmann::json points = nlohmann::json::array();
-		for (const SCENE::SplineControlPoint& point : value) {
+		for (const MATH::SplineControlPoint& point : value) {
 			nlohmann::json pointJson;
 			auto& transformJson = GetOrCreateObject(pointJson, "transform");
 			SetField(transformJson, "scale", nlohmann::json{
-				{ "x", point.transform.scale.x }, { "y", point.transform.scale.y }, { "z", point.transform.scale.z }
+				{ "x", point.point.scale.x }, { "y", point.point.scale.y }, { "z", point.point.scale.z }
 			});
 			SetField(transformJson, "rotate", nlohmann::json{
-				{ "x", point.transform.rotate.x }, { "y", point.transform.rotate.y }, { "z", point.transform.rotate.z }
+				{ "x", point.point.rotate.x }, { "y", point.point.rotate.y }, { "z", point.point.rotate.z }
 			});
 			SetField(transformJson, "translate", nlohmann::json{
-				{ "x", point.transform.translate.x }, { "y", point.transform.translate.y }, { "z", point.transform.translate.z }
+				{ "x", point.point.translate.x }, { "y", point.point.translate.y }, { "z", point.point.translate.z }
 			});
-			SetField(pointJson, "secondsToNextPoint", point.secondsToNextPoint);
+			SetField(pointJson, "nextMoveTime", point.nextMoveTime);
 			points.push_back(std::move(pointJson));
 		}
 		SetField(json_, name, std::move(points));

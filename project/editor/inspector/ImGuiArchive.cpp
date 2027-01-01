@@ -7,7 +7,7 @@
 #include "components/DirectionalLightComponent.h"
 #include "components/ObjectInfoComponent.h"
 #include "components/ModelRenderComponent.h"
-#include "components/SplineControlPoint.h"
+#include "math/Spline.h"
 #include "components/TransformHierarchy.h"
 #include "components/EventComponent.h"
 #include "components/CollisionTriggerComponent.h"
@@ -1046,7 +1046,12 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, std::vector<MAT
 	ImGui::PopID();
 }
 
-void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, std::vector<SCENE::SplineControlPoint>& value) {
+void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, std::vector<MATH::SplineControlPoint>& value) {
+	// 視点だけを取り込み 各区間の移動時間と拡縮は維持する
+	const auto capture = [this](MATH::SplineControlPoint& control) {
+		control.point.translate = debugCamera_.translate;
+		control.point.rotate = debugCamera_.rotate;
+	};
 	ImGui::PushID(name.c_str());
 	ImGui::TextUnformatted(MakeLabel(name).c_str());
 	int pointToRemove = -1;
@@ -1059,14 +1064,22 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, std::vector<SCE
 			pointToRemove = static_cast<int>(index);
 		}
 		if (expanded) {
-			SCENE::SplineControlPoint& point = value[index];
-			ImGui::DragFloat3("Position", &point.transform.translate.x, kDragSpeed);
-			ImGui::DragFloat3("Rotation", &point.transform.rotate.x, kDragSpeed);
-			ImGui::DragFloat3("Scale", &point.transform.scale.x, kDragSpeed);
+			auto& control = value[index];
+			if (ImGui::Button("Use Debug Camera")) capture(control);
+			ImGui::SetItemTooltip("Replace position and rotation with the Scene view camera.");
+			if (ImGui::Button("Move Debug Camera Here")) {
+				// 制御点の拡縮はビュー行列に持ち込まず 編集カメラの視点だけを復元する
+				debugCamera_.translate = control.point.translate;
+				debugCamera_.rotate = control.point.rotate;
+			}
+			ImGui::SetItemTooltip("Move the Scene view camera to this point without editing it.");
+			ImGui::DragFloat3("Position", &control.point.translate.x, kDragSpeed);
+			ImGui::DragFloat3("Rotation", &control.point.rotate.x, kDragSpeed);
+			ImGui::DragFloat3("Scale", &control.point.scale.x, kDragSpeed);
 			const char* durationLabel = index + 1 < value.size()
 				? "Seconds to next point"
 				: "Seconds for next segment";
-			ImGui::DragFloat(durationLabel, &point.secondsToNextPoint,
+			ImGui::DragFloat(durationLabel, &control.nextMoveTime,
 				kDragSpeed, 0.01f, 100000.0f, "%.2f s");
 			ImGui::TreePop();
 		}
@@ -1075,11 +1088,12 @@ void QFE::EDITOR::ImGuiArchive::Process(const std::string& name, std::vector<SCE
 	if (pointToRemove >= 0) {
 		value.erase(value.begin() + pointToRemove);
 	}
-	if (ImGui::Button("Add Point")) {
-		SCENE::SplineControlPoint point{};
-		if (!value.empty()) {
-			point = value.back();
-		}
+	const bool add = ImGui::Button("Add Point");
+	const bool fromCamera = ImGui::Button("Add from Debug Camera");
+	ImGui::SetItemTooltip("Append the Scene view camera position and rotation.");
+	if (add || fromCamera) {
+		auto point = value.empty() ? MATH::SplineControlPoint{} : value.back();
+		if (fromCamera) capture(point);
 		value.push_back(point);
 	}
 	ImGui::PopID();

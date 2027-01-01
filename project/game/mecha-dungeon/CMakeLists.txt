@@ -4,7 +4,7 @@ add_library(MechaDungeonComponents STATIC
     "MechaDungeonComponentRegister.cpp"
     "player/PlayerMovementComponent.h"
     "physics/RigitBodyComponent.h"
- "camera/BlurryComponent.h")
+ "camera/BlurryComponent.h" "camera/CameraLocaterComponent.h" "camera/CameraMovementComponent.h" )
 qfe_set_source_group(MechaDungeonComponents)
 qfe_add_standard_library_pch(MechaDungeonComponents)
 target_include_directories(MechaDungeonComponents PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")

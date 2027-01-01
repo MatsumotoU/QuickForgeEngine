@@ -19,24 +19,6 @@ namespace QFE::MATH {
 	float SimpleEaseIn(float from, float to, float transitionSpeed);
 	/** @brief 度数からラジアンへ変換 */
 	float DegreesToRadians(float degrees);
-
-	template<typename T>
-	inline T EaseIn(T from, T to, float t) {
-		return from + (to - from) * t * t;
-	}
-	template<typename T>
-	inline T EaseOut(T from, T to, float t) {
-		return from + (to - from) * (1 - (1 - t) * (1 - t));
-	}
-	template<typename T>
-	inline T EaseInOut(T from, T to, float t) {
-		if (t < 0.5f) {
-			return EaseIn(from, (from + to) / 2, t * 2);
-		} else {
-			return EaseOut((from + to) / 2, to, (t - 0.5f) * 2);
-		}
-	}
-
 	/**
 	 * @brief 指定範囲の乱数を生成
 	 * @param min 最小値

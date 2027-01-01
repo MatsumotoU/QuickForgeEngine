@@ -1,12 +1,12 @@
 #pragma once
 
-#include "SplineControlPoint.h"
+#include "math/Spline.h"
 
 #include <cstdint>
 #include <vector>
 
 namespace QFE::SCENE {
-	/// @brief 制御点のTransformに沿ってエンティティを移動させるスプライン設定。
+	/// @brief 共通の制御点に沿ってエンティティを移動させるスプライン設定
 	struct SplineMovementComponent {
 		bool enabled = true;
 		bool paused = false;
@@ -18,7 +18,7 @@ namespace QFE::SCENE {
 		bool triggerEventAfterEnd = false;
 		float eventDelayAfterEndSeconds = 0.0f;
 		QFE::MATH::Vector4 pathColor{ 0.15f, 1.0f, 0.3f, 1.0f };
-		std::vector<SplineControlPoint> controlPoints{ SplineControlPoint{} };
+		std::vector<MATH::SplineControlPoint> controlPoints{ MATH::SplineControlPoint{} };
 
 		// 実行時状態。シーンには保存しない。
 		float elapsedTimeSeconds = 0.0f;

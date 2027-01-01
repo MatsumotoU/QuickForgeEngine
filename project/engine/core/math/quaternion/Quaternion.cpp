@@ -169,24 +169,27 @@ Matrix4x4 Quaternion::MakeRotateMatrix(const Quaternion& quaternion) {
 }
 
 Quaternion Quaternion::Slerp(const Quaternion& q1, const Quaternion& q2, float t) {
-	Quaternion result{};
-	float dot = Vector3::Dot(q1.q.xyz(), q2.q.xyz());
-	Quaternion tempQ1 = q1;
-	Quaternion tempQ2 = q2;
-	if (dot < 0.0f) {
-		tempQ1.q = -q1.q;
+	// 既定構築されたゼロ四元数には回転がないものとする
+	const auto unit = [](const Vector4& q) {
+		const float length = q.Length();
+		return length > 0.f ? q / length : Vector4{ 0.f, 0.f, 0.f, 1.f };
+	};
+	const Vector4 a = unit(q1.q);
+	Vector4 b = unit(q2.q);
+	float dot = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
+	// q と -q は同じ姿勢を表すので近い側の符号を選ぶ
+	if (dot < 0.f) {
+		b = -b;
 		dot = -dot;
 	}
 
-	float theta = std::acosf(dot);
-	float t0 = 0.0f;
-	float t1 = 0.0f;
-	if (std::sinf(theta) != 0.0f) {
-		t0 = std::sinf((1.0f - t) * theta) / std::sinf(theta);
-		t1 = std::sinf(t * theta) / std::sinf(theta);
+	Quaternion result;
+	if (dot > 0.9995f) {
+		// 角度が微小な場合は sin による除算を避ける
+		result.q = Vector4::Lerp(a, b, t).Normalize();
+	} else {
+		const float theta = std::acos(dot);
+		result.q = (a * std::sin((1.f - t) * theta) + b * std::sin(t * theta)) / std::sin(theta);
 	}
-
-	result.q = tempQ1.q * t0 + tempQ2.q * t1;
-
 	return result;
 }

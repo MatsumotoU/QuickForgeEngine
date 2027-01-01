@@ -28,6 +28,8 @@ namespace {
 		QFE::APPLICATION::PlayerMoveUpdate(engine, handle);
 		QFE::APPLICATION::UpdateRigitBodyComponent(engine, handle);
 		QFE::APPLICATION::BlurryUpdate(engine, handle);
+		QFE::APPLICATION::UpdateCameraLocater(engine, handle);
+		QFE::APPLICATION::UpdateCameraMovement(engine, handle);
 	}
 }
 
